@@ -1,0 +1,12 @@
+# Project ignores
+config/database.toml
+output/
+.venv/
+.env*
+*.log
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+

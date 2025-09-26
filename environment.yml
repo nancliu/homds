@@ -1,0 +1,11 @@
+﻿name: homds
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      - pandas
+      - geopandas
+      - pyproj
+      - shapely
+      - psycopg2-binary
+      - tomli

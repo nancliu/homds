@@ -1,0 +1,9 @@
+---
+description:
+globs:
+alwaysApply: true
+---
+
+- 使用psql -P pager=off -f 或 -c执行sql脚本，注意使用-P pager=off避免分页；
+- psql已经配置好环境变量
+- 
