@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Select-String -Pattern \"(✅|❌|ERROR|测试完成)\")",
+      "Bash(pip --version)",
+      "Bash(conda activate:*)",
+      "Bash(pip install:*)",
+      "Bash(python:*)",
+      "Bash(mamba activate:*)",
+      "Bash(mamba run:*)",
+      "Bash(psql:*)",
+      "Bash(start output/reports/g4202_homds_dashboard.html)",
+      "Bash(git add:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

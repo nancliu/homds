@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>G4202 HOMDS 数据分析系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .header h1 {
+            color: #1890ff;
+            margin-bottom: 10px;
+        }
+
+        .nav {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .nav-btn {
+            padding: 10px 20px;
+            border: none;
+            background: #1890ff;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .nav-btn:hover {
+            background: #40a9ff;
+            transform: translateY(-2px);
+        }
+
+        .nav-btn.active {
+            background: #0050b3;
+        }
+
+        .content {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            min-height: 600px;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .kpi-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .kpi-card h3 {
+            font-size: 14px;
+            opacity: 0.9;
+            margin-bottom: 10px;
+        }
+
+        .kpi-card .value {
+            font-size: 36px;
+            font-weight: bold;
+        }
+
+        .chart-container {
+            width: 100%;
+            height: 400px;
+            margin-bottom: 20px;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        .data-table th,
+        .data-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e8e8e8;
+        }
+
+        .data-table th {
+            background: #fafafa;
+            font-weight: 600;
+        }
+
+        .data-table tr:hover {
+            background: #f5f5f5;
+        }
+
+        .los-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 12px;
+        }
+
+        .los-A { background: #52c41a; color: white; }
+        .los-B { background: #73d13d; color: white; }
+        .los-C { background: #fadb14; color: #000; }
+        .los-D { background: #faad14; color: white; }
+        .los-E { background: #fa8c16; color: white; }
+        .los-F { background: #f5222d; color: white; }
+
+        .risk-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 12px;
+        }
+
+        .risk-low { background: #52c41a; color: white; }
+        .risk-medium { background: #faad14; color: white; }
+        .risk-high { background: #fa8c16; color: white; }
+        .risk-critical { background: #f5222d; color: white; }
+
+        .hidden {
+            display: none;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .module-title {
+            font-size: 24px;
+            color: #1890ff;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #1890ff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🛣️ G4202 高速公路运营管理决策支持系统</h1>
+            <p style="color: #666;">HOMDS - Highway Operations Management Decision Support System</p>
+            <div class="nav">
+                <button class="nav-btn active" onclick="showModule('overview')">系统概览</button>
+                <button class="nav-btn" onclick="showModule('nodes')">节点分析</button>
+                <button class="nav-btn" onclick="showModule('facilities')">设施分析</button>
+                <button class="nav-btn" onclick="showModule('network')">路网分析</button>
+                <button class="nav-btn" onclick="showModule('risk')">风险评估</button>
+                <button class="nav-btn" onclick="showModule('recommendations')">优化建议</button>
+            </div>
+        </div>
+
+        <div class="content">
+            <!-- 系统概览模块 -->
+            <div id="overview-module" class="module">
+                <h2 class="module-title">系统概览</h2>
+                <div class="kpi-grid" id="kpi-grid"></div>
+                <div class="chart-container" id="los-chart"></div>
+                <div class="chart-container" id="risk-chart"></div>
+            </div>
+
+            <!-- 节点分析模块 -->
+            <div id="nodes-module" class="module hidden">
+                <h2 class="module-title">节点分析</h2>
+                <div class="chart-container" id="nodes-ranking-chart"></div>
+                <table class="data-table" id="nodes-table"></table>
+            </div>
+
+            <!-- 设施分析模块 -->
+            <div id="facilities-module" class="module hidden">
+                <h2 class="module-title">设施分析</h2>
+                <div class="chart-container" id="facilities-chart"></div>
+                <table class="data-table" id="facilities-table"></table>
+            </div>
+
+            <!-- 路网分析模块 -->
+            <div id="network-module" class="module hidden">
+                <h2 class="module-title">路网分析</h2>
+                <div class="chart-container" id="network-chart"></div>
+                <table class="data-table" id="network-table"></table>
+            </div>
+
+            <!-- 风险评估模块 -->
+            <div id="risk-module" class="module hidden">
+                <h2 class="module-title">风险评估</h2>
+                <div class="chart-container" id="risk-detail-chart"></div>
+                <table class="data-table" id="risk-table"></table>
+            </div>
+
+            <!-- 优化建议模块 -->
+            <div id="recommendations-module" class="module hidden">
+                <h2 class="module-title">优化建议</h2>
+                <table class="data-table" id="recommendations-table"></table>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

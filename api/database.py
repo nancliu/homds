@@ -1,0 +1,104 @@
+"""
+G4202 HOMDS 数据库连接模块
+"""
+import psycopg2
+import psycopg2.extras
+from contextlib import contextmanager
+from typing import List, Dict, Any, Optional
+import logging
+
+logger = logging.getLogger(__name__)
+
+class Database:
+    """数据库连接类"""
+
+    def __init__(self, config):
+        self.config = config
+        self.connection = None
+
+    def connect(self):
+        """建立数据库连接"""
+        try:
+            self.connection = psycopg2.connect(
+                host=self.config.DB_HOST,
+                port=self.config.DB_PORT,
+                database=self.config.DB_NAME,
+                user=self.config.DB_USER,
+                password=self.config.DB_PASSWORD
+            )
+            logger.info(f"数据库连接成功: {self.config.DB_NAME}")
+            return self.connection
+        except Exception as e:
+            logger.error(f"数据库连接失败: {e}")
+            raise
+
+    def close(self):
+        """关闭数据库连接"""
+        if self.connection:
+            self.connection.close()
+            logger.info("数据库连接已关闭")
+
+    @contextmanager
+    def get_cursor(self):
+        """获取数据库游标（上下文管理器）"""
+        if not self.connection or self.connection.closed:
+            self.connect()
+
+        cursor = self.connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            yield cursor
+            self.connection.commit()
+        except Exception as e:
+            self.connection.rollback()
+            logger.error(f"数据库操作失败: {e}")
+            raise
+        finally:
+            cursor.close()
+
+    def execute_query(self, query: str, params: tuple = None) -> List[Dict[str, Any]]:
+        """执行查询并返回结果"""
+        with self.get_cursor() as cursor:
+            cursor.execute(query, params)
+            return cursor.fetchall()
+
+    def execute_one(self, query: str, params: tuple = None) -> Optional[Dict[str, Any]]:
+        """执行查询并返回单条结果"""
+        with self.get_cursor() as cursor:
+            cursor.execute(query, params)
+            return cursor.fetchone()
+
+    def execute_function(self, function_name: str, params: tuple = None) -> List[Dict[str, Any]]:
+        """调用PostgreSQL函数"""
+        placeholders = ', '.join(['%s'] * len(params)) if params else ''
+        query = f"SELECT * FROM {function_name}({placeholders})"
+        return self.execute_query(query, params)
+
+    def execute_insert(self, query: str, params: tuple = None) -> int:
+        """执行插入操作并返回插入的ID"""
+        with self.get_cursor() as cursor:
+            cursor.execute(query, params)
+            if cursor.rowcount > 0:
+                return cursor.fetchone()['id'] if cursor.description else cursor.rowcount
+            return 0
+
+    def execute_update(self, query: str, params: tuple = None) -> int:
+        """执行更新操作并返回影响的行数"""
+        with self.get_cursor() as cursor:
+            cursor.execute(query, params)
+            return cursor.rowcount
+
+# 全局数据库实例
+db_instance = None
+
+def init_db(config):
+    """初始化数据库连接"""
+    global db_instance
+    db_instance = Database(config)
+    db_instance.connect()
+    return db_instance
+
+def get_db() -> Database:
+    """获取数据库实例"""
+    if db_instance is None:
+        raise RuntimeError("数据库未初始化，请先调用 init_db()")
+    return db_instance

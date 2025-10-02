@@ -1,0 +1,48 @@
+{
+  "code": 200,
+  "data": {
+    "assessments": [
+      {
+        "id": 2,
+        "unit_id": "-25444_merging_G4202",
+        "assessment_date": "2025-10-02",
+        "risk_level": "medium",
+        "risk_score": 31.0,
+        "geometric_risk": 50.0,
+        "traffic_risk": 20.0,
+        "incident_risk": 30.0,
+        "risk_factors": [
+          "几何结构复杂"
+        ],
+        "recommendations": "一般：建议6个月内进行重点监控",
+        "created_at": "2025-10-02T01:31:43.467843"
+      },
+      {
+        "id": 1,
+        "unit_id": "G4202_NODE_001",
+        "assessment_date": "2025-10-02",
+        "risk_level": "low",
+        "risk_score": null,
+        "geometric_risk": null,
+        "traffic_risk": 20.0,
+        "incident_risk": 20.0,
+        "risk_factors": [],
+        "recommendations": "低风险：保持常规监控",
+        "created_at": "2025-10-02T01:31:35.112299"
+      }
+    ],
+    "distribution": [
+      {
+        "risk_level": "medium",
+        "count": 1,
+        "avg_score": 31.0
+      },
+      {
+        "risk_level": "low",
+        "count": 1,
+        "avg_score": null
+      }
+    ]
+  },
+  "timestamp": "2025-10-02T10:30:12.697331"
+}

@@ -1,0 +1,154 @@
+{
+  "code": 200,
+  "data": {
+    "list": [
+      {
+        "facility_id": "toll_station_G4202001SFZ01",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "toll_station_G4202002SFZ05",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "toll_station_G4202002SFZ01",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "toll_station_G4202001SFZ04",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "toll_station_G4202001SFZ05",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "interchange_G4202_4",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "toll_station_G4202001SFZ06",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "toll_station_G4202002SFZ04",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "toll_station_G4202001SFZ09",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "toll_station_G4202001SFZ02",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "toll_station_G4202002SFZ02",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "interchange_G4202_7",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "toll_station_G4202001SFZ08",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "interchange_G4202_13",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "toll_station_G4202001SFZ07",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "toll_station_G4202002SFZ03",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "toll_station_G4202001SFZ03",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "toll_station_G4202002SFZ08",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "toll_station_G4202002SFZ06",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "service_area_G4202002FWQ01",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "service_area_G4202001FWQ01",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      },
+      {
+        "facility_id": "toll_station_G4202002SFZ07",
+        "max_vc_ratio": 0.0785,
+        "avg_flow": 230.57458333333332,
+        "avg_speed": 98.25775
+      }
+    ],
+    "types": [
+      {
+        "facility_type": "toll_station",
+        "count": 20
+      },
+      {
+        "facility_type": "service_area",
+        "count": 15
+      },
+      {
+        "facility_type": "interchange",
+        "count": 31
+      }
+    ]
+  },
+  "timestamp": "2025-10-02T10:30:11.669994"
+}

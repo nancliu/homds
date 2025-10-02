@@ -1,5 +1,5 @@
 ---
-alwaysApply: false
+alwaysApply: True
 ---
 
 # 数据库操作安全指南
