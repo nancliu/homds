@@ -23,8 +23,20 @@
 
 ### 系统初始化（首次部署）
 
+**方式 A: 使用批处理脚本（推荐，无需配置 PowerShell）**
+
+```cmd
+# 双击或在命令提示符中运行
+init.bat
+```
+
+**方式 B: 使用 PowerShell 脚本**
+
 ```powershell
-# 一键初始化（推荐）
+# 先允许执行脚本
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+# 然后执行初始化
 .\scripts\powershell\init_system.ps1
 ```
 
