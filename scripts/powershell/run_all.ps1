@@ -2,7 +2,7 @@
 
 # 设置工作目录为项目根（本脚本位于 scripts/powershell/）
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$projectRoot = Split-Path -Parent $scriptDir
+$projectRoot = Split-Path -Parent (Split-Path -Parent $scriptDir)
 Set-Location -Path $projectRoot
 
 function Invoke-HomdsSql {

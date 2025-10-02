@@ -30,10 +30,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# 设置工作目录
+# 设置工作目录（本脚本位于 scripts/powershell/）
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $projectRoot = Split-Path -Parent (Split-Path -Parent $scriptDir)
 Set-Location -Path $projectRoot
+
+Write-Host "  工作目录: $projectRoot" -ForegroundColor DarkGray
 
 # 控制台输出函数
 function Write-Step {
