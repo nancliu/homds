@@ -10,7 +10,9 @@
       "Bash(mamba run:*)",
       "Bash(psql:*)",
       "Bash(start output/reports/g4202_homds_dashboard.html)",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git mv:*)"
     ],
     "deny": [],
     "ask": []

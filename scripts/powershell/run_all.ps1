@@ -10,10 +10,11 @@ function Invoke-HomdsSql {
     & scripts/sql_runner/psql_exec.ps1 -SqlFile $RelativePath
 }
 
-Invoke-HomdsSql 'sql/01_schema/01_create_highway_schema.sql'             # 基础模型/字典
-Invoke-HomdsSql 'sql/02_mapping/02_map_stage4_to_highway.sql'            # 数据映射
-Invoke-HomdsSql 'sql/03_analysis/03_01_node_analysis.sql'                # 节点层分析（四类结构节点）
-Invoke-HomdsSql 'sql/03_analysis/03_02_facility_analysis.sql'            # 设施层分析
-Invoke-HomdsSql 'sql/03_analysis/03_03_network_analysis.sql'             # 路网层分析
-Invoke-HomdsSql 'sql/03_analysis/03_04_safety_risk_analysis.sql'         # 安全风险评估
-Invoke-HomdsSql 'sql/03_analysis/03_05_optimization_recommendations.sql' # 优化建议
+# G4202 专项系统（v0.5.0+）
+Invoke-HomdsSql 'sql/01_schema/01_create_highway_schema_g4202.sql'       # G4202 Schema 创建
+Invoke-HomdsSql 'sql/03_analysis/03_01_baseline_analysis.sql'            # 模块①：基准分析（门架映射、流量模式）
+Invoke-HomdsSql 'sql/03_analysis/03_02_node_analysis.sql'                # 模块②：节点分析（LOS计算、性能评估）
+Invoke-HomdsSql 'sql/03_analysis/03_03_facility_network_analysis.sql'    # 模块③④：设施与路网分析
+Invoke-HomdsSql 'sql/03_analysis/03_04_decision_support.sql'             # 模块⑤：决策支持（风险评估、优化建议）
+
+# 注意：旧版通用SQL已迁移至 sql/legacy/（仅供参考）
