@@ -12,7 +12,8 @@
       "Bash(start output/reports/g4202_homds_dashboard.html)",
       "Bash(git add:*)",
       "Bash(git commit:*)",
-      "Bash(git mv:*)"
+      "Bash(git mv:*)",
+      "Bash(git tag:*)"
     ],
     "deny": [],
     "ask": []
