@@ -39,8 +39,20 @@ password = "your_password"
 
 ### 步骤 2: 一键初始化系统
 
+**方式 A: 使用批处理脚本（推荐）**
+
+```cmd
+# 双击 init.bat 或在命令提示符中运行
+init.bat
+```
+
+**方式 B: 使用 PowerShell 脚本**
+
 ```powershell
-# 在项目根目录执行
+# 先允许执行脚本
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+# 然后执行初始化
 .\scripts\powershell\init_system.ps1
 ```
 
