@@ -1,5 +1,104 @@
 # Changelog
 
+## v0.6.0 (规划中)
+
+**基准评估体系重构** - 重新定义 Baseline，建立多时间尺度评估框架
+
+### 🎯 核心变更
+
+**需求重新理解**：
+- ❌ 不再使用 SUMO 动态仿真
+- 📅 数据接入模式：历史数据周更新（每周一次）
+- 🎯 核心目标：建立评价基准 + 状态监测
+- ⏱️ 多时间尺度：15分钟级（主）、小时级、日级、周级
+
+**Baseline 概念重新定义**：
+- ❌ 旧：简单平均所有历史数据 → 稀释高峰特征，V/C比过低
+- ✅ 新：正常运行模式的统计描述（分位数法 P50/P85/P95）
+
+### 📊 新增数据架构
+
+**6 张新表**：
+- `highway.baseline_15min` - 15分钟粒度基准（96个时间片/天）
+- `highway.baseline_hourly` - 小时粒度基准
+- `highway.baseline_daily` - 日粒度基准
+- `highway.baseline_weekly` - 周粒度基准
+- `highway.anomaly_detection_log` - 异常检测日志
+- `highway.alerts` - 告警记录
+
+**8 个新函数**：
+- `calculate_baseline_15min()` - 15分钟基准计算
+- `calculate_baseline_hourly()` - 小时基准计算
+- `calculate_baseline_daily()` - 日基准计算
+- `identify_peak_hours()` - 高峰时段自动识别
+- `estimate_capacity()` - 容量估算（P95反推法）
+- `detect_anomaly()` - 异常检测（5级分类）
+- `detect_anomaly_batch()` - 批量异常检测
+- `evaluate_facility_status()` - 设施状态评估
+
+### 🔬 新方法论
+
+1. **分位数法**（替代平均值）
+   - P50（中位数）：常态基准
+   - P85：高流量基准
+   - P95：极端情况基准，用于容量估算
+
+2. **容量估算新方法**
+   - P95 反推法：估算容量 = P95流量 / 0.85
+   - 解决历史数据未达到真实容量的问题
+
+3. **高峰时段自动识别**
+   - 从数据中自动识别早晚高峰
+   - 不再依赖固定时间段假设
+
+4. **状态监测与异常检测**
+   - 当前周 vs 基准对比
+   - 5级异常分类（正常/偏高/异常高/偏低/异常低）
+   - Z-score 量化偏离程度
+
+### 📚 文档
+
+- 新增 `docs/03-开发方案/基准评估体系重构方案-v0.6.0.md`
+  - 完整的技术方案（60+ 页）
+  - 实施计划（4个Phase，5周工期）
+  - 数据架构、算法详解、验收标准
+
+### ⚠️ 破坏性变更 (2025-10-02 已执行)
+
+**已清理对象**：
+
+**数据库清理**：
+- ✅ 删除整个 highway schema（包含24个对象）
+  - 6个废弃表：baseline_*_aggregated (3), *_aggregates (3)
+  - 20个废弃函数：分析、排名、识别瓶颈、生成报告函数
+  - 2个废弃视图：性能监控视图
+- ✅ 重建空的 highway schema，准备 v0.6.0 实现
+
+**文件清理**：
+- ✅ 删除4个废弃SQL脚本：
+  - `sql/03_analysis/03_01_baseline_analysis.sql`
+  - `sql/03_analysis/03_02_node_analysis.sql`
+  - `sql/03_analysis/03_03_facility_network_analysis.sql`
+  - `sql/03_analysis/03_04_decision_support.sql`
+
+**文档归档**：
+- ✅ 归档3个文档到 `docs/05-执行记录/archived/v0.5.0/`：
+  - 系统启动流程说明-v0.5.0.md
+  - G4202系统快速开始指南.md
+  - G4202系统测试完成报告.md
+
+**项目配置更新**：
+- ✅ 更新 [CLAUDE.md](CLAUDE.md) 到 v0.6.0 架构说明
+- ✅ 更新 [init.bat](init.bat) 标记为重构中
+- ✅ 更新 [scripts/powershell/run_all.ps1](scripts/powershell/run_all.ps1) 标记为重构中
+
+**清理原因**：
+- 基于 SUMO 仿真数据的架构已废弃
+- 简单平均法无法捕捉高峰特征
+- 与 v0.6.0 真实数据架构不兼容
+
+---
+
 ## v0.5.0 (2025-10-02)
 
 **整合与规范化版本** - 消除技术债务，统一架构

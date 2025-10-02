@@ -6,52 +6,47 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 HOMDS（高速公路运营管理决策支持系统）是基于 PostgreSQL/PostGIS 构建的多尺度高速公路评估系统。系统在三个层级分析仿真路网数据：节点层、设施层、路网层。
 
-**当前版本**: v0.4.0
+**当前版本**: v0.6.0 (重构中)
 
 ## 核心架构
 
-### 数据流
+### 数据流 (v0.6.0)
 ```
-仿真路网数据 (dim schema)
-  ↓ (只读视图)
-highway.segments, highway.facilities 等
-  ↓ (分析函数)
-节点分析 → 设施分析 → 路网分析
+真实收费站流量数据 (zngs schema)
   ↓
-安全风险评估 → 优化建议生成
+门架流量聚合 → 多尺度基准计算
+  ↓ (15min/hourly/daily/weekly)
+基准库 (P50/P85/P95 分位数统计)
+  ↓
+状态监测 → 异常检测 → 优化建议
 ```
 
 ### 数据库架构
-- **dim schema**: 源仿真路网数据（只读；受保护）
-  - `dim.sim_network_junctions` - 9,491 个路网节点（POINT 几何）
-  - `dim.sim_network_edges` - 20,124 条道路边（LINESTRING 几何）
-  - `dim.sim_network_lanes` - 39,904 条车道（LINESTRING 几何）
-  - `dim.sim_network_connections` - 42,476 个连接（无几何）
+- **zngs schema**: 真实收费站流量数据（只读；受保护）
+  - `zngs.tollgate_entry_traffic` - 收费站入口流量（5分钟粒度）
+  - `zngs.tollgate_exit_traffic` - 收费站出口流量（5分钟粒度）
 
-- **highway schema**: 分析工作区
-  - 核心表：segments, facilities, traffic_data, incidents, maintenance_records
-  - 分析表：node_analysis, facility_analysis, network_analysis
-  - 评估表：safety_risk_assessment, optimization_recommendations
+- **dim schema**: 仿真路网基础数据（只读；受保护）
+  - `dim.all_gantry_84` - 84个门架基础信息
+  - `dim.multiscale_*_units` - 多尺度分析单元
 
-### 三尺度分析层级
+- **highway schema**: 分析工作区（v0.6.0 重构中）
+  - 基准表：baseline_15min, baseline_hourly, baseline_daily, baseline_weekly
+  - 监测表：current_week_metrics, anomaly_detection
+  - 评估表：optimization_recommendations
 
-**历史说明**：遗留代码在表名/文件名中使用"segment"（路段）术语，但文档现在统一使用"node"（节点）。两者指代同一概念。
+### 多尺度分析框架 (v0.6.0)
 
-1. **节点层**：分析四类节点
-   - diverging（分流节点）
-   - merging（合流节点）
-   - lane_increase（车道增加节点）
-   - lane_decrease（车道减少节点）
+**时间尺度**：
+1. **15分钟级** (主尺度)：96个时间片/天，捕捉高峰特征
+2. **小时级**：24小时模式，日内变化分析
+3. **日级**：工作日/周末/节假日模式识别
+4. **周级**：季节性趋势分析
 
-2. **设施层**：高速公路设施
-   - 收费站（toll_station）
-   - 服务区（service_area）
-   - 互通立交（interchange）
-
-3. **路网层**：整体路网
-   - 连通性分析
-   - 瓶颈识别
-   - 路网性能指标
+**空间尺度**：
+1. **门架层**：单个收费站门架流量分析
+2. **路段层**：相邻门架间路段性能评估
+3. **路网层**：G4202全线整体运行状态
 
 ## 开发命令
 
@@ -73,35 +68,17 @@ psql -P pager=off -f sql/data_desc/sim_network_counts.sql
 
 ### 运行分析流程
 
-**完整流程**（推荐）：
-```powershell
-# PowerShell (Windows)
-.\scripts\powershell\run_all.ps1
-```
+**v0.6.0 状态**：系统正在重构中，旧的分析脚本已废弃。
 
-**分步执行**：
-```bash
-# 1. 创建 schema 和数据模型
-psql -P pager=off -f sql/01_schema/01_create_highway_schema.sql
+**新架构开发计划**：
+1. Phase 1: 数据准备与验证
+2. Phase 2: 基准计算实现（15min/hourly/daily/weekly）
+3. Phase 3: 状态监测与异常检测
+4. Phase 4: 可视化仪表板
 
-# 2. 映射 stage4 数据到 highway schema
-psql -P pager=off -f sql/02_mapping/02_map_stage4_to_highway.sql
+详见：[基准评估体系重构方案-v0.6.0.md](docs/03-开发方案/基准评估体系重构方案-v0.6.0.md)
 
-# 3. 节点层分析（四类节点）
-psql -P pager=off -f sql/03_analysis/03_01_node_analysis.sql
-
-# 4. 设施层分析
-psql -P pager=off -f sql/03_analysis/03_02_facility_analysis.sql
-
-# 5. 路网层分析
-psql -P pager=off -f sql/03_analysis/03_03_network_analysis.sql
-
-# 6. 安全风险评估
-psql -P pager=off -f sql/03_analysis/03_04_safety_risk_analysis.sql
-
-# 7. 优化建议生成
-psql -P pager=off -f sql/03_analysis/03_05_optimization_recommendations.sql
-```
+**v0.5.0 归档**：旧版SQL脚本已移至 `docs/05-执行记录/archived/v0.5.0/`
 
 ### Python 环境
 
@@ -188,84 +165,61 @@ src/
 - dim.network_facilities
 - dim.network_multilevel_nodes
 
-## 关键分析函数
+## 关键分析函数 (v0.6.0 规划中)
 
-所有面向用户的函数以 `user_` 前缀标识。
+v0.6.0 将提供以下核心函数：
 
-### 节点分析
+### 基准计算
 ```sql
--- 分析特定节点性能
-SELECT * FROM user_analyze_segment_performance('node_id', CURRENT_DATE);
+-- 计算15分钟级基准
+SELECT highway.calculate_baseline_15min('2024-01-01', '2024-03-31');
 
--- 节点性能排名
-SELECT * FROM user_rank_nodes_by_performance(CURRENT_DATE, 10);
+-- 计算小时级基准
+SELECT highway.calculate_baseline_hourly('2024-01-01', '2024-03-31');
 
--- 生成节点汇总
-SELECT * FROM user_generate_node_summary(CURRENT_DATE);
+-- 计算日级基准
+SELECT highway.calculate_baseline_daily('2024-01-01', '2024-03-31');
 ```
 
-### 设施分析
+### 异常检测
 ```sql
--- 分析设施性能
-SELECT * FROM user_analyze_facility_performance('facility_id', CURRENT_DATE);
+-- 单个门架异常检测
+SELECT * FROM highway.detect_anomaly('gantry_id', '2024-04-01 08:00');
 
--- 按类型对设施排名
-SELECT * FROM user_rank_facilities_by_performance('toll_station', CURRENT_DATE, 10);
-
--- 生成设施汇总
-SELECT * FROM user_generate_facility_summary(CURRENT_DATE);
+-- 批量异常检测（本周所有门架）
+SELECT * FROM highway.detect_anomaly_batch(CURRENT_DATE);
 ```
 
-### 路网分析
+### 模式分析
 ```sql
--- 分析路网性能
-SELECT * FROM user_analyze_network_performance('G5', CURRENT_DATE);
+-- 自动识别高峰时段
+SELECT * FROM highway.identify_peak_hours('gantry_id');
 
--- 识别瓶颈
-SELECT * FROM user_identify_network_bottlenecks('G5', CURRENT_DATE);
-
--- 路网汇总
-SELECT * FROM user_generate_network_summary(CURRENT_DATE);
+-- 容量估算（P95反推法）
+SELECT * FROM highway.estimate_capacity('gantry_id');
 ```
 
-### 安全与优化
-```sql
--- 安全风险汇总
-SELECT * FROM user_generate_safety_summary(CURRENT_DATE);
+**注意**：v0.5.0 的旧函数已全部废弃，不再可用。
 
--- 优化建议汇总
-SELECT * FROM user_generate_optimization_summary(CURRENT_DATE);
+## 关键指标 (v0.6.0)
 
--- 按价值对建议排名
-SELECT * FROM user_rank_recommendations_by_value(CURRENT_DATE, 10);
-```
+### 基准指标
+- **flow_p50**: 流量中位数（veh/15min）
+- **flow_p85**: 流量85分位（接近峰值）
+- **flow_p95**: 流量95分位（极端峰值）
+- **estimated_capacity**: 估算容量（P95反推法）
+- **free_flow_speed**: 自由流速度（km/h）
 
-## 关键指标
+### 状态监测指标
+- **deviation_level**: 偏离等级（normal/high/very_high/low/very_low）
+- **z_score**: Z分数（标准差倍数）
+- **pattern_type**: 模式类型（workday/weekend/holiday_free/holiday_nofree）
+- **is_peak_hour**: 是否高峰时段
 
-### 节点层
-- **level_of_service**: 服务水平（A-F）
-- **vc_ratio**: V/C 比（交通量/容量比）
-- **efficiency_score**: 效率评分（0-100）
-- **safety_score**: 安全评分（0-100）
-- **congestion_duration**: 拥堵持续时间（分钟）
-
-### 设施层
-- **utilization_rate**: 设施利用率
-- **service_quality_score**: 服务质量评分
-- **efficiency_score**: 效率评分
-- **revenue/operating_cost**: 财务指标
-
-### 路网层
-- **connectivity_index**: 连通性指数
-- **capacity_utilization**: 容量利用率
-- **reliability_index**: 可靠性指数
-- **network_speed**: 路网平均速度
-
-### 风险与优化
-- **risk_level**: 风险等级（low, medium, high, critical）
-- **priority_level**: 建议优先级
-- **cost_benefit_ratio**: 成本效益比
-- **payback_period**: 投资回收期
+### 异常检测阈值
+- Z-score > 2.0：高异常 (very_high/very_low)
+- Z-score > 1.5：异常 (high/low)
+- |Z-score| ≤ 1.5：正常 (normal)
 
 ## 版本控制
 
