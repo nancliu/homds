@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HOMDS 多维度监测系统 v0.7.0</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        .subtitle {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        .version-badge {
+            display: inline-block;
+            background: rgba(255,255,255,0.2);
+            padding: 5px 15px;
+            border-radius: 20px;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s, box-shadow 0.3s;
+            cursor: pointer;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+        .card-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .card-icon {
+            font-size: 2em;
+            margin-right: 10px;
+        }
+        .card-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #333;
+        }
+        .card-stats {
+            display: flex;
+            gap: 15px;
+            margin: 15px 0;
+        }
+        .stat {
+            flex: 1;
+            background: #f7f9fc;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .stat-label {
+            font-size: 0.85em;
+            color: #666;
+            margin-top: 5px;
+        }
+        .card-link {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: 500;
+            transition: opacity 0.3s;
+        }
+        .card-link:hover {
+            opacity: 0.9;
+        }
+        .independent-section {
+            margin-top: 40px;
+        }
+        .section-title {
+            color: white;
+            font-size: 1.5em;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #4caf50;
+            margin-right: 5px;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .footer {
+            text-align: center;
+            color: white;
+            margin-top: 40px;
+            opacity: 0.8;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🚀 HOMDS 多维度监测系统</h1>
+            <p class="subtitle">高速公路运营管理决策支持系统</p>
+            <span class="version-badge">v0.7.0 Production</span>
+        </header>
+
+        <!-- 核心4维度卡片 -->
+        <div class="card-grid">
+            <div class="card" onclick="window.location.href='gantry_overview.html'">
+                <div class="card-header">
+                    <span class="card-icon">🚥</span>
+                    <span class="card-title">门架层监测</span>
+                </div>
+                <div class="card-stats">
+                    <div class="stat">
+                        <div class="stat-value" id="gantry-count">228</div>
+                        <div class="stat-label">门架总数</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="gantry-batches">14</div>
+                        <div class="stat-label">批次基准</div>
+                    </div>
+                </div>
+                <p style="color: #666; font-size: 0.9em;">
+                    <span class="status-indicator"></span>100% 覆盖率 | 实时流量监测
+                </p>
+                <a href="gantry_overview.html" class="card-link">查看详情 →</a>
+            </div>
+
+            <div class="card" onclick="window.location.href='section_analysis.html'">
+                <div class="card-header">
+                    <span class="card-icon">📏</span>
+                    <span class="card-title">路段层分析</span>
+                </div>
+                <div class="card-stats">
+                    <div class="stat">
+                        <div class="stat-value" id="section-count">13</div>
+                        <div class="stat-label">路段总数</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="section-routes">5</div>
+                        <div class="stat-label">覆盖路线</div>
+                    </div>
+                </div>
+                <p style="color: #666; font-size: 0.9em;">
+                    <span class="status-indicator"></span>相邻门架聚合 | 路段性能评估
+                </p>
+                <a href="section_analysis.html" class="card-link">查看详情 →</a>
+            </div>
+
+            <div class="card" onclick="window.location.href='route_analysis.html'">
+                <div class="card-header">
+                    <span class="card-icon">🛣️</span>
+                    <span class="card-title">路线层分析</span>
+                </div>
+                <div class="card-stats">
+                    <div class="stat">
+                        <div class="stat-value" id="route-count">5</div>
+                        <div class="stat-label">路线总数</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value">8</div>
+                        <div class="stat-label">对比维度</div>
+                    </div>
+                </div>
+                <p style="color: #666; font-size: 0.9em;">
+                    <span class="status-indicator"></span>G4202/G5/G76 | 路线对比分析
+                </p>
+                <a href="route_analysis.html" class="card-link">查看详情 →</a>
+            </div>
+
+            <div class="card" onclick="window.location.href='demonstration_analysis.html'">
+                <div class="card-header">
+                    <span class="card-icon">🎯</span>
+                    <span class="card-title">示范段分析</span>
+                </div>
+                <div class="card-stats">
+                    <div class="stat">
+                        <div class="stat-value" id="demo-count">8</div>
+                        <div class="stat-label">示范段数</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value">重点</div>
+                        <div class="stat-label">监测区域</div>
+                    </div>
+                </div>
+                <p style="color: #666; font-size: 0.9em;">
+                    <span class="status-indicator"></span>重点区域 | 深度分析评估
+                </p>
+                <a href="demonstration_analysis.html" class="card-link">查看详情 →</a>
+            </div>
+        </div>
+
+        <!-- 独立分析维度 -->
+        <div class="independent-section">
+            <h2 class="section-title">📊 独立分析维度</h2>
+            <div class="card-grid">
+                <div class="card" onclick="window.location.href='../baseline/batch_history.html'">
+                    <div class="card-header">
+                        <span class="card-icon">📅</span>
+                        <span class="card-title">批次历程</span>
+                    </div>
+                    <div class="card-stats">
+                        <div class="stat">
+                            <div class="stat-value">14</div>
+                            <div class="stat-label">历史批次</div>
+                        </div>
+                    </div>
+                    <a href="../baseline/batch_history.html" class="card-link">查看历程 →</a>
+                </div>
+
+                <div class="card" onclick="window.location.href='batch_analysis.html'">
+                    <div class="card-header">
+                        <span class="card-icon">📊</span>
+                        <span class="card-title">批次分析</span>
+                    </div>
+                    <div class="card-stats">
+                        <div class="stat">
+                            <div class="stat-value">3</div>
+                            <div class="stat-label">分析模式</div>
+                        </div>
+                    </div>
+                    <p style="color: #666; font-size: 0.9em;">
+                        批次对比 | 趋势分析 | 聚合指标
+                    </p>
+                    <a href="batch_analysis.html" class="card-link">查看分析 →</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>HOMDS v0.7.0 | 基于真实门架数据的多维度并行聚合架构</p>
+            <p style="margin-top: 10px;">Last Updated: 2025-10-05 | Data: 14 Batches | Coverage: 228 Gantries (100%)</p>
+        </div>
+    </div>
+
+    <script>
+        // Load dimension statistics
+        fetch('./data/dimension_info.json')
+            .then(res => res.json())
+            .then(data => {
+                if (data.gantries) {
+                    document.getElementById('gantry-count').textContent = data.gantries.length;
+                }
+                if (data.sections) {
+                    document.getElementById('section-count').textContent = data.sections.length;
+                    const routes = new Set(data.sections.map(s => s.route_code));
+                    document.getElementById('section-routes').textContent = routes.size;
+                }
+                if (data.routes) {
+                    document.getElementById('route-count').textContent = data.routes.length;
+                }
+                if (data.demonstrations) {
+                    document.getElementById('demo-count').textContent = data.demonstrations.length;
+                }
+            })
+            .catch(err => console.log('Using default values'));
+
+        // Load batch count
+        fetch('./data/batch_metadata.json')
+            .then(res => res.json())
+            .then(data => {
+                if (data.batches) {
+                    document.getElementById('gantry-batches').textContent = data.batches.length;
+                }
+            })
+            .catch(err => console.log('Using default batch count'));
+    </script>
+</body>
+</html>

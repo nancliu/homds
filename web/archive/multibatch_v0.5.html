@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Batch Baseline Analysis Dashboard | HOMDS v0.6.0</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        header {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+        header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        .meta-info {
+            background: #f8f9fa;
+            padding: 20px 40px;
+            border-bottom: 2px solid #e9ecef;
+        }
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+        .meta-item {
+            text-align: center;
+        }
+        .meta-label {
+            font-size: 0.85em;
+            color: #6c757d;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+        .meta-value {
+            font-size: 1.8em;
+            font-weight: 700;
+            color: #2a5298;
+        }
+        .content {
+            padding: 40px;
+        }
+        .section {
+            margin-bottom: 50px;
+        }
+        .section-title {
+            font-size: 1.8em;
+            color: #1e3c72;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #667eea;
+        }
+        .card {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 25px;
+            margin-bottom: 20px;
+            border-left: 4px solid #667eea;
+        }
+        .card-title {
+            font-size: 1.3em;
+            color: #2a5298;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 0.95em;
+        }
+        th {
+            background: #2a5298;
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.85em;
+            letter-spacing: 0.5px;
+        }
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #dee2e6;
+        }
+        tr:hover {
+            background: #e9ecef;
+        }
+        .trend-up {
+            color: #28a745;
+            font-weight: 600;
+        }
+        .trend-down {
+            color: #dc3545;
+            font-weight: 600;
+        }
+        .trend-stable {
+            color: #6c757d;
+            font-weight: 600;
+        }
+        .highlight {
+            background: #fff3cd;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-weight: 600;
+        }
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .badge-success {
+            background: #d4edda;
+            color: #155724;
+        }
+        .badge-warning {
+            background: #fff3cd;
+            color: #856404;
+        }
+        .badge-info {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+        .insights {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 8px;
+            margin-top: 30px;
+        }
+        .insights h3 {
+            margin-bottom: 15px;
+            font-size: 1.5em;
+        }
+        .insights ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        .insights li {
+            padding: 8px 0;
+            padding-left: 25px;
+            position: relative;
+        }
+        .insights li:before {
+            content: "→";
+            position: absolute;
+            left: 0;
+            font-weight: bold;
+        }
+        footer {
+            background: #343a40;
+            color: white;
+            padding: 20px;
+            text-align: center;
+            font-size: 0.9em;
+        }
+        .chart-placeholder {
+            background: #e9ecef;
+            border: 2px dashed #adb5bd;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            color: #6c757d;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📊 Multi-Batch Baseline Analysis Dashboard</h1>
+            <p>Highway Operating Management Decision Support System (HOMDS) v0.6.0</p>
+            <p style="font-size: 0.9em; margin-top: 10px; opacity: 0.8;">Phase 2 Multi-Batch Import Complete ✅</p>
+        </header>
+
+        <div class="meta-info">
+            <div class="meta-grid">
+                <div class="meta-item">
+                    <div class="meta-label">Total Batches</div>
+                    <div class="meta-value">5</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">Time Period</div>
+                    <div class="meta-value">5 weeks</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">Date Range</div>
+                    <div class="meta-value" style="font-size: 1.2em;">2025-06-09 ~ 2025-08-03</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">Total Records</div>
+                    <div class="meta-value">243,211</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">Spatial Layers</div>
+                    <div class="meta-value">5</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="content">
+            <!-- Section 1: Gantry Layer Trends -->
+            <div class="section">
+                <h2 class="section-title">🚦 Gantry Layer - Traffic Trends (5 Weeks)</h2>
+
+                <div class="card">
+                    <div class="card-title">Weekly Traffic Statistics</div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Batch ID</th>
+                                <th>Week</th>
+                                <th>Gantries</th>
+                                <th>Records</th>
+                                <th>Avg Mean Flow</th>
+                                <th>Avg Median</th>
+                                <th>Avg P85</th>
+                                <th>Avg P95</th>
+                                <th>Trend</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>20250609_20250706</code></td>
+                                <td>Week -1</td>
+                                <td>228</td>
+                                <td>16,343</td>
+                                <td>83.13</td>
+                                <td>82.56</td>
+                                <td>98.26</td>
+                                <td>112.99</td>
+                                <td><span class="badge badge-info">Baseline</span></td>
+                            </tr>
+                            <tr>
+                                <td><code>20250616_20250713</code></td>
+                                <td>Week 0 (Current)</td>
+                                <td>228</td>
+                                <td>16,344</td>
+                                <td>84.17</td>
+                                <td>83.74</td>
+                                <td>99.50</td>
+                                <td>114.42</td>
+                                <td><span class="trend-up">+1.25% ↑</span></td>
+                            </tr>
+                            <tr>
+                                <td><code>20250714_20250720</code></td>
+                                <td>Week +1</td>
+                                <td>225</td>
+                                <td>16,183</td>
+                                <td>88.70</td>
+                                <td>88.15</td>
+                                <td>102.96</td>
+                                <td>118.40</td>
+                                <td><span class="trend-up">+5.38% ↑</span></td>
+                            </tr>
+                            <tr>
+                                <td><code>20250721_20250727</code></td>
+                                <td>Week +2</td>
+                                <td>226</td>
+                                <td>16,174</td>
+                                <td>89.89</td>
+                                <td>89.26</td>
+                                <td>104.62</td>
+                                <td>120.32</td>
+                                <td><span class="trend-up">+1.34% ↑</span></td>
+                            </tr>
+                            <tr style="background: #fff3cd;">
+                                <td><code>20250728_20250803</code></td>
+                                <td>Week +3</td>
+                                <td>225</td>
+                                <td>16,167</td>
+                                <td>91.51</td>
+                                <td>90.44</td>
+                                <td>107.08</td>
+                                <td>123.15</td>
+                                <td><span class="trend-up">+1.80% ↑</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">📈 Key Observations</div>
+                    <ul style="line-height: 1.8; padding-left: 20px;">
+                        <li><strong>Consistent Growth</strong>: Average flow increased from <span class="highlight">83.13</span> to <span class="highlight">91.51</span> veh/hour (+10.08%)</li>
+                        <li><strong>Peak Flow Trend</strong>: P95 flow increased from <span class="highlight">112.99</span> to <span class="highlight">123.15</span> (+8.99%)</li>
+                        <li><strong>Stable Coverage</strong>: 225-228 gantries consistently monitored across all weeks</li>
+                        <li><strong>Summer Peak</strong>: Traffic shows gradual increase, typical for summer travel season</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Section 2: Multi-Layer Summary -->
+            <div class="section">
+                <h2 class="section-title">🏗️ Multi-Scale Layer Coverage</h2>
+
+                <div class="card">
+                    <div class="card-title">All Layers - Batch Coverage Summary</div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Batch ID</th>
+                                <th>Edge (Records)</th>
+                                <th>Node (Records)</th>
+                                <th>Facility (Records)</th>
+                                <th>Network (Records)</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>20250609_20250706</code></td>
+                                <td>30,447 <span style="font-size: 0.85em; color: #6c757d;">(423 edges)</span></td>
+                                <td>49,662 <span style="font-size: 0.85em; color: #6c757d;">(690 nodes)</span></td>
+                                <td>6,984 <span style="font-size: 0.85em; color: #6c757d;">(97 facilities)</span></td>
+                                <td>360 <span style="font-size: 0.85em; color: #6c757d;">(5 networks)</span></td>
+                                <td><strong>103,796</strong></td>
+                            </tr>
+                            <tr>
+                                <td><code>20250616_20250713</code></td>
+                                <td>30,450 <span style="font-size: 0.85em; color: #6c757d;">(423 edges)</span></td>
+                                <td>49,668 <span style="font-size: 0.85em; color: #6c757d;">(690 nodes)</span></td>
+                                <td>6,984 <span style="font-size: 0.85em; color: #6c757d;">(97 facilities)</span></td>
+                                <td>360 <span style="font-size: 0.85em; color: #6c757d;">(5 networks)</span></td>
+                                <td><strong>103,806</strong></td>
+                            </tr>
+                            <tr>
+                                <td><code>20250714_20250720</code></td>
+                                <td>30,279 <span style="font-size: 0.85em; color: #6c757d;">(421 edges)</span></td>
+                                <td>49,470 <span style="font-size: 0.85em; color: #6c757d;">(688 nodes)</span></td>
+                                <td>6,984 <span style="font-size: 0.85em; color: #6c757d;">(97 facilities)</span></td>
+                                <td>360 <span style="font-size: 0.85em; color: #6c757d;">(5 networks)</span></td>
+                                <td><strong>103,437</strong></td>
+                            </tr>
+                            <tr>
+                                <td><code>20250721_20250727</code></td>
+                                <td>30,258 <span style="font-size: 0.85em; color: #6c757d;">(421 edges)</span></td>
+                                <td>49,440 <span style="font-size: 0.85em; color: #6c757d;">(688 nodes)</span></td>
+                                <td>6,984 <span style="font-size: 0.85em; color: #6c757d;">(97 facilities)</span></td>
+                                <td>360 <span style="font-size: 0.85em; color: #6c757d;">(5 networks)</span></td>
+                                <td><strong>103,386</strong></td>
+                            </tr>
+                            <tr>
+                                <td><code>20250728_20250803</code></td>
+                                <td>30,237 <span style="font-size: 0.85em; color: #6c757d;">(421 edges)</span></td>
+                                <td>49,422 <span style="font-size: 0.85em; color: #6c757d;">(688 nodes)</span></td>
+                                <td>1,632 <span style="font-size: 0.85em; color: #6c757d;">(17 facilities)</span></td>
+                                <td>96 <span style="font-size: 0.85em; color: #6c757d;">(1 network)</span></td>
+                                <td><strong>81,387</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="card" style="background: #fff3cd; border-left-color: #ffc107;">
+                    <div class="card-title" style="color: #856404;">⚠️ Data Quality Notice - Week +3</div>
+                    <p style="line-height: 1.6;">
+                        <strong>Issue Identified:</strong> Batch <code>20250728_20250803</code> shows significantly reduced facility and network coverage:<br><br>
+                        • <strong>Facility Layer:</strong> Only 17 facilities (vs 97 in other weeks) - 82% reduction<br>
+                        • <strong>Network Layer:</strong> Only 1 network (vs 5 in other weeks) - 80% reduction<br><br>
+                        <strong>Likely Cause:</strong> Source data quality issue or incomplete tollsquare data for this week<br>
+                        <strong>Recommendation:</strong> Verify source data completeness before using Week +3 for facility/network analysis
+                    </p>
+                </div>
+            </div>
+
+            <!-- Section 3: Pattern Type Coverage -->
+            <div class="section">
+                <h2 class="section-title">🔄 Pattern Type Coverage</h2>
+
+                <div class="card">
+                    <div class="card-title">Pattern Distribution (Gantry Layer)</div>
+                    <p style="margin-bottom: 15px;">All batches successfully imported 3 pattern types:</p>
+                    <ul style="line-height: 1.8; padding-left: 20px;">
+                        <li><span class="badge badge-success">workday</span> - Weekday traffic patterns</li>
+                        <li><span class="badge badge-success">weekend</span> - Weekend traffic patterns</li>
+                        <li><span class="badge badge-success">holiday_free</span> - Holiday toll-free patterns (supplemented from workday)</li>
+                    </ul>
+                    <p style="margin-top: 15px; padding: 15px; background: #e7f3ff; border-left: 4px solid #0066cc; border-radius: 4px;">
+                        <strong>📝 Note:</strong> <code>holiday_nofree</code> pattern data not available in source batches. Each batch contains ~5,400 records per pattern type at gantry level.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Section 4: Technical Implementation -->
+            <div class="section">
+                <h2 class="section-title">⚙️ Technical Implementation</h2>
+
+                <div class="card">
+                    <div class="card-title">Multi-Batch Architecture</div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Component</th>
+                                <th>Status</th>
+                                <th>Details</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Primary Key Modification</strong></td>
+                                <td><span class="badge badge-success">✅ Complete</span></td>
+                                <td>All 8 tables now include <code>baseline_batch_id</code> in PK</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Import Function</strong></td>
+                                <td><span class="badge badge-success">✅ Complete</span></td>
+                                <td><code>highway.import_baseline_batch_complete()</code></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Four-Scale Aggregation</strong></td>
+                                <td><span class="badge badge-success">✅ Complete</span></td>
+                                <td>Gantry → Edge → Node → Facility → Network</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Pattern Supplementation</strong></td>
+                                <td><span class="badge badge-success">✅ Complete</span></td>
+                                <td>holiday_free auto-filled from workday data</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Tollsquare Integration</strong></td>
+                                <td><span class="badge badge-success">✅ Complete</span></td>
+                                <td>Entry/Exit lanes imported for all batches</td>
+                            </tr>
+                            <tr>
+                                <td><strong>OD Baseline</strong></td>
+                                <td><span class="badge badge-warning">⚠️ Skipped</span></td>
+                                <td>Function not implemented (Phase 2C pending)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">Data Processing Summary</div>
+                    <ul style="line-height: 1.8; padding-left: 20px;">
+                        <li><strong>Total Processing Time:</strong> ~35 minutes (all 5 batches)</li>
+                        <li><strong>Average Time per Batch:</strong> ~7 minutes (includes aggregation)</li>
+                        <li><strong>Total Database Records:</strong> 243,211 (excluding OD)</li>
+                        <li><strong>Storage Optimizations:</strong> Composite PK indexing, batch-aware queries</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Section 5: Insights & Recommendations -->
+            <div class="insights">
+                <h3>💡 Key Insights & Next Steps</h3>
+                <ul style="line-height: 1.8;">
+                    <li><strong>Traffic Growth Trend:</strong> 10% increase in average flow over 5 weeks indicates growing highway utilization</li>
+                    <li><strong>Data Completeness:</strong> Weeks -1 through +2 show excellent data quality and coverage</li>
+                    <li><strong>Week +3 Issue:</strong> Investigate tollsquare source data for 2025-07-28 ~ 2025-08-03 batch</li>
+                    <li><strong>Phase 2 Complete:</strong> Multi-batch baseline successfully established for temporal analysis</li>
+                    <li><strong>Ready for Phase 3:</strong> Status monitoring and anomaly detection can now leverage multi-week baselines</li>
+                    <li><strong>Recommended Actions:</strong>
+                        <ul style="margin-top: 10px; padding-left: 20px;">
+                            <li>Validate Week +3 facility/network data or exclude from facility-level analysis</li>
+                            <li>Implement Phase 2C OD import function to complete full baseline coverage</li>
+                            <li>Begin Phase 3 development: Real-time monitoring against multi-week baselines</li>
+                            <li>Generate comparative analysis: Week-over-week congestion pattern changes</li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <footer>
+            <p><strong>HOMDS v0.6.0</strong> | Highway Operating Management Decision Support System</p>
+            <p style="margin-top: 5px; opacity: 0.8;">Multi-Batch Analysis Generated: 2025-10-03 | Phase 2 Multi-Batch Import ✅</p>
+        </footer>
+    </div>
+</body>
+</html>

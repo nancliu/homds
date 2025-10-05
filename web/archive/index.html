@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>历史报告归档 - HOMDS</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            border-radius: 16px;
+            padding: 40px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 36px;
+            color: #6c757d;
+            margin-bottom: 15px;
+        }
+
+        .header p {
+            font-size: 16px;
+            color: #999;
+        }
+
+        .header .back-btn {
+            display: inline-block;
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: #1890ff;
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            transition: all 0.3s;
+        }
+
+        .header .back-btn:hover {
+            background: #096dd9;
+            transform: translateY(-2px);
+        }
+
+        .archive-list {
+            display: grid;
+            gap: 20px;
+        }
+
+        .archive-item {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: all 0.3s;
+        }
+
+        .archive-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+
+        .archive-item h2 {
+            font-size: 20px;
+            color: #343a40;
+            margin-bottom: 10px;
+        }
+
+        .archive-item .meta {
+            font-size: 14px;
+            color: #999;
+            margin-bottom: 15px;
+        }
+
+        .archive-item .description {
+            font-size: 14px;
+            color: #666;
+            line-height: 1.6;
+            margin-bottom: 15px;
+        }
+
+        .archive-item a {
+            display: inline-block;
+            padding: 8px 16px;
+            background: #6c757d;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            font-size: 13px;
+            transition: all 0.3s;
+        }
+
+        .archive-item a:hover {
+            background: #5a6268;
+        }
+
+        .warning {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 30px;
+            color: #856404;
+        }
+
+        .warning h3 {
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📦 历史报告归档</h1>
+            <p>HOMDS v0.5.0 及更早版本的仪表板与分析报告</p>
+            <a href="../index.html" class="back-btn">← 返回主页</a>
+        </div>
+
+        <div class="warning">
+            <h3>⚠️ 归档说明</h3>
+            <p>以下页面为系统开发历程中的历史版本，已不再维护更新。推荐使用主页中的最新版本系统。这些归档页面仅供参考和对比使用。</p>
+        </div>
+
+        <div class="archive-list">
+            <div class="archive-item" style="border: 2px solid #dc3545; background: #fff5f5;">
+                <h2>🚫 G4202 专项分析 v0.5.0（模拟数据）</h2>
+                <div class="meta">文件: g4202_v0.5.0_simulated_data/index.html | 归档时间: 2025-10-04</div>
+                <div class="description" style="color: #dc3545; font-weight: 600; margin-bottom: 10px;">
+                    ⚠️ 警告：此页面使用模拟数据，非真实基准数据！
+                </div>
+                <div class="description">
+                    <strong>数据来源</strong>：模拟JSON文件（35节点，54门架）<br>
+                    <strong>数据性质</strong>：2025-10-02创建的静态模拟数据，无法更新<br>
+                    <strong>主要问题</strong>：数据规模仅为真实数据的5%（35节点 vs 700节点），V/C比异常低，LOS等级过优<br>
+                    <strong>替代方案</strong>：请使用 <a href="../monitoring/phase3_index.html" style="color: #1890ff; text-decoration: underline;">Phase 3A 监测系统</a>（基于真实收费站流量数据，700节点，14批次）
+                </div>
+                <div class="description" style="margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 4px;">
+                    <strong>详细分析</strong>：<a href="../docs/05-执行记录/Phase3A与G4202功能对比分析.md" style="color: #6c757d; text-decoration: underline;">Phase3A与G4202功能对比分析报告</a>
+                </div>
+                <a href="g4202_v0.5.0_simulated_data/index.html" style="background: #dc3545;">查看归档页面（仅供参考，勿用于真实分析）</a>
+            </div>
+
+            <div class="archive-item">
+                <h2>G4202 仪表板 v0.5.0</h2>
+                <div class="meta">文件: g4202_v0.5.html | 归档时间: 2025-10-04</div>
+                <div class="description">
+                    G4202成都绕城高速早期版本仪表板，包含基础的节点、设施、路网分析功能。
+                    已被 Phase 3A 监测系统替代。
+                </div>
+                <a href="g4202_v0.5.html">查看归档页面</a>
+            </div>
+
+            <div class="archive-item">
+                <h2>多批次分析仪表板 v0.5.0</h2>
+                <div class="meta">文件: multibatch_v0.5.html | 归档时间: 2025-10-04</div>
+                <div class="description">
+                    早期的多批次分析仪表板，Phase 2 初期版本。
+                    已被 Phase 3A 批次对比与异常检测系统替代。
+                </div>
+                <a href="multibatch_v0.5.html">查看归档页面</a>
+            </div>
+
+            <div class="archive-item">
+                <h2>统一仪表板 v0.5.0</h2>
+                <div class="meta">文件: dashboard_v0.5.html | 归档时间: 2025-10-04</div>
+                <div class="description">
+                    早期的HOMDS统一入口页面，尝试通过iframe整合多个子系统。
+                    由于架构问题已废弃，新版采用卡片式导航架构。
+                </div>
+                <a href="dashboard_v0.5.html">查看归档页面</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

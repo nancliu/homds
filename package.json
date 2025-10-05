@@ -1,0 +1,15 @@
+{
+  "name": "homds",
+  "version": "0.6.0",
+  "description": "高速公路运营管理决策支持系统 - Phase 3A E2E Testing",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "test:debug": "playwright test --debug",
+    "test:report": "playwright show-report test-results/html-report",
+    "test:install": "playwright install"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.1"
+  }
+}

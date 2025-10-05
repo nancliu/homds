@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>批次历程 - HOMDS v0.7.0</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f5f7fa; padding: 20px; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { font-size: 1.8em; }
+        .back-btn { background: rgba(255,255,255,0.2); color: white; padding: 10px 20px; border-radius: 6px; text-decoration: none; }
+        .timeline { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .batch-item { display: flex; align-items: center; padding: 15px; margin-bottom: 15px; border-left: 4px solid #667eea; background: #f9fafb; border-radius: 4px; }
+        .batch-id { font-weight: bold; color: #667eea; min-width: 200px; }
+        .batch-status { margin-left: auto; padding: 6px 12px; border-radius: 4px; font-size: 0.85em; }
+        .status-completed { background: #e8f5e9; color: #2e7d32; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📅 批次历程 (Batch History)</h1>
+        <a href="../monitoring/index.html" class="back-btn">← 返回主页</a>
+    </div>
+
+    <div class="timeline" id="timeline"></div>
+
+    <script>
+        // Parse batch date range from batch_id format: YYYYMMDD_YYYYMMDD
+        function parseBatchDate(batchId) {
+            const parts = batchId.split('_');
+            if (parts.length !== 2) return null;
+
+            const start = parts[0].substring(0, 8);
+            const end = parts[1].substring(0, 8);
+
+            if (start.length !== 8 || end.length !== 8) return null;
+
+            return {
+                start: `${start.substring(0,4)}-${start.substring(4,6)}-${start.substring(6,8)}`,
+                end: `${end.substring(0,4)}-${end.substring(4,6)}-${end.substring(6,8)}`
+            };
+        }
+
+        // Format date range for display
+        function formatDateRange(dates) {
+            if (!dates) return 'N/A';
+            return `${dates.start} 至 ${dates.end}`;
+        }
+
+        fetch('../monitoring/data/batch_metadata.json')
+            .then(res => res.json())
+            .then(data => {
+                const timeline = document.getElementById('timeline');
+                data.batches.forEach(batch => {
+                    const dates = parseBatchDate(batch.batch_id);
+                    const item = document.createElement('div');
+                    item.className = 'batch-item';
+                    item.innerHTML = `
+                        <div class="batch-id">${batch.batch_id}</div>
+                        <div style="margin-left: 20px; color: #666;">日期范围: ${formatDateRange(dates)}</div>
+                        <div style="margin-left: 20px;">门架记录: ${batch.gantry_records || 'N/A'}</div>
+                        <div class="batch-status status-${batch.process_status}">${batch.process_status}</div>
+                    `;
+                    timeline.appendChild(item);
+                });
+            });
+    </script>
+</body>
+</html>

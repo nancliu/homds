@@ -1,8 +1,83 @@
 # Changelog
 
-## v0.6.0 (规划中)
+## v0.7.0 (开发中)
 
-**基准评估体系重构** - 重新定义 Baseline，建立多时间尺度评估框架
+**多维度评估架构重构** - 从仿真网络拓扑转向真实门架数据驱动
+
+### 🎯 核心变更
+
+**架构重大调整**：
+- ❌ 废弃：Edge/Node/Facility 三层架构（仿真网络拓扑驱动）
+- ✅ 新增：Gantry/Section/Route/Demonstration 四维度架构（真实门架数据驱动）
+- 📈 覆盖率提升：8.1% → 100%（228个门架覆盖全部8条路线）
+- 🎯 核心转变：从仿真拓扑分析 → 真实业务场景分析
+
+**四维度评估框架**：
+1. **门架层 (Gantry)**：228个门架单点流量分析
+2. **路段层 (Section)**：相邻门架间路段性能评估
+3. **路线层 (Route)**：8条路线整体运行状态
+4. **示范段层 (Demonstration)**：重点示范路段深度分析
+
+### 📊 数据架构重构
+
+**废弃表**（v0.6.0）：
+- `highway.baseline_edge_hourly` / `baseline_edge_daily` / `baseline_edge_weekly`
+- `highway.baseline_node_hourly` / `baseline_node_daily` / `baseline_node_weekly`
+- `highway.baseline_facility_hourly` / `baseline_facility_daily` / `baseline_facility_weekly`
+
+**新增表**（v0.7.0）：
+- `highway.baseline_gantry_*` - 门架层基准（228个门架×3时间粒度）
+- `highway.baseline_section_*` - 路段层基准
+- `highway.baseline_route_*` - 路线层基准（8条路线）
+- `highway.baseline_demonstration_*` - 示范段层基准
+
+**新增维度表**：
+- `dim.dim_section` - 路段维度表
+- `dim.dim_route` - 路线维度表
+- `dim.dim_demonstration` - 示范段维度表
+
+### 🚀 新增功能
+
+**4个多维度聚合函数**：
+- `aggregate_gantry_baseline()` - 门架层基准聚合
+- `aggregate_section_baseline()` - 路段层基准聚合
+- `aggregate_route_baseline()` - 路线层基准聚合
+- `aggregate_demonstration_baseline()` - 示范段层基准聚合
+
+**7个前端专题页面**：
+- `web/monitoring/gantry_overview.html` - 门架层监测
+- `web/monitoring/section_analysis.html` - 路段层分析
+- `web/monitoring/route_analysis.html` - 路线层分析
+- `web/monitoring/demonstration_analysis.html` - 示范段分析
+- `web/monitoring/network_dashboard.html` - 路网层仪表板
+- `web/baseline/batch_history.html` - 批次历程页面
+- `web/monitoring/index.html` - 4维度卡片导航
+
+### 📁 文档更新
+
+**新增文档**：
+- `docs/01-项目方案/HOMDS-多维度评估架构方案-v0.7.0.md`
+- `docs/01-项目方案/重构实施计划-v0.7.0.md`
+- `docs/01-项目方案/多维度聚合架构设计.md`
+- `docs/01-项目方案/前端展示层设计方案-v0.7.0.md`
+- `docs/TODO-v0.7.0.md` - 22项任务清单
+
+**归档文档**：
+- `docs/03-开发方案/deprecated_v0.6.0/` - v0.6.0文档归档
+- `sql/01_schema/deprecated_edge_node_v0.6.0/` - Edge/Node/Facility脚本归档（重构后）
+
+### 🔄 实施计划
+
+**Phase 1**：文档归档与版本更新 ✅
+**Phase 2**：数据库架构重构（6项任务）
+**Phase 3**：前端开发（8项任务）
+**Phase 4**：测试与文档（3项任务）
+
+---
+
+## v0.6.0 (已完成)
+
+**基准评估体系重构** - 重新定义 Baseline，建立完整四尺度空间聚合架构
 
 ### 🎯 核心变更
 
@@ -62,6 +137,265 @@
   - 完整的技术方案（60+ 页）
   - 实施计划（4个Phase，5周工期）
   - 数据架构、算法详解、验收标准
+
+### ✅ Phase 2A: 完整四尺度聚合实现 (2025-10-02 完成)
+
+**核心成果**：
+- ✅ 实现完整四尺度空间聚合架构：Gantry → Edge → Node → Facility → Network
+- ✅ 创建4张新基准表：`baseline_edge_hourly`, `baseline_node_hourly` + 已有的Facility/Network层
+- ✅ 创建路线编码映射表：`route_code_mapping`（9条已验证映射）
+- ✅ 实现6个核心聚合函数 + 1个主执行函数
+
+**数据成果**：
+- Edge层：20,298条记录（423条边，2种模式）
+- Node层：33,108条记录（690个节点，2种模式）
+- Facility层：6,984条记录（97个设施，3种模式）
+- Network层：360条记录（5个路网，3种模式）
+- 数据质量评分：75.0/100
+
+**技术亮点**：
+1. **精确的门架→Edge映射**
+   - 桩号优先匹配（262个门架 → 294条边）
+   - 经纬度补充匹配（118个门架 → 237条边，<100m）
+   - 创建 `v_gantry_edge_mapping` 视图封装复杂逻辑
+
+2. **路线编码自动验证**
+   - 从 `dim.point_gantry` 提取实际映射关系
+   - 关键发现：SA2 → S4202（非SA002）
+   - 9条路线编码全部验证通过
+
+3. **高效数组聚合**
+   - 使用 PostgreSQL `= ANY(array_column)` 语法
+   - Node层：通过 `connected_edge_ids` 聚合Edge
+   - Facility层：通过 `node_ids` 聚合Node（toll_station除外）
+   - Network层：通过 `facility_ids` 聚合Facility
+
+**数据覆盖说明**：
+- ✅ **toll_station**: 100%覆盖（97个，使用收费广场专门数据）
+- ⚠️ **service_area/interchange**: 覆盖较少（取决于门架部署）
+  - 门架主要部署在收费站和主要路段
+  - 服务区/互通附近门架较少（非关键监测点）
+  - 这是**数据源客观限制**，符合实际部署策略
+- ✅ **所有层级模式完整**: 5个层级均包含3种模式（workday/weekend/holiday_free）
+
+**交付物**：
+- SQL脚本：5个（02-05系列，含主执行函数）
+- 文档：2个（路线编码映射问题.md + 执行总结.md）
+- 函数：7个（4个聚合函数 + 1个补充 + 1个主执行 + 1个旧版保留）
+
+**详细报告**：
+- [Phase 2A执行总结](docs/05-执行记录/Phase2A-执行总结-20251002.md)
+- [路线编码映射问题](docs/03-开发方案/Phase2A-路线编码映射问题.md)
+
+### ✅ Phase 2A+: 补充Edge/Node层holiday_free模式 (2025-10-03 完成)
+
+**核心成果**：
+- ✅ 扩展 `supplement_holiday_free_baseline()` 函数支持Edge和Node层
+- ✅ 完成所有5个层级的3种模式覆盖（workday/weekend/holiday_free）
+
+**新增数据**：
+- Edge层 holiday_free: 10,152条记录 (423条边 × 24小时)
+- Node层 holiday_free: 16,560条记录 (690个节点 × 24小时)
+- **总计**: 87,462条基准记录（5层 × 3模式）
+
+**最终数据统计**：
+| 层级 | 单元数 | 模式数 | 总记录数 | 状态 |
+|------|--------|--------|----------|------|
+| Edge | 423 | 3 | 30,450 | ✅ 完整 |
+| Node | 690 | 3 | 49,668 | ✅ 完整 |
+| Facility | 97 | 3 | 6,984 | ✅ 完整 |
+| Network | 5 | 3 | 360 | ✅ 完整 |
+
+**技术实现**：
+- 使用 workday 数据作为 holiday_free 初始值（假设：节假日免费通行流量接近工作日）
+- 所有补充记录的 `sample_count = 0` 标记为补充数据
+- 支持幂等执行（NOT EXISTS检查，避免重复插入）
+
+**Phase 2A 系列完结**：Phase 2A 和 Phase 2A+ 均已完成，四尺度聚合架构全面建立。
+
+### ✅ Phase 2B: 收费广场基准导入 (2025-10-03 完成)
+
+**核心成果**：
+- ✅ 创建收费广场入口/出口基准表
+- ✅ 导入收费广场进出口基准数据
+- ✅ 自动补充 holiday_free 模式
+
+**新增数据**：
+- 入口基准: 2,976条记录 (31个收费广场 × 4模式 × ~24小时)
+- 出口基准: 2,785条记录 (30个收费广场 × 4模式 × ~24小时)
+- **总计**: 5,761条收费广场基准记录
+
+**数据统计**：
+| 方向 | 收费广场数 | 模式数 | 总记录数 | 模式列表 |
+|------|-----------|--------|----------|----------|
+| Entry | 31 | 4 | 2,976 | workday, weekend, holiday_nofree, holiday_free |
+| Exit | 30 | 4 | 2,785 | workday, weekend, holiday_nofree, holiday_free |
+
+**技术实现**：
+- 从 `baseline.baseflow_pattern_tollsquare_on/off` 导入
+- 添加 P95 指标（估算 = P85 × 1.15）
+- 使用 workday 数据补充 holiday_free 模式
+- 收费广场编码为车道级别（18位编码，前13位为收费站编码）
+
+**交付物**：
+- 表：`baseline_tollsquare_entry_hourly`, `baseline_tollsquare_exit_hourly`
+- 函数：`import_tollsquare_baseline(source_batch, target_batch)`
+- SQL脚本：06, 07
+
+**说明**：
+- 收费广场数据为车道级粒度，可支持更细粒度分析
+- 编码结构：G420151001001XXYYZZ (路网+路段+收费站+车道+方向)
+- 与Facility层toll_station数据互补，Facility层提供收费站聚合视图
+
+### ✅ Phase 2 多批次导入完成 (2025-10-03) ⭐
+
+**重大架构升级**：
+- ✅ **主键重构**：8张基准表全部修改PK，包含 `baseline_batch_id`
+- ✅ **多批次支持**：真正实现时间序列基准比对能力
+- ✅ **完整导入函数**：`import_baseline_batch_complete()` 编排5步导入流程
+
+**数据成果**：
+- **导入批次数**：5个连续周（2025-06-09 ~ 2025-08-03）
+- **总记录数**：243,211条（跨5个空间层）
+- **时间覆盖**：Week -1, Week 0 (Current), Week +1, +2, +3
+
+**批次详情**：
+```
+| 批次ID            | 周编号  | 门架数 | 总记录  | 平均流量趋势      |
+|------------------|--------|--------|---------|-----------------|
+| 20250609_20250706 | Week -1 | 228   | 103,796 | 83.13 (baseline)|
+| 20250616_20250713 | Week 0  | 228   | 103,806 | 84.17 (+1.25%)  |
+| 20250714_20250720 | Week +1 | 225   | 103,437 | 88.70 (+5.38%)  |
+| 20250721_20250727 | Week +2 | 226   | 103,386 | 89.89 (+1.34%)  |
+| 20250728_20250803 | Week +3 | 225   | 81,387  | 91.51 (+1.80%)  |
+```
+
+**关键发现**：
+- ✅ Week -1 ~ +2 数据完整，覆盖5个空间层
+- ⚠️ Week +3 设施层数据异常（仅17个设施 vs 97个）
+- 📈 流量呈现持续增长趋势（10.08% over 5 weeks）
+- 🏖️ 夏季出行高峰特征明显
+
+**技术实现**：
+- 修改脚本：`sql/99_maintenance/modify_baseline_tables_pk_for_multibatch_v2.sql`
+- 导入函数：`sql/01_schema/08_create_multi_batch_import_function.sql`
+- 处理时间：~35分钟（5批次完整导入+聚合）
+
+**交付物**：
+- 多批次分析仪表板：`output/reports/multibatch_analysis_dashboard.html`
+- 数据备份记录：`output/reports/backup_before_pk_change_20251003.txt`
+- 统计报告：`output/reports/multibatch_gantry_summary.txt`
+- 统计报告：`output/reports/multibatch_all_layers_summary.txt`
+
+**后续计划**：
+- 验证 Week +3 源数据质量
+- ~~实现 Phase 2C OD 导入函数~~ **✅ 已完成**
+- 启动 Phase 3：基于多周基准的状态监测
+
+### ✅ Phase 2C: OD基准导入完成 (2025-10-03) 🎯
+
+**核心成果**：
+- ✅ **OD导入函数**：`import_od_baseline_optimized()` 高性能实现
+- ✅ **5批次全导入**：848,137条OD基准记录
+- ✅ **性能优化**：从超时→6.8秒/批次（99%性能提升）
+- ✅ **完整集成**：更新 `import_baseline_batch_complete()` 函数
+
+**数据成果**：
+```
+| 批次ID            | OD对数 | 记录数  | 模式数 | 平均流量（工作日）|
+|------------------|-------|---------|--------|-----------------|
+| 20250609_20250706 | 2,400 | 171,929 | 3      | 439.60 veh/h   |
+| 20250616_20250713 | 2,400 | 171,905 | 3      | 441.86 veh/h   |
+| 20250714_20250720 | 2,400 | 167,902 | 3      | 114.05 veh/h   |
+| 20250721_20250727 | 2,400 | 168,889 | 3      | 111.45 veh/h   |
+| 20250728_20250803 | 2,400 | 167,512 | 3      | 532.54 veh/h   |
+| **总计**         | 2,400 | **848,137** | 3  | -              |
+```
+
+**技术亮点**：
+1. **批次ID映射**：自动处理源批次与目标批次不一致（20250720→20250721）
+2. **Top-N筛选**：基于日总流量排序，筛选Top-2400 OD对
+3. **临时表优化**：使用临时表+索引，避免复杂窗口函数
+4. **性能突破**：
+   - 原函数：超时（>10分钟）
+   - 优化版：6.8-10.6秒/批次
+   - 提升：**99%性能改进**
+
+**模式覆盖**：
+- ✅ workday：基于日总流量排序导入
+- ✅ weekend：独立Top-2400排序导入
+- ✅ holiday_free：从workday数据补充
+
+**数据质量发现**：
+- Week -1, 0: 原点233个，终点226个（高质量）
+- Week +1, +2: 略有下降但仍完整
+- Week +3: 原点仅91个（与设施层异常一致）
+
+**交付物**：
+- OD导入函数（标准版）：`sql/01_schema/09_create_od_import_function.sql`
+- OD导入函数（优化版）：`sql/01_schema/10_create_od_import_function_optimized.sql`
+- 集成主函数：`sql/01_schema/08_create_multi_batch_import_function.sql` (已更新)
+
+**Phase 2 全部完成** 🎉：
+- ✅ Phase 2A: 四尺度聚合
+- ✅ Phase 2A+: holiday_free补充
+- ✅ Phase 2B: 收费广场基准
+- ✅ Phase 2 Multi-Batch: 多批次架构
+- ✅ **Phase 2C: OD基准导入** ← 刚完成
+
+**Phase 2 总数据量**：
+- Gantry: 81,211条
+- Edge: 151,056条
+- Node: 247,542条
+- Facility: 35,844条
+- Network: 1,776条
+- Tollsquare: ~68,000条
+- **OD: 848,137条**
+- **总计**: **~1,433,566条基准记录** 🚀
+
+### 🎯 Phase 3A: 批次对比与异常检测方案优化 (2025-10-03)
+
+**核心变更**：
+- 📋 创建 Phase 3 v3.0 精简版方案（基于用户反馈"baseline有3个月数据可用"）
+- ✂️ 范围调整：v2.0实时监测+预测+ML → v3.0批次对比+异常检测（聚焦现有数据）
+- ⏱️ 工期优化：7周 → 2周（Phase 3A MVP）
+- 🎨 技术简化：无需API服务器/React/ML → 纯SQL+HTML+ECharts
+
+**新方案架构**：
+- ✅ 数据基础：14+批次×9表×1.43M记录（2025-06-09 ~ 08-03）
+- ✅ 空间层级：4层（Edge/Node/Facility/Network）+ 2专项（Tollsquare/OD）
+  - 说明：Gantry门架是Edge的子集，门架级数据已聚合到Edge层
+- ✅ 新增2张表：`batch_comparison`（批次对比结果）、`anomaly_summary`（异常汇总）
+- ✅ 新增4个视图：多批次趋势、对比摘要、异常热点、批次元数据
+- ✅ 新增3个函数：`calculate_batch_comparison()`、`calculate_anomaly_summary()`、`calculate_all_batch_comparisons()`
+
+**3个可视化页面**：
+1. `phase3_batch_trends.html` - 14批次时间序列+热力图
+2. `phase3_batch_comparison.html` - 多尺度下钻+异常热点排名
+3. `phase3_anomaly_dashboard.html` - 异常监控+地图可视化
+
+**核心算法**：
+- 批次对比：Week-over-Week 变化率 + Z-score标准化（基于14批次历史）
+- 异常检测：5级分类（very_low/low/normal/high/very_high）
+- 趋势识别：线性回归 + 变异系数
+
+**预估数据量**：
+- batch_comparison: ~5M条（13对相邻批次×4层×约180单元×3模式×24小时）
+- anomaly_summary: ~56k条（14批次×4层×约180单元×4模式）
+
+**交付物**：
+- 方案文档：[Phase3-状态监测与异常检测方案-v3.0-简化版.md](docs/03-开发方案/Phase3-状态监测与异常检测方案-v3.0-简化版.md)
+- 旧方案保留：[Phase3-状态监测与异常检测方案.md](docs/03-开发方案/Phase3-状态监测与异常检测方案.md)（v2.0，用于Phase 3B+扩展参考）
+
+**后续路线图**：
+- Phase 3A (2周): 批次对比 + 异常检测 ← 当前
+- Phase 3B (4周): 实时监测接入（需5分钟级数据流）
+- Phase 3C (6周): 预测分析（ARIMA + 模式匹配）
+- Phase 3D (4周): 决策支持（优化建议生成）
+
+**状态**: ✅ 方案优化完成，准备实施
+
+---
 
 ### ⚠️ 破坏性变更 (2025-10-02 已执行)
 

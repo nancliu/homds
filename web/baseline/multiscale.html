@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多尺度评估MVP仪表板</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 300;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .stats-overview {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            padding: 30px;
+            background: #f8f9fa;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-number {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .stat-label {
+            color: #7f8c8d;
+            font-size: 1.1em;
+        }
+
+        .tabs {
+            display: flex;
+            background: #34495e;
+            border-bottom: 3px solid #3498db;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 20px;
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .tab:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .tab.active {
+            background: #3498db;
+        }
+
+        .tab-content {
+            display: none;
+            padding: 30px;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .data-table th {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .data-table td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #ecf0f1;
+        }
+
+        .data-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .metric-value {
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-good { background: #27ae60; }
+        .status-warning { background: #f39c12; }
+        .status-danger { background: #e74c3c; }
+
+        .chart-placeholder {
+            background: #f8f9fa;
+            border: 2px dashed #bdc3c7;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            color: #7f8c8d;
+            margin: 20px 0;
+        }
+
+        .filter-controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .filter-controls select, .filter-controls input {
+            padding: 10px;
+            border: 1px solid #bdc3c7;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s ease;
+        }
+
+        .btn:hover {
+            background: #2980b9;
+        }
+
+        @media (max-width: 768px) {
+            .stats-overview {
+                grid-template-columns: 1fr;
+            }
+            
+            .tabs {
+                flex-direction: column;
+            }
+            
+            .data-table {
+                font-size: 12px;
+            }
+            
+            .data-table th,
+            .data-table td {
+                padding: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>多尺度评估MVP仪表板</h1>
+            <p>基于仿真路网数据的节点-设施-路网三级评估系统</p>
+        </div>
+
+        <div class="stats-overview">
+            <div class="stat-card">
+                <div class="stat-number">1,344</div>
+                <div class="stat-label">结构节点</div>
+                <div style="font-size: 0.9em; color: #7f8c8d; margin-top: 5px;">
+                    分流: 589 | 合流: 589 | 车道减少: 85 | 车道增加: 81
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">271</div>
+                <div class="stat-label">设施单元</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">8</div>
+                <div class="stat-label">路网单元</div>                
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">100%</div>
+                <div class="stat-label">数据完整性</div>
+            </div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="showTab('nodes')">节点评估</button>
+            <button class="tab" onclick="showTab('facilities')">设施评估</button>
+            <button class="tab" onclick="showTab('networks')">路网评估</button>
+        </div>
+
+        <!-- 节点评估标签页 -->
+        <div id="nodes" class="tab-content active">
+            <div style="background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);">
+                <div style="display: flex; align-items: center; margin-bottom: 15px;">
+                    <div style="width: 24px; height: 24px; background: #3498db; border-radius: 4px; margin-right: 12px; display: flex; align-items: center; justify-content: center;">
+                        <div style="width: 4px; height: 16px; background: white; margin-right: 2px;"></div>
+                        <div style="width: 4px; height: 20px; background: white; margin-right: 2px;"></div>
+                        <div style="width: 4px; height: 12px; background: white;"></div>
+                    </div>
+                    <h2 style="margin: 0; color: #2c3e50; font-size: 1.3em;">路况评价指标</h2>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <p style="margin: 0; color: #7f8c8d; flex: 1;">基于结构类型、入/出边与车道数、500m结构密度的节点性能评估</p>
+                    <div style="display: flex; gap: 30px; align-items: center;">
+                        <div style="text-align: center;">
+                            <div style="color: #7f8c8d; font-size: 0.9em; margin-bottom: 4px;">总数</div>
+                            <div style="color: #3498db; font-size: 1.4em; font-weight: bold;">1,344</div>
+                        </div>
+                        <div style="text-align: center;">
+                            <div style="color: #7f8c8d; font-size: 0.9em; margin-bottom: 4px;">畅通</div>
+                            <div style="color: #27ae60; font-size: 1.4em; font-weight: bold;">856</div>
+                        </div>
+                        <div style="text-align: center;">
+                            <div style="color: #7f8c8d; font-size: 0.9em; margin-bottom: 4px;">较拥堵</div>
+                            <div style="color: #f39c12; font-size: 1.4em; font-weight: bold;">312</div>
+                        </div>
+                        <div style="text-align: center;">
+                            <div style="color: #7f8c8d; font-size: 0.9em; margin-bottom: 4px;">拥堵</div>
+                            <div style="color: #e74c3c; font-size: 1.4em; font-weight: bold;">176</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="filter-controls">
+                <select>
+                    <option>所有节点类型</option>
+                    <option>分流节点 (diverging)</option>
+                    <option>合流节点 (merging)</option>
+                    <option>车道减少 (lane_decrease)</option>
+                    <option>车道增加 (lane_increase)</option>
+                </select>
+                <select>
+                    <option>所有路线</option>
+                    <option>G76</option>
+                    <option>G5</option>
+                    <option>G4202</option>
+                </select>
+                <button class="btn">刷新数据</button>
+            </div>
+
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>节点ID</th>
+                        <th>节点名称</th>
+                        <th>节点类型</th>
+                        <th>入边数</th>
+                        <th>出边数</th>
+                        <th>入车道数</th>
+                        <th>出车道数</th>
+                        <th>平均入速 (km/h)</th>
+                        <th>平均出速 (km/h)</th>
+                        <th>V/C比 (入)</th>
+                        <th>V/C比 (出)</th>
+                        <th>状态</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>2390028463</td>
+                        <td>分流节点_G5</td>
+                        <td>diverging</td>
+                        <td>1</td>
+                        <td>2</td>
+                        <td>2</td>
+                        <td>3</td>
+                        <td class="metric-value">85.2</td>
+                        <td class="metric-value">78.5</td>
+                        <td class="metric-value">0.65</td>
+                        <td class="metric-value">0.72</td>
+                        <td><span class="status-indicator status-good"></span>良好</td>
+                    </tr>
+                    <tr>
+                        <td>2390028468</td>
+                        <td>合流节点_G5_2384.880km</td>
+                        <td>merging</td>
+                        <td>2</td>
+                        <td>1</td>
+                        <td>3</td>
+                        <td>2</td>
+                        <td class="metric-value">72.8</td>
+                        <td class="metric-value">68.3</td>
+                        <td class="metric-value">0.78</td>
+                        <td class="metric-value">0.82</td>
+                        <td><span class="status-indicator status-warning"></span>拥堵</td>
+                    </tr>
+                    <tr>
+                        <td>2390028475</td>
+                        <td>合流节点_G5</td>
+                        <td>merging</td>
+                        <td>2</td>
+                        <td>1</td>
+                        <td>2</td>
+                        <td>1</td>
+                        <td class="metric-value">91.5</td>
+                        <td class="metric-value">88.7</td>
+                        <td class="metric-value">0.58</td>
+                        <td class="metric-value">0.61</td>
+                        <td><span class="status-indicator status-good"></span>良好</td>
+                    </tr>
+                    <tr>
+                        <td>2390028477</td>
+                        <td>分流节点_G5</td>
+                        <td>diverging</td>
+                        <td>1</td>
+                        <td>2</td>
+                        <td>1</td>
+                        <td>2</td>
+                        <td class="metric-value">76.3</td>
+                        <td class="metric-value">71.2</td>
+                        <td class="metric-value">0.71</td>
+                        <td class="metric-value">0.75</td>
+                        <td><span class="status-indicator status-warning"></span>拥堵</td>
+                    </tr>
+                    <tr>
+                        <td>2390028538</td>
+                        <td>合流节点_G5</td>
+                        <td>merging</td>
+                        <td>2</td>
+                        <td>1</td>
+                        <td>3</td>
+                        <td>2</td>
+                        <td class="metric-value">88.9</td>
+                        <td class="metric-value">82.4</td>
+                        <td class="metric-value">0.62</td>
+                        <td class="metric-value">0.68</td>
+                        <td><span class="status-indicator status-good"></span>良好</td>
+                    </tr>
+                    <tr>
+                        <td>2390028795</td>
+                        <td>合流节点_G5</td>
+                        <td>merging</td>
+                        <td>2</td>
+                        <td>1</td>
+                        <td>3</td>
+                        <td>2</td>
+                        <td class="metric-value">69.7</td>
+                        <td class="metric-value">65.1</td>
+                        <td class="metric-value">0.85</td>
+                        <td class="metric-value">0.89</td>
+                        <td><span class="status-indicator status-danger"></span>严重拥堵</td>
+                    </tr>
+                    <tr>
+                        <td>2390028796</td>
+                        <td>分流节点_G5_2372.980km</td>
+                        <td>diverging</td>
+                        <td>1</td>
+                        <td>2</td>
+                        <td>2</td>
+                        <td>3</td>
+                        <td class="metric-value">78.4</td>
+                        <td class="metric-value">72.1</td>
+                        <td class="metric-value">0.68</td>
+                        <td class="metric-value">0.74</td>
+                        <td><span class="status-indicator status-warning"></span>拥堵</td>
+                    </tr>
+                    <tr>
+                        <td>-25444</td>
+                        <td>合流节点_G4202</td>
+                        <td>merging</td>
+                        <td>2</td>
+                        <td>1</td>
+                        <td>4</td>
+                        <td>4</td>
+                        <td class="metric-value">81.7</td>
+                        <td class="metric-value">75.3</td>
+                        <td class="metric-value">0.64</td>
+                        <td class="metric-value">0.69</td>
+                        <td><span class="status-indicator status-good"></span>良好</td>
+                    </tr>
+                    <tr>
+                        <td>-25605</td>
+                        <td>分流节点_G4202</td>
+                        <td>diverging</td>
+                        <td>1</td>
+                        <td>2</td>
+                        <td>2</td>
+                        <td>4</td>
+                        <td class="metric-value">87.2</td>
+                        <td class="metric-value">83.6</td>
+                        <td class="metric-value">0.59</td>
+                        <td class="metric-value">0.63</td>
+                        <td><span class="status-indicator status-good"></span>良好</td>
+                    </tr>
+                    <tr>
+                        <td>-25607</td>
+                        <td>合流节点_G4202</td>
+                        <td>merging</td>
+                        <td>2</td>
+                        <td>1</td>
+                        <td>4</td>
+                        <td>2</td>
+                        <td class="metric-value">89.5</td>
+                        <td class="metric-value">85.8</td>
+                        <td class="metric-value">0.56</td>
+                        <td class="metric-value">0.60</td>
+                        <td><span class="status-indicator status-good"></span>良好</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div style="background: white; border-radius: 10px; padding: 20px; margin-top: 20px; box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);">
+                <h3 style="margin-bottom: 20px; color: #2c3e50;">节点性能趋势图</h3>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+                    <div style="flex: 1; margin-right: 20px;">
+                        <h4 style="color: #7f8c8d; margin-bottom: 15px;">节点交通运行效率趋势 (km/h)</h4>
+                        <div style="height: 200px; background: #f8f9fa; border-radius: 8px; padding: 15px; position: relative;">
+                            <!-- 时间轴 -->
+                            <div style="position: absolute; bottom: 20px; left: 15px; right: 15px; height: 2px; background: #bdc3c7;"></div>
+                            <div style="position: absolute; bottom: 10px; left: 15px; right: 15px; display: flex; justify-content: space-between; font-size: 0.7em; color: #7f8c8d;">
+                                <span>07:00</span>
+                                <span>07:30</span>
+                                <span>08:00</span>
+                                <span>08:30</span>
+                                <span>09:00</span>
+                            </div>
+                            <!-- 趋势线 -->
+                            <div style="position: absolute; top: 20px; left: 15px; right: 15px; height: 160px;">
+                                <!-- G5 趋势线 - 24个数据点 -->
+                                <div style="position: absolute; top: 0; left: 0; right: 0; height: 100%;">
+                                    <svg width="100%" height="100%" style="position: absolute; top: 0; left: 0;">
+                                        <polyline points="0,120 20,110 40,100 60,90 80,85 100,80 120,75 140,70 160,65 180,60 200,58 220,60 240,65 260,70 280,75 300,80 320,85 340,90 360,95 380,100 400,105 420,110 440,115 460,120 480,125" 
+                                                  stroke="#3498db" stroke-width="2" fill="none"/>
+                                        <text x="0" y="110" font-size="10" fill="#3498db">G5</text>
+                                    </svg>
+                                </div>
+                                <!-- G4202 趋势线 - 24个数据点 -->
+                                <div style="position: absolute; top: 0; left: 0; right: 0; height: 100%;">
+                                    <svg width="100%" height="100%" style="position: absolute; top: 0; left: 0;">
+                                        <polyline points="0,140 20,135 40,130 60,125 80,120 100,115 120,110 140,105 160,100 180,95 200,90 220,88 240,90 260,95 280,100 300,105 320,110 340,115 360,120 380,125 400,130 420,135 440,140 460,145 480,150" 
+                                                  stroke="#e74c3c" stroke-width="2" fill="none"/>
+                                        <text x="0" y="130" font-size="10" fill="#e74c3c">G4202</text>
+                                    </svg>
+                                </div>
+                                <!-- SA2 趋势线 - 24个数据点 -->
+                                <div style="position: absolute; top: 0; left: 0; right: 0; height: 100%;">
+                                    <svg width="100%" height="100%" style="position: absolute; top: 0; left: 0;">
+                                        <polyline points="0,150 20,145 40,140 60,135 80,130 100,125 120,120 140,115 160,110 180,105 200,100 220,98 240,100 260,105 280,110 300,115 320,120 340,125 360,130 380,135 400,140 420,145 440,150 460,155 480,160" 
+                                                  stroke="#f39c12" stroke-width="2" fill="none"/>
+                                        <text x="0" y="140" font-size="10" fill="#f39c12">SA2</text>
+                                    </svg>
+                                </div>
+                            </div>
+                            <!-- Y轴标签 -->
+                            <div style="position: absolute; left: 5px; top: 20px; bottom: 30px; display: flex; flex-direction: column; justify-content: space-between; font-size: 0.8em; color: #7f8c8d;">
+                                <span>100</span>
+                                <span>80</span>
+                                <span>60</span>
+                                <span>40</span>
+                                <span>20</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="flex: 1;">
+                        <h4 style="color: #7f8c8d; margin-bottom: 15px;">V/C比时间趋势</h4>
+                        <div style="height: 200px; background: #f8f9fa; border-radius: 8px; padding: 15px; position: relative;">
+                            <!-- 时间轴 -->
+                            <div style="position: absolute; bottom: 20px; left: 15px; right: 15px; height: 2px; background: #bdc3c7;"></div>
+                            <div style="position: absolute; bottom: 10px; left: 15px; right: 15px; display: flex; justify-content: space-between; font-size: 0.7em; color: #7f8c8d;">
+                                <span>07:00</span>
+                                <span>07:30</span>
+                                <span>08:00</span>
+                                <span>08:30</span>
+                                <span>09:00</span>
+                            </div>
+                            <!-- 趋势线 -->
+                            <div style="position: absolute; top: 20px; left: 15px; right: 15px; height: 160px;">
+                                <svg width="100%" height="100%" style="position: absolute; top: 0; left: 0;">
+                                    <polyline points="0,40 20,45 40,50 60,55 80,60 100,65 120,70 140,75 160,80 180,85 200,90 220,88 240,85 260,80 280,75 300,70 320,65 340,60 360,55 380,50 400,45 420,40 440,35 460,30 480,25" 
+                                              stroke="#27ae60" stroke-width="2" fill="none"/>
+                                    <text x="0" y="35" font-size="10" fill="#27ae60">平均V/C比</text>
+                                </svg>
+                            </div>
+                            <!-- Y轴标签 -->
+                            <div style="position: absolute; left: 5px; top: 20px; bottom: 30px; display: flex; flex-direction: column; justify-content: space-between; font-size: 0.8em; color: #7f8c8d;">
+                                <span>1.0</span>
+                                <span>0.8</span>
+                                <span>0.6</span>
+                                <span>0.4</span>
+                                <span>0.2</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.9em; color: #7f8c8d;">
+                    <span>数据时间: 2024-12-01 07:00 - 09:00 (2小时)</span>
+                    <span>更新频率: 5分钟 | 表格显示为时段平均值</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 设施评估标签页 -->
+        <div id="facilities" class="tab-content">
+            <div style="background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);">
+                <div style="display: flex; align-items: center; margin-bottom: 15px;">
+                    <div style="width: 24px; height: 24px; background: #3498db; border-radius: 4px; margin-right: 12px; display: flex; align-items: center; justify-content: center;">
+                        <div style="width: 4px; height: 16px; background: white; margin-right: 2px;"></div>
+                        <div style="width: 4px; height: 20px; background: white; margin-right: 2px;"></div>
+                        <div style="width: 4px; height: 12px; background: white;"></div>
+                    </div>
+                    <h2 style="margin: 0; color: #2c3e50; font-size: 1.3em;">路况评价指标</h2>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <p style="margin: 0; color: #7f8c8d; flex: 1;">基于设施内结构密度与拓扑分型的设施性能评估</p>
+                    <div style="display: flex; gap: 30px; align-items: center;">
+                        <div style="text-align: center;">
+                            <div style="color: #7f8c8d; font-size: 0.9em; margin-bottom: 4px;">总数</div>
+                            <div style="color: #3498db; font-size: 1.4em; font-weight: bold;">271</div>
+                        </div>
+                        <div style="text-align: center;">
+                            <div style="color: #7f8c8d; font-size: 0.9em; margin-bottom: 4px;">畅通</div>
+                            <div style="color: #27ae60; font-size: 1.4em; font-weight: bold;">189</div>
+                        </div>
+                        <div style="text-align: center;">
+                            <div style="color: #7f8c8d; font-size: 0.9em; margin-bottom: 4px;">较拥堵</div>
+                            <div style="color: #f39c12; font-size: 1.4em; font-weight: bold;">56</div>
+                        </div>
+                        <div style="text-align: center;">
+                            <div style="color: #7f8c8d; font-size: 0.9em; margin-bottom: 4px;">拥堵</div>
+                            <div style="color: #e74c3c; font-size: 1.4em; font-weight: bold;">26</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="filter-controls">
+                <select>
+                    <option>所有设施类型</option>
+                    <option>互通</option>
+                    <option>服务区</option>
+                    <option>收费站</option>
+                </select>
+                <select>
+                    <option>所有路线</option>
+                    <option>G4202</option>
+                    <option>G76</option>
+                    <option>G5</option>
+                </select>
+                <button class="btn">刷新数据</button>
+            </div>
+
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>设施ID</th>
+                        <th>设施名称</th>
+                        <th>设施类型</th>
+                        <th>节点数</th>
+                        <th>边数</th>
+                        <th>起始桩号</th>
+                        <th>结束桩号</th>
+                        <th>平均通行速度 (km/h)</th>
+                        <th>峰值V/C比</th>
+                        <th>瓶颈节点数</th>
+                        <th>拥堵时长 (分钟)</th>
+                        <th>状态</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>interchange_G4202_12</td>
+                        <td>互通_G4202_80.279km</td>
+                        <td>interchange</td>
+                        <td>24</td>
+                        <td>16</td>
+                        <td>80.279</td>
+                        <td>85.675</td>
+                        <td class="metric-value">75.3</td>
+                        <td class="metric-value">0.82</td>
+                        <td class="metric-value">3</td>
+                        <td class="metric-value">45</td>
+                        <td><span class="status-indicator status-warning"></span>拥堵</td>
+                    </tr>
+                    <tr>
+                        <td>interchange_G4202_13</td>
+                        <td>绕东成自泸枢纽-绕东成仁站门架</td>
+                        <td>interchange</td>
+                        <td>35</td>
+                        <td>13</td>
+                        <td>31.628</td>
+                        <td>38.557</td>
+                        <td class="metric-value">68.7</td>
+                        <td class="metric-value">0.91</td>
+                        <td class="metric-value">5</td>
+                        <td class="metric-value">78</td>
+                        <td><span class="status-indicator status-danger"></span>严重拥堵</td>
+                    </tr>
+                    <tr>
+                        <td>interchange_G4202_14</td>
+                        <td>互通_G4202_2.187km</td>
+                        <td>interchange</td>
+                        <td>10</td>
+                        <td>14</td>
+                        <td>2.187</td>
+                        <td>85.072</td>
+                        <td class="metric-value">82.1</td>
+                        <td class="metric-value">0.71</td>
+                        <td class="metric-value">1</td>
+                        <td class="metric-value">23</td>
+                        <td><span class="status-indicator status-good"></span>良好</td>
+                    </tr>
+                    <tr>
+                        <td>interchange_G4202_15</td>
+                        <td>互通_G4202_1.167km</td>
+                        <td>interchange</td>
+                        <td>26</td>
+                        <td>17</td>
+                        <td>1.167</td>
+                        <td>6.517</td>
+                        <td class="metric-value">79.5</td>
+                        <td class="metric-value">0.76</td>
+                        <td class="metric-value">2</td>
+                        <td class="metric-value">34</td>
+                        <td><span class="status-indicator status-warning"></span>拥堵</td>
+                    </tr>
+                    <tr>
+                        <td>interchange_G4202_16</td>
+                        <td>互通_G4202_30.829km</td>
+                        <td>interchange</td>
+                        <td>11</td>
+                        <td>11</td>
+                        <td>0.829</td>
+                        <td>32.968</td>
+                        <td class="metric-value">85.2</td>
+                        <td class="metric-value">0.68</td>
+                        <td class="metric-value">1</td>
+                        <td class="metric-value">18</td>
+                        <td><span class="status-indicator status-good"></span>良好</td>
+                    </tr>
+                    <tr>
+                        <td>interchange_G4202_17</td>
+                        <td>互通_G4202_26.852km</td>
+                        <td>interchange</td>
+                        <td>18</td>
+                        <td>23</td>
+                        <td>6.852</td>
+                        <td>31.027</td>
+                        <td class="metric-value">73.8</td>
+                        <td class="metric-value">0.85</td>
+                        <td class="metric-value">4</td>
+                        <td class="metric-value">56</td>
+                        <td><span class="status-indicator status-warning"></span>拥堵</td>
+                    </tr>
+                    <tr>
+                        <td>interchange_G4202_18</td>
+                        <td>互通_G4202_5.720km</td>
+                        <td>interchange</td>
+                        <td>11</td>
+                        <td>14</td>
+                        <td>5.720</td>
+                        <td>10.448</td>
+                        <td class="metric-value">87.6</td>
+                        <td class="metric-value">0.62</td>
+                        <td class="metric-value">0</td>
+                        <td class="metric-value">12</td>
+                        <td><span class="status-indicator status-good"></span>良好</td>
+                    </tr>
+                    <tr>
+                        <td>interchange_G4202_19</td>
+                        <td>互通_G4202_6.850km</td>
+                        <td>interchange</td>
+                        <td>10</td>
+                        <td>13</td>
+                        <td>6.850</td>
+                        <td>13.885</td>
+                        <td class="metric-value">81.4</td>
+                        <td class="metric-value">0.74</td>
+                        <td class="metric-value">1</td>
+                        <td class="metric-value">28</td>
+                        <td><span class="status-indicator status-good"></span>良好</td>
+                    </tr>
+                    <tr>
+                        <td>interchange_G4202_2</td>
+                        <td>互通_G4202_55.711km</td>
+                        <td>interchange</td>
+                        <td>22</td>
+                        <td>14</td>
+                        <td>5.711</td>
+                        <td>60.535</td>
+                        <td class="metric-value">77.2</td>
+                        <td class="metric-value">0.79</td>
+                        <td class="metric-value">3</td>
+                        <td class="metric-value">41</td>
+                        <td><span class="status-indicator status-warning"></span>拥堵</td>
+                    </tr>
+                    <tr>
+                        <td>interchange_G4202_20</td>
+                        <td>互通_G4202_22.130km</td>
+                        <td>interchange</td>
+                        <td>21</td>
+                        <td>22</td>
+                        <td>2.130</td>
+                        <td>31.888</td>
+                        <td class="metric-value">83.9</td>
+                        <td class="metric-value">0.69</td>
+                        <td class="metric-value">2</td>
+                        <td class="metric-value">25</td>
+                        <td><span class="status-indicator status-good"></span>良好</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="chart-placeholder">
+                <h3>设施性能分析图</h3>
+                <p>此处将显示设施通行速度、瓶颈分布等分析图表</p>
+            </div>
+        </div>
+
+        <!-- 路网评估标签页 -->
+        <div id="networks" class="tab-content">
+            <div style="background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);">
+                <div style="display: flex; align-items: center; margin-bottom: 15px;">
+                    <div style="width: 24px; height: 24px; background: #3498db; border-radius: 4px; margin-right: 12px; display: flex; align-items: center; justify-content: center;">
+                        <div style="width: 4px; height: 16px; background: white; margin-right: 2px;"></div>
+                        <div style="width: 4px; height: 20px; background: white; margin-right: 2px;"></div>
+                        <div style="width: 4px; height: 12px; background: white;"></div>
+                    </div>
+                    <h2 style="margin: 0; color: #2c3e50; font-size: 1.3em;">路况评价指标</h2>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <p style="margin: 0; color: #7f8c8d; flex: 1;">基于连通性与结构密度剖面的路网性能评估</p>
+                    <div style="display: flex; gap: 30px; align-items: center;">
+                        <div style="text-align: center;">
+                            <div style="color: #7f8c8d; font-size: 0.9em; margin-bottom: 4px;">总数</div>
+                            <div style="color: #3498db; font-size: 1.4em; font-weight: bold;">3</div>
+                        </div>
+                        <div style="text-align: center;">
+                            <div style="color: #7f8c8d; font-size: 0.9em; margin-bottom: 4px;">畅通</div>
+                            <div style="color: #27ae60; font-size: 1.4em; font-weight: bold;">2</div>
+                        </div>
+                        <div style="text-align: center;">
+                            <div style="color: #7f8c8d; font-size: 0.9em; margin-bottom: 4px;">较拥堵</div>
+                            <div style="color: #f39c12; font-size: 1.4em; font-weight: bold;">1</div>
+                        </div>
+                        <div style="text-align: center;">
+                            <div style="color: #7f8c8d; font-size: 0.9em; margin-bottom: 4px;">拥堵</div>
+                            <div style="color: #e74c3c; font-size: 1.4em; font-weight: bold;">0</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="filter-controls">
+                <select>
+                    <option>所有路网类型</option>
+                    <option>走廊</option>
+                    <option>区域</option>
+                    <option>走廊段</option>
+                </select>
+                <select>
+                    <option>所有路线</option>
+                    <option>G4202</option>
+                    <option>G5</option>
+                    <option>SA2</option>
+                </select>
+                <button class="btn">刷新数据</button>
+            </div>
+
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>路网ID</th>
+                        <th>路网名称</th>
+                        <th>路网类型</th>
+                        <th>设施数</th>
+                        <th>总长度 (km)</th>
+                        <th>起始桩号</th>
+                        <th>结束桩号</th>
+                        <th>平均路网速度 (km/h)</th>
+                        <th>总延误时长 (小时)</th>
+                        <th>瓶颈链数</th>
+                        <th>拥堵时长 (小时)</th>
+                        <th>状态</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>G4202_region</td>
+                        <td>region_G4202_成都绕城_环线区域</td>
+                        <td>region</td>
+                        <td>41</td>
+                        <td>3.000</td>
+                        <td>1.167</td>
+                        <td>85.675</td>
+                        <td class="metric-value">65.4</td>
+                        <td class="metric-value">45.2</td>
+                        <td class="metric-value">12</td>
+                        <td class="metric-value">8.7</td>
+                        <td><span class="status-indicator status-danger"></span>严重拥堵</td>
+                    </tr>
+                    <tr>
+                        <td>G5_corridor</td>
+                        <td>corridor_G5_南段_成都-绵阳主线走廊</td>
+                        <td>corridor</td>
+                        <td>126</td>
+                        <td>342.310</td>
+                        <td>1528.317</td>
+                        <td>2353.022</td>
+                        <td class="metric-value">72.8</td>
+                        <td class="metric-value">28.7</td>
+                        <td class="metric-value">8</td>
+                        <td class="metric-value">5.2</td>
+                        <td><span class="status-indicator status-warning"></span>拥堵</td>
+                    </tr>
+                    <tr>
+                        <td>SA2_region</td>
+                        <td>region_SA2_成都第二绕城_环线区域</td>
+                        <td>region</td>
+                        <td>36</td>
+                        <td>117.541</td>
+                        <td>112.453</td>
+                        <td>229.994</td>
+                        <td class="metric-value">71.6</td>
+                        <td class="metric-value">18.9</td>
+                        <td class="metric-value">6</td>
+                        <td class="metric-value">3.4</td>
+                        <td><span class="status-indicator status-warning"></span>拥堵</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="chart-placeholder">
+                <h3>路网性能总览图</h3>
+                <p>此处将显示路网速度分布、延误热点、瓶颈链等综合分析图表</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function showTab(tabName) {
+            // 隐藏所有标签页内容
+            const tabContents = document.querySelectorAll('.tab-content');
+            tabContents.forEach(content => {
+                content.classList.remove('active');
+            });
+
+            // 移除所有标签的激活状态
+            const tabs = document.querySelectorAll('.tab');
+            tabs.forEach(tab => {
+                tab.classList.remove('active');
+            });
+
+            // 显示选中的标签页内容
+            document.getElementById(tabName).classList.add('active');
+
+            // 激活选中的标签
+            event.target.classList.add('active');
+        }
+
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('多尺度评估MVP仪表板已加载');
+
+            // ============== 节点趋势图交互优化 ==============
+            const nodesSection = document.getElementById('nodes');
+            const nodesTable = nodesSection.querySelector('.data-table');
+
+            // 隐藏旧的示意趋势块（若存在）
+            const oldTrendBlocks = Array.from(nodesSection.querySelectorAll('h3'))
+              .filter(h => h.textContent.includes('节点性能趋势图'))
+              .map(h => h.closest('div'));
+            oldTrendBlocks.forEach(el => { if (el) el.style.display = 'none'; });
+
+            // 新建趋势图容器
+            const trendWrap = document.createElement('div');
+            trendWrap.style.cssText = 'background: white; border-radius: 10px; padding: 20px; margin-top: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.1);';
+            trendWrap.innerHTML = `
+              <h3 style="margin-bottom: 12px; color: #2c3e50;">节点交通运行效率趋势</h3>
+              <div style="display: flex; gap: 20px;">
+                <div style="flex:1;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <h4 style="color:#7f8c8d;">速度时间趋势 (km/h)</h4>
+                    <div style="font-size:12px;color:#7f8c8d;">显示所选节点的 入/出 速度</div>
+                  </div>
+                  <svg id="speedChart" viewBox="0 0 520 220" width="100%" height="220" style="background:#f8f9fa;border-radius:8px"></svg>
+                  <div style="display:flex;gap:16px;margin-top:6px;font-size:12px;">
+                    <span style="color:#2980b9">■ avg_speed_in</span>
+                    <span style="color:#e67e22">■ avg_speed_out</span>
+                  </div>
+                </div>
+                <div style="flex:1;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <h4 style="color:#7f8c8d;">V/C比时间趋势</h4>
+                    <div style="font-size:12px;color:#7f8c8d;">显示所选节点的 入/出 V/C</div>
+                  </div>
+                  <svg id="vcChart" viewBox="0 0 520 220" width="100%" height="220" style="background:#f8f9fa;border-radius:8px"></svg>
+                  <div style="display:flex;gap:16px;margin-top:6px;font-size:12px;">
+                    <span style="color:#27ae60">■ vc_in</span>
+                    <span style="color:#c0392b">■ vc_out</span>
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;color:#7f8c8d;margin-top:6px;">
+                <span id="timeRangeLabel">时间范围: 近2小时 | 采样间隔: 5分钟 | 共24点</span>
+                <span>说明: 表格为时段平均，趋势为时间序列</span>
+              </div>
+            `;
+            // 插入到节点评估区块末尾（表格之后）
+            const insertAfter = nodesSection.querySelector('.data-table');
+            insertAfter.parentNode.insertBefore(trendWrap, insertAfter.nextSibling);
+
+            // 简单的可重复伪随机，用节点ID保证稳定
+            function seededRandom(seed) {
+              let x = Math.sin(seed) * 10000; return x - Math.floor(x);
+            }
+            function generateSeries(seed, points, base, amplitude, floor = 0) {
+              const arr = []; for (let i = 0; i < points; i++) {
+                const r = seededRandom(seed + i) * 2 - 1; // [-1,1]
+                const v = Math.max(floor, base + amplitude * r + (i-12)*0.2);
+                arr.push(Number(v.toFixed(1)));
+              } return arr;
+            }
+            function scalePoints(values, minY, maxY, width = 480, height = 160, leftPad = 30, topPad = 20) {
+              const n = values.length; const dx = width / (n - 1);
+              return values.map((v, i) => {
+                const x = leftPad + i * dx;
+                const y = topPad + (1 - (v - minY) / (maxY - minY)) * height;
+                return `${x},${y}`;
+              }).join(' ');
+            }
+            function renderChart(svgId, seriesList, yMin, yMax, colors, timeLabels) {
+              const svg = document.getElementById(svgId);
+              if (!svg) return;
+              // 清空
+              while (svg.firstChild) svg.removeChild(svg.firstChild);
+              const width = 520, height = 220, leftPad = 30, rightPad = 10, topPad = 20, bottomPad = 30;
+              const plotW = width - leftPad - rightPad, plotH = height - topPad - bottomPad;
+              // 轴
+              const axis = document.createElementNS('http://www.w3.org/2000/svg','path');
+              axis.setAttribute('d', `M${leftPad},${topPad} L${leftPad},${topPad+plotH} L${leftPad+plotW},${topPad+plotH}`);
+              axis.setAttribute('stroke', '#bdc3c7'); axis.setAttribute('fill','none'); axis.setAttribute('stroke-width','1');
+              svg.appendChild(axis);
+              // Y刻度
+              for (let t = 0; t <= 4; t++) {
+                const yVal = yMin + (yMax - yMin) * (t/4);
+                const y = topPad + (1 - t/4) * plotH;
+                const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+                line.setAttribute('x1', leftPad); line.setAttribute('x2', leftPad+plotW);
+                line.setAttribute('y1', y); line.setAttribute('y2', y); line.setAttribute('stroke', '#ecf0f1');
+                svg.appendChild(line);
+                const label = document.createElementNS('http://www.w3.org/2000/svg','text');
+                label.setAttribute('x', 4); label.setAttribute('y', y+4); label.setAttribute('font-size','10'); label.setAttribute('fill','#7f8c8d');
+                label.textContent = String(Math.round(yVal*10)/10);
+                svg.appendChild(label);
+              }
+              // X刻度与时间点标签
+              if (Array.isArray(timeLabels) && timeLabels.length > 1) {
+                const n = timeLabels.length;
+                for (let i = 0; i < n; i++) {
+                  const x = leftPad + plotW * (i/(n-1));
+                  // 刻度
+                  const tick = document.createElementNS('http://www.w3.org/2000/svg','line');
+                  tick.setAttribute('x1', x); tick.setAttribute('x2', x);
+                  tick.setAttribute('y1', topPad+plotH); tick.setAttribute('y2', topPad+plotH+4); tick.setAttribute('stroke','#bdc3c7');
+                  svg.appendChild(tick);
+                  // 标签：每2点（10分钟）或起止必显
+                  if (i % 2 === 0 || i === 0 || i === n-1) {
+                    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+                    t.setAttribute('x', x); t.setAttribute('y', topPad+plotH+16);
+                    t.setAttribute('font-size','9'); t.setAttribute('fill','#7f8c8d'); t.setAttribute('text-anchor','middle');
+                    t.textContent = timeLabels[i];
+                    svg.appendChild(t);
+                  }
+                }
+                // 起止时间标题
+                const startTxt = document.createElementNS('http://www.w3.org/2000/svg','text');
+                startTxt.setAttribute('x', leftPad); startTxt.setAttribute('y', topPad-6);
+                startTxt.setAttribute('font-size','10'); startTxt.setAttribute('fill','#2c3e50');
+                startTxt.textContent = `开始: ${timeLabels[0]}`;
+                svg.appendChild(startTxt);
+                const endTxt = document.createElementNS('http://www.w3.org/2000/svg','text');
+                endTxt.setAttribute('x', leftPad+plotW); endTxt.setAttribute('y', topPad-6);
+                endTxt.setAttribute('font-size','10'); endTxt.setAttribute('fill','#2c3e50'); endTxt.setAttribute('text-anchor','end');
+                endTxt.textContent = `结束: ${timeLabels[n-1]}`;
+                svg.appendChild(endTxt);
+              }
+              // 折线
+              seriesList.forEach((series, idx) => {
+                const pts = scalePoints(series, yMin, yMax, plotW, plotH, leftPad, topPad);
+                const poly = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+                poly.setAttribute('points', pts); poly.setAttribute('fill','none'); poly.setAttribute('stroke', colors[idx]); poly.setAttribute('stroke-width','2');
+                svg.appendChild(poly);
+              });
+            }
+
+            function fmt2(n) { return n < 10 ? `0${n}` : `${n}`; }
+            function buildTimeLabels(startDate, points = 24, stepMin = 5) {
+              const labels = []; let t = new Date(startDate);
+              for (let i=0; i<points; i++) {
+                labels.push(`${fmt2(t.getHours())}:${fmt2(t.getMinutes())}`);
+                t = new Date(t.getTime() + stepMin * 60000);
+              }
+              return labels;
+            }
+
+            function renderForNode(nodeId) {
+              const seed = parseInt(String(nodeId).replace(/[^0-9]/g,''), 10) || 2025;
+              // 时间轴：当前时间回溯2小时，每5分钟1点
+              const now = new Date();
+              const start = new Date(now.getTime() - 2*60*60000);
+              const timeLabels = buildTimeLabels(start, 24, 5);
+              // 速度 series (km/h)
+              const speedIn = generateSeries(seed, 24, 78, 8, 20);
+              const speedOut = generateSeries(seed+999, 24, 76, 9, 20);
+              const maxSpeed = Math.max(...speedIn, ...speedOut, 100);
+              renderChart('speedChart', [speedIn, speedOut], 20, Math.max(100, maxSpeed), ['#2980b9', '#e67e22'], timeLabels);
+              // VC series
+              const vcIn = generateSeries(seed+222, 24, 0.7, 0.2, 0.2).map(v=>Math.min(1.1,v));
+              const vcOut = generateSeries(seed+555, 24, 0.65, 0.25, 0.2).map(v=>Math.min(1.1,v));
+              const vcMax = Math.max(...vcIn, ...vcOut, 1.0);
+              renderChart('vcChart', [vcIn, vcOut], 0.2, Math.max(1.0, vcMax), ['#27ae60', '#c0392b'], timeLabels);
+              // 更新底部时间范围文本
+              const rangeEl = document.getElementById('timeRangeLabel');
+              if (rangeEl) {
+                rangeEl.textContent = `时间范围: ${timeLabels[0]} - ${timeLabels[timeLabels.length-1]} (2小时) | 采样间隔: 5分钟 | 共24点`;
+              }
+            }
+
+            // 行点击选择节点
+            if (nodesTable) {
+              const tbody = nodesTable.querySelector('tbody');
+              if (tbody) {
+                tbody.addEventListener('click', (e) => {
+                  const tr = e.target.closest('tr');
+                  if (!tr) return;
+                  const nodeIdCell = tr.children[0];
+                  const nodeId = nodeIdCell ? nodeIdCell.textContent.trim() : '0';
+                  renderForNode(nodeId);
+                });
+                // 默认选择第一行
+                const first = tbody.querySelector('tr');
+                if (first) {
+                  const nodeId = first.children[0].textContent.trim();
+                  renderForNode(nodeId);
+                }
+              }
+            }
+        });
+    </script>
+</body>
+</html>

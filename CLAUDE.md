@@ -4,49 +4,65 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 项目概述
 
-HOMDS（高速公路运营管理决策支持系统）是基于 PostgreSQL/PostGIS 构建的多尺度高速公路评估系统。系统在三个层级分析仿真路网数据：节点层、设施层、路网层。
+HOMDS（高速公路运营管理决策支持系统）是基于 PostgreSQL/PostGIS 构建的多维度高速公路评估系统。系统使用真实收费站流量数据，在四个维度进行分析：门架层、路段层、路线层、示范段层。
 
-**当前版本**: v0.6.0 (重构中)
+**当前版本**: v0.7.0 (重构中)
 
 ## 核心架构
 
-### 数据流 (v0.6.0)
+### 数据流 (v0.7.0)
 ```
 真实收费站流量数据 (zngs schema)
   ↓
-门架流量聚合 → 多尺度基准计算
-  ↓ (15min/hourly/daily/weekly)
+门架流量聚合 → 多维度基准计算
+  ↓ (hourly/daily/weekly时间粒度)
 基准库 (P50/P85/P95 分位数统计)
-  ↓
+  ↓ (4个维度：门架/路段/路线/示范段)
 状态监测 → 异常检测 → 优化建议
 ```
 
 ### 数据库架构
+- **dwd schema**: 数据明细层（DWD - Data Warehouse Detail）
+  - `dwd.dwd_flow_gantry` - 门架流量明细（5分钟粒度，700k+记录）
+  - `dwd.dwd_flow_gantry_weekly` - 按周分区的门架流量数据
+  - 包含速度数据：avg_speed字段（仅G4202路线有数据）
+
+- **baseline schema**: 基准聚合层
+  - `baseline.baseflow_pattern_gantry` - 门架基准流量（按pattern聚合）
+  - `baseline.baseflow_pattern_od` - OD基准流量
+  - `baseline.baseflow_pattern_tollsquare_on/off` - 收费广场基准
+  - ⚠️ **当前不含速度字段** - 待数据团队补充
+
 - **zngs schema**: 真实收费站流量数据（只读；受保护）
   - `zngs.tollgate_entry_traffic` - 收费站入口流量（5分钟粒度）
   - `zngs.tollgate_exit_traffic` - 收费站出口流量（5分钟粒度）
 
-- **dim schema**: 仿真路网基础数据（只读；受保护）
-  - `dim.all_gantry_84` - 84个门架基础信息
-  - `dim.multiscale_*_units` - 多尺度分析单元
+- **dim schema**: 基础数据与维度表（只读；受保护）
+  - `dim.all_gantry_228` - 228个门架基础信息（100%覆盖率）
+  - `dim.point_gantry` - 门架点位信息（279个门架）
+  - `dim.dim_section` - 路段维度表
+  - `dim.dim_route` - 路线维度表（8条路线）
+  - `dim.dim_demonstration` - 示范段维度表
+  - `dim.sim_network_edges` - 仿真路网边缘（含车道数）
 
-- **highway schema**: 分析工作区（v0.6.0 重构中）
-  - 基准表：baseline_15min, baseline_hourly, baseline_daily, baseline_weekly
-  - 监测表：current_week_metrics, anomaly_detection
-  - 评估表：optimization_recommendations
+- **highway schema**: 分析工作区（v0.7.0 重构中）
+  - 基准表：baseline_gantry_hourly, baseline_section_hourly, baseline_route_hourly, baseline_demonstration_hourly
+  - 批次表：batch_comparison, batch_metrics
+  - 异常表：anomaly_summary, anomaly_details
+  - ⚠️ **速度字段 (avg_speed/free_flow_speed)**: 字段存在但数据为NULL，待数据团队从baseline层补充
 
-### 多尺度分析框架 (v0.6.0)
+### 多维度评估框架 (v0.7.0)
 
-**时间尺度**：
-1. **15分钟级** (主尺度)：96个时间片/天，捕捉高峰特征
-2. **小时级**：24小时模式，日内变化分析
-3. **日级**：工作日/周末/节假日模式识别
-4. **周级**：季节性趋势分析
+**时间维度**：
+1. **小时级** (hourly)：24小时模式，日内变化分析
+2. **日级** (daily)：工作日/周末/节假日模式识别
+3. **周级** (weekly)：季节性趋势分析
 
-**空间尺度**：
-1. **门架层**：单个收费站门架流量分析
-2. **路段层**：相邻门架间路段性能评估
-3. **路网层**：G4202全线整体运行状态
+**空间维度**：
+1. **门架层 (Gantry)**：228个门架单点流量分析（100%覆盖）
+2. **路段层 (Section)**：相邻门架间路段性能评估
+3. **路线层 (Route)**：8条路线整体运行状态
+4. **示范段层 (Demonstration)**：重点示范路段深度分析
 
 ## 开发命令
 
@@ -68,17 +84,24 @@ psql -P pager=off -f sql/data_desc/sim_network_counts.sql
 
 ### 运行分析流程
 
-**v0.6.0 状态**：系统正在重构中，旧的分析脚本已废弃。
+**v0.7.0 状态**：重构进行中，从仿真网络拓扑转向真实门架数据驱动。
 
-**新架构开发计划**：
-1. Phase 1: 数据准备与验证
-2. Phase 2: 基准计算实现（15min/hourly/daily/weekly）
-3. Phase 3: 状态监测与异常检测
-4. Phase 4: 可视化仪表板
+**已完成阶段**：
+- Phase 2A: 多尺度基准建立（Edge/Node/Facility/Network 4层级 - v0.6.0已完成）
+- Phase 2B: 收费广场基准导入（14批次 - v0.6.0已完成）
+- Phase 2C: OD基准建立（Top-500热点OD - v0.6.0已完成）
+- Phase 3A: 批次对比与异常检测（550k+对比记录 - v0.6.0已完成）
 
-详见：[基准评估体系重构方案-v0.6.0.md](docs/03-开发方案/基准评估体系重构方案-v0.6.0.md)
+**重构中（v0.7.0）**：
+- Phase 3B: 多维度架构重构（门架/路段/路线/示范段4维度）
+- Phase 3B: 数据库架构调整（废弃Edge/Node/Facility，新增4维度表）
+- Phase 3B: 前端7页面开发（门架/路段/路线/示范段/路网/批次历程）
 
-**v0.5.0 归档**：旧版SQL脚本已移至 `docs/05-执行记录/archived/v0.5.0/`
+详见：[sql/01_schema/README.md](sql/01_schema/README.md)、[docs/TODO-v0.7.0.md](docs/TODO-v0.7.0.md)
+
+**历史归档**：
+- v0.5.0：`sql/01_schema/deprecated_v0.5.0/`
+- v0.6.0：`sql/01_schema/deprecated_edge_node_v0.6.0/` (重构后归档)
 
 ### Python 环境
 
@@ -95,27 +118,48 @@ pip install -r requirements.txt
 
 ### 查看结果
 
-打开多尺度评估仪表板：
+**v0.7.0 前端系统**（开发中）：
 ```
-output/reports/multiscale_evaluation_dashboard.html
+web/index.html                        # 主入口导航
+web/monitoring/                       # 多维度监测系统
+web/baseline/batch_history.html      # 批次历程
 ```
 
-功能特性：
-- 三级视图（节点/设施/路网）
-- 交互式时间序列图表（2小时窗口，5分钟采样）
-- 点击表格行联动速度与 V/C 比趋势图
+**v0.6.0 历史版本**：
+```
+web/g4202/                            # G4202专项分析
+web/archive/                          # 历史归档
+```
+
+功能特性（v0.7.0规划）：
+- 四维度视图（门架/路段/路线/示范段）
+- 交互式批次对比图表
+- 异常检测可视化展示
 
 ## 目录结构
 
 ```
 sql/
 ├── 00_baseline/          # 基线检查和只读视图
-├── 01_schema/            # Schema 创建（highway schema）
+├── 01_schema/            # Highway Schema 创建脚本（02-14编号，详见README.md）
+│   ├── README.md         # 脚本执行顺序说明
+│   ├── 02-05_*.sql      # Phase 2A: 多尺度基准建立
+│   ├── 06-08_*.sql      # Phase 2B: 收费广场基准
+│   ├── 09-10_*.sql      # Phase 2C: OD基准
+│   ├── 11-14_*.sql      # Phase 3A: 批次对比与异常检测
+│   └── deprecated_v0.5.0/ # 已归档的旧版脚本（8个01_create_*.sql）
 ├── 02_mapping/           # 数据映射（stage4 到 highway）
 ├── 03_analysis/          # 分析脚本（节点/设施/路网）
 ├── 04_exports/           # 导出工具
 ├── 99_maintenance/       # 维护脚本
 └── data_desc/            # 数据描述统计
+
+web/
+├── index.html            # 主入口（v0.7.0重构中）
+├── monitoring/           # 多维度监测系统（v0.7.0开发中）
+├── baseline/             # 批次历程页面（v0.7.0开发中）
+├── g4202/                # G4202专项分析（v0.6.0稳定版）
+└── archive/              # 历史版本归档（v0.5.0）
 
 scripts/
 ├── powershell/           # PowerShell 自动化脚本
@@ -124,11 +168,11 @@ scripts/
 
 output/
 └── reports/
-    ├── multiscale_evaluation_dashboard.html
+    ├── archived_v0.5.0/  # 已归档的旧版HTML仪表板
     └── data_desc/        # data_desc 脚本的 CSV 输出
 
 docs/
-├── 执行指南.md            # 执行指南（详细）
+├── 05-执行记录/          # 执行记录与历程
 ├── data_meta_desc/       # 数据元数据文档
 └── ...                   # 其他文档
 
@@ -139,6 +183,45 @@ src/
 │   └── risk/
 └── utils/                # 共享工具
 ```
+
+## 数据质量说明
+
+### 速度数据覆盖情况 ⚠️
+
+**当前状态** (v0.7.0):
+- ❌ **highway层速度字段为NULL** - avg_speed和free_flow_speed字段存在但无数据
+- ⚠️ **baseline层缺失速度字段** - baseline.baseflow_pattern_gantry表结构中未包含速度相关字段
+- ✅ **dwd层有完整速度数据** - dwd.dwd_flow_gantry有100%速度覆盖（仅G4202路线）
+
+**数据流问题**:
+```
+DWD层 (dwd.dwd_flow_gantry)
+  ├── ✅ avg_speed字段存在
+  ├── ✅ 100%数据覆盖（700k+记录）
+  └── ⚠️ 仅G4202路线（46个门架）
+      ↓ 聚合时速度字段丢失
+Baseline层 (baseline.baseflow_pattern_gantry)
+  ├── ❌ 表结构缺失avg_speed字段
+  └── ❌ 速度数据在聚合过程中被丢弃
+      ↓ 迁移时无速度数据
+Highway层 (highway.baseline_gantry_hourly)
+  ├── ✅ avg_speed字段存在
+  └── ❌ 数据全部为NULL（120,955条记录）
+```
+
+**待数据团队修复**:
+1. 在baseline.baseflow_pattern_gantry表中添加速度字段
+2. 修改baseline聚合逻辑，从dwd层正确聚合速度数据
+3. 重新执行历史批次的baseline聚合
+4. Highway层将自动从baseline获得速度数据
+
+**临时措施**:
+- ✅ 已清理之前错误的速度数据（来自zngs.flow_gantry测试数据）
+- ✅ 保留字段结构，等待正确数据源
+
+**详细分析**: 见`docs/05-执行记录/速度数据问题根源与解决方案-20251005.md`
+
+---
 
 ## 数据库安全准则
 
@@ -165,41 +248,71 @@ src/
 - dim.network_facilities
 - dim.network_multilevel_nodes
 
-## 关键分析函数 (v0.6.0 规划中)
+## 关键分析函数
 
-v0.6.0 将提供以下核心函数：
-
-### 基准计算
+### v0.7.0 - 多维度基准聚合（开发中）
 ```sql
--- 计算15分钟级基准
-SELECT highway.calculate_baseline_15min('2024-01-01', '2024-03-31');
+-- 门架层基准（228个门架）
+SELECT * FROM highway.baseline_gantry_hourly LIMIT 5;
 
--- 计算小时级基准
-SELECT highway.calculate_baseline_hourly('2024-01-01', '2024-03-31');
+-- 路段层基准
+SELECT * FROM highway.baseline_section_hourly LIMIT 5;
 
--- 计算日级基准
-SELECT highway.calculate_baseline_daily('2024-01-01', '2024-03-31');
+-- 路线层基准（8条路线）
+SELECT * FROM highway.baseline_route_hourly LIMIT 5;
+
+-- 示范段层基准
+SELECT * FROM highway.baseline_demonstration_hourly LIMIT 5;
 ```
 
-### 异常检测
+### v0.6.0 - Phase 2A基准聚合（已废弃）
 ```sql
--- 单个门架异常检测
-SELECT * FROM highway.detect_anomaly('gantry_id', '2024-04-01 08:00');
-
--- 批量异常检测（本周所有门架）
-SELECT * FROM highway.detect_anomaly_batch(CURRENT_DATE);
+-- 以下表将在v0.7.0重构后废弃
+-- Edge层：highway.baseline_edge_hourly
+-- Node层：highway.baseline_node_hourly
+-- Facility层：highway.baseline_facility_hourly
+-- Network层：highway.baseline_network_hourly
 ```
 
-### 模式分析
+### Phase 2B - 收费广场基准导入
 ```sql
--- 自动识别高峰时段
-SELECT * FROM highway.identify_peak_hours('gantry_id');
+-- 导入单批次收费广场基准（参见 sql/01_schema/07_create_tollsquare_import_function.sql）
+SELECT highway.import_tollsquare_baseline('20240608', '20240614');
 
--- 容量估算（P95反推法）
-SELECT * FROM highway.estimate_capacity('gantry_id');
+-- 批量导入14批次（参见 sql/01_schema/08_create_multi_batch_import_function.sql）
+SELECT highway.import_baseline_batch();
 ```
 
-**注意**：v0.5.0 的旧函数已全部废弃，不再可用。
+### Phase 2C - OD基准建立
+```sql
+-- 导入OD基准（Top-500热点OD）（参见 sql/01_schema/10_create_od_import_function_optimized.sql）
+SELECT highway.import_od_baseline('20240608', '20240614');
+
+-- 查询OD基准
+SELECT * FROM highway.baseline_od_hourly
+WHERE od_pair_id = 'G42020001_G42020054'
+LIMIT 5;
+```
+
+### Phase 3A - 批次对比与异常检测
+```sql
+-- 批量对比处理（参见 sql/01_schema/14_create_batch_processing_functions.sql）
+SELECT highway.process_batch_comparison(
+    reference_batch := '20240608',
+    comparison_batch := '20240922'
+);
+
+-- 计算异常汇总
+SELECT highway.calculate_anomaly_summary('20240922');
+
+-- 查询异常单元
+SELECT * FROM highway.anomaly_summary
+WHERE anomaly_level >= 2
+ORDER BY anomaly_percentage DESC
+LIMIT 10;
+```
+
+**注意**：v0.5.0 的旧函数已全部废弃，详见 `sql/01_schema/deprecated_v0.5.0/`
 
 ## 关键指标 (v0.6.0)
 

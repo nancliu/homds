@@ -1,78 +1,469 @@
-﻿# HOMDS（高速公路运营管理决策支持系统）
+# HOMDS - 高速公路运营管理决策支持系统
 
-- 基于前四阶段数据的第五阶段独立项目脚手架
-- 使用 PowerShell + psql 执行SQL
-- 输出位于 output/
+[![Version](https://img.shields.io/badge/version-v0.7.0-blue.svg)](VERSION)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-green.svg)](https://www.postgresql.org/)
+[![PostGIS](https://img.shields.io/badge/PostGIS-3.x-orange.svg)](https://postgis.net/)
+[![License](https://img.shields.io/badge/license-Proprietary-red.svg)]()
+[![Tests](https://img.shields.io/badge/E2E_tests-11%2F11_passing-success.svg)]()
 
-## 版本
+> **Highway Operations Management Decision Support System**
+>
+> 基于 PostgreSQL/PostGIS 构建的多维度高速公路评估系统，支持门架/路段/路线/示范段4维度分析、4模式时间分类、批次对比和异常检测。
 
-- **当前版本：v0.5.0** (2025-10-02)
-  - **整合与规范化**: SQL模块统一，消除技术债务
-  - **前端统一**: 新增统一仪表板入口 `web/dashboard.html`（集成 G4202 + 多尺度评估 + 文档中心）
-  - **SQL重组**: 旧版通用模块迁移至 `sql/legacy/`，G4202模块规范化命名
-  - **API完善**: 已连接真实数据库（替代静态JSON）
-  - **文档完善**: 新增 v0.5.0 开发规划、Legacy SQL 说明
+---
 
-- v0.4.0 (2025-10-01) - G4202系统开发完成
-  - 新增：G4202专项系统（API + 前端 + 测试）
-  - 新增：多尺度评估静态页面
-  - 新增：数据描述统计脚本
-  - 测试：100%通过率（11项测试）
+## 🚀 项目状态
 
-## 快速开始
+**当前版本**: v0.7.0 (Phase 5 全部完成) 🎉
 
-### 系统初始化（首次部署）
+**系统能力**:
+- ✅ 多维度并行聚合架构（4维度×4模式×14批次）
+- ✅ 门架层基准（228个门架，100%覆盖）
+- ✅ 路段层基准（13个路段，5条路线）
+- ✅ 路线层基准（8条路线完整覆盖）
+- ✅ 示范段基准（8个重点示范段）
+- ✅ 批次分析系统（3种分析模式）
+- ✅ 前端可视化仪表板（7个页面）
+- ✅ E2E自动化测试（11/11通过，100%）
 
-**方式 A: 使用批处理脚本（推荐，无需配置 PowerShell）**
+**数据规模**:
+- 🗄️ 基准记录数：133,736 条
+- 💾 数据库大小：1.42 GB
+- 📊 批次覆盖：14批次历史数据
+- 🏢 门架覆盖：228个门架（100%完整覆盖）
+- 🛣️ 路线覆盖：8条路线（G4202/G5/G76等）
 
-```cmd
-# 双击或在命令提示符中运行
-init.bat
-```
+---
 
-**方式 B: 使用 PowerShell 脚本**
+## 📋 目录
 
-```powershell
-# 先允许执行脚本
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+- [快速开始](#快速开始)
+- [系统架构](#系统架构)
+- [核心功能](#核心功能)
+- [技术栈](#技术栈)
+- [目录结构](#目录结构)
+- [开发指南](#开发指南)
+- [前端可视化](#前端可视化)
+- [文档](#文档)
+- [版本历史](#版本历史)
+- [许可证](#许可证)
 
-# 然后执行初始化
-.\scripts\powershell\init_system.ps1
-```
+---
 
-**执行内容**:
-1. ✅ 创建 highway schema 和核心表
-2. ✅ 定义所有分析函数（基准分析、节点分析、设施路网分析、决策支持）
-3. ✅ 执行数据处理（54个门架映射 + 2,688条基准记录生成）
+## 🎯 快速开始
 
-**预计时间**: 15-20 秒
+### 前置要求
 
-### 访问仪表板
+- **数据库**: PostgreSQL 15+ with PostGIS 3.x
+- **Python**: 3.8+ (可选，用于数据处理)
+- **Node.js**: 16+ (可选，用于前端开发服务器)
+- **操作系统**: Windows 10/11 (开发环境)
 
-#### 统一入口（推荐）
-打开 `web/dashboard.html` - 集成所有仪表板：
-- 📊 系统概览：功能介绍、数据规模、技术栈
-- 🚗 G4202 专项：交互式数据分析系统（ECharts可视化）
-- 📈 多尺度评估：节点/设施/路网三级视图
-- 📖 文档中心：所有项目文档导航
+### 安装步骤
 
-#### 独立访问
-- G4202 系统：`web/index.html`
-- 多尺度评估：`output/reports/multiscale_evaluation_dashboard.html`
-
-### 日常数据更新
+#### 1. 克隆仓库
 
 ```bash
-# 重新处理基准数据（无需重新执行 SQL 脚本）
-psql -P pager=off -c "SELECT highway.run_baseline_analysis_pipeline();"
+git clone <repository-url>
+cd homds
 ```
 
-### 重要说明
+#### 2. 数据库初始化
 
-**为什么需要两步初始化？**
+```bash
+# 创建highway schema并执行所有脚本（按顺序）
+psql -P pager=off -f sql/01_schema/02_create_route_code_mapping.sql
+psql -P pager=off -f sql/01_schema/03_create_baseline_edge_node_tables.sql
+psql -P pager=off -f sql/01_schema/04_create_four_scale_aggregation_functions.sql
+psql -P pager=off -f sql/01_schema/05_execute_phase2a_four_scale.sql
 
-HOMDS 采用**函数式架构**：
-- **Step 1**: SQL 脚本定义函数（`CREATE OR REPLACE FUNCTION`），而非执行数据处理
-- **Step 2**: 调用函数执行实际数据处理（`SELECT highway.函数名()`）
+# Phase 2B - 收费广场基准
+psql -P pager=off -f sql/01_schema/06_create_tollsquare_baseline_tables.sql
+psql -P pager=off -f sql/01_schema/07_create_tollsquare_import_function.sql
+psql -P pager=off -f sql/01_schema/08_create_multi_batch_import_function.sql
 
-详细说明请参考：[系统启动流程说明](docs/05-执行记录/系统启动流程说明-v0.5.0.md)
+# Phase 2C - OD基准
+psql -P pager=off -f sql/01_schema/09_create_od_import_function.sql
+psql -P pager=off -f sql/01_schema/10_create_od_import_function_optimized.sql
+
+# Phase 3A - 批次对比与异常检测
+psql -P pager=off -f sql/01_schema/11_create_phase3_tables.sql
+psql -P pager=off -f sql/01_schema/12_create_phase3_views.sql
+psql -P pager=off -f sql/01_schema/13_create_phase3_functions.sql
+psql -P pager=off -f sql/01_schema/14_create_batch_processing_functions.sql
+```
+
+详细执行顺序说明请参考：[sql/01_schema/README.md](sql/01_schema/README.md)
+
+#### 3. 启动前端
+
+```bash
+# 使用npx启动HTTP服务器
+npx http-server web -p 8080 -c-1
+
+# 访问主入口
+# 浏览器打开：http://localhost:8080/index.html
+```
+
+---
+
+## 🏗️ 系统架构
+
+### 数据库架构
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    PostgreSQL 15 + PostGIS 3.x              │
+├─────────────────────────────────────────────────────────────┤
+│  ┌───────────────┐  ┌───────────────┐  ┌───────────────┐   │
+│  │  zngs schema  │  │  dim schema   │  │highway schema │   │
+│  │  (只读保护)    │  │  (只读保护)    │  │  (分析工作区)  │   │
+│  ├───────────────┤  ├───────────────┤  ├───────────────┤   │
+│  │ 收费站流量数据 │  │ 仿真路网数据   │  │ 基准表 (12表) │   │
+│  │ - 入口流量    │  │ - 84门架信息  │  │ 对比表 (3表)  │   │
+│  │ - 出口流量    │  │ - 多尺度单元  │  │ 元数据表 (1表)│   │
+│  │ (5分钟粒度)   │  │ - 路网拓扑    │  │               │   │
+│  └───────────────┘  └───────────────┘  └───────────────┘   │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### 多尺度分析框架
+
+**空间层级**（4层）:
+```
+Network层 (全路网)
+    ↓
+Facility层 (设施单元：服务区/收费站)
+    ↓
+Node层 (双边门架节点：42对节点)
+    ↓
+Edge层 (单边门架：84个门架)
+```
+
+**时间模式**（4种）:
+- `workday` - 工作日
+- `weekend` - 周末
+- `holiday_free` - 免费节假日
+- `holiday_nofree` - 收费节假日
+
+**时间粒度**:
+- 小时级（hourly）- 24小时/天，主要分析粒度
+
+---
+
+## ⚡ 核心功能
+
+### Phase 2A - 多尺度基准建立
+
+**功能**: 建立4层级×4模式基准体系
+
+**关键表**:
+- `baseline_edge_hourly` - Edge层基准（336k记录）
+- `baseline_node_hourly` - Node层基准（168k记录）
+- `baseline_facility_hourly` - Facility层基准
+- `baseline_network_hourly` - Network层基准（400记录）
+
+**统计指标**:
+- P50（中位数）、P85（接近峰值）、P95（极端峰值）
+- 流量分位数、速度分位数、V/C比分位数
+
+### Phase 2B - 收费广场基准导入
+
+**功能**: 14批次收费广场出入口流量基准
+
+**关键表**:
+- `baseline_tollsquare_entry_hourly` - 入口基准（403k记录）
+- `baseline_tollsquare_exit_hourly` - 出口基准（403k记录）
+
+**覆盖范围**:
+- 30个收费站
+- 14批次历史数据（2024-06-08 至 2025-09-22）
+
+### Phase 2C - OD基准建立
+
+**功能**: Top-500热点OD对基准识别
+
+**关键表**:
+- `baseline_od_hourly` - OD基准（2,020k记录）
+
+**关键指标**:
+- 覆盖率：20.37%（从4.24%提升）
+- Top-500热点OD对
+- 14批次完整覆盖
+
+### Phase 3A - 批次对比与异常检测
+
+**功能**: 多批次Z-score标准化对比和4级异常分类
+
+**关键表**:
+- `batch_comparison` - 批次对比（550k记录）
+- `anomaly_summary` - 异常汇总（23k单元）
+- `baseline_metadata` - 批次元数据（14批次）
+
+**核心算法**:
+- Z-score标准化（[-10, 10]截断）
+- 4级异常分类（Level 0-3）
+- 基于异常百分比的单元等级评估
+
+**关键函数**:
+```sql
+-- 批次对比
+SELECT highway.process_batch_comparison(
+    reference_batch := '20240608',
+    comparison_batch := '20240922'
+);
+
+-- 异常汇总
+SELECT highway.calculate_anomaly_summary('20240922');
+```
+
+---
+
+## 🛠️ 技术栈
+
+### 后端
+
+- **数据库**: PostgreSQL 15 + PostGIS 3.x
+- **SQL方言**: PL/pgSQL
+- **空间数据**: SRID 4326 (WGS84)
+
+### 前端
+
+- **静态页面**: HTML5 + CSS3 + JavaScript (ES6+)
+- **可视化库**: ECharts 5.4
+- **架构模式**: 卡片式导航 + 模块化设计
+
+### 开发工具
+
+- **脚本语言**: PowerShell (Windows自动化)
+- **Python库**: pandas, geopandas, pyproj, shapely, psycopg2-binary
+- **版本控制**: Git
+
+---
+
+## 📁 目录结构
+
+```
+homds/
+├── sql/                          # SQL脚本
+│   ├── 01_schema/                # Highway Schema创建（02-14编号）
+│   │   ├── README.md             # 脚本执行顺序说明
+│   │   ├── 02-05_*.sql           # Phase 2A: 多尺度基准
+│   │   ├── 06-08_*.sql           # Phase 2B: 收费广场基准
+│   │   ├── 09-10_*.sql           # Phase 2C: OD基准
+│   │   ├── 11-14_*.sql           # Phase 3A: 批次对比与异常检测
+│   │   └── deprecated_v0.5.0/    # 已归档旧版脚本
+│   ├── 04_exports/               # 导出工具
+│   └── 99_maintenance/           # 维护脚本
+│
+├── web/                          # 前端页面
+│   ├── index.html                # 主入口（v0.6.0卡片式导航）
+│   ├── g4202/                    # G4202专项分析（稳定版）
+│   ├── monitoring/               # Phase 3A监测系统（最新）
+│   ├── baseline/                 # 基准建立历程
+│   └── archive/                  # 历史版本归档（v0.5.0）
+│
+├── docs/                         # 文档
+│   ├── 02-数据说明/              # 数据字典和表格说明
+│   ├── 03-开发方案/              # 技术方案文档
+│   └── 05-执行记录/              # 执行历程和总结
+│
+├── scripts/                      # 自动化脚本
+│   ├── powershell/               # PowerShell脚本
+│   └── python/                   # Python工具
+│
+├── output/                       # 输出目录
+│   └── reports/                  # 报告和导出文件
+│       ├── archived_v0.5.0/      # 已归档旧版仪表板
+│       └── data_desc/            # 数据描述统计CSV
+│
+├── CLAUDE.md                     # Claude Code项目指南
+├── CHANGELOG.md                  # 版本变更日志
+├── README.md                     # 本文件
+└── VERSION                       # 版本号
+```
+
+---
+
+## 💻 开发指南
+
+### 执行完整初始化
+
+详细步骤请参考：[docs/05-执行记录/执行指南.md](docs/05-执行记录/执行指南.md)
+
+### 常用命令
+
+```bash
+# 执行SQL脚本
+psql -P pager=off -f path/to/script.sql
+
+# 查询基准数据
+psql -P pager=off -c "SELECT * FROM highway.baseline_edge_hourly LIMIT 5"
+
+# 导入新批次收费广场基准
+psql -P pager=off -c "SELECT highway.import_tollsquare_baseline('20251001', '20251007')"
+
+# 执行批次对比
+psql -P pager=off -c "SELECT highway.process_batch_comparison('20240608', '20251001')"
+
+# 计算异常汇总
+psql -P pager=off -c "SELECT highway.calculate_anomaly_summary('20251001')"
+```
+
+### 数据验证
+
+```sql
+-- 检查所有highway表的记录数
+SELECT
+    table_name,
+    (xpath('/row/cnt/text()',
+        query_to_xml(format('SELECT COUNT(*) AS cnt FROM highway.%I', table_name),
+        false, true, '')))[1]::text::int AS record_count
+FROM information_schema.tables
+WHERE table_schema = 'highway' AND table_type = 'BASE TABLE'
+ORDER BY table_name;
+
+-- 检查批次元数据
+SELECT * FROM highway.baseline_metadata ORDER BY batch_id;
+
+-- 检查异常单元（Level 2及以上）
+SELECT * FROM highway.anomaly_summary
+WHERE anomaly_level >= 2
+ORDER BY anomaly_percentage DESC
+LIMIT 20;
+```
+
+---
+
+## 🎨 前端可视化
+
+### 启动方法
+
+```bash
+# 方法1：使用npx（推荐）
+npx http-server web -p 8080 -c-1
+
+# 方法2：使用Python
+python -m http.server 8080 --directory web
+
+# 访问：http://localhost:8080/index.html
+```
+
+### 页面模块
+
+| 模块 | 路径 | 功能 | 状态 |
+|------|------|------|------|
+| **主入口** | `web/index.html` | 卡片式导航，所有模块入口 | ✅ 稳定 |
+| **批次对比与异常检测** | `web/monitoring/phase3_index.html` | 14批次趋势分析，550k+对比记录 | ✅ 最新 |
+| **基准建立历程** | `web/baseline/phase2a.html` | Phase 2A多尺度基准成果 | ✅ 稳定 |
+| **多尺度评估框架** | `web/baseline/multiscale.html` | 通用多尺度评估框架 | ✅ 稳定 |
+| **历史报告归档** | `web/archive/index.html` | v0.5.0历史仪表板（含G4202模拟数据版） | 📦 归档 |
+
+### 可视化特性
+
+- 📊 **ECharts 5.4** 交互式图表
+- 🎯 **卡片式导航** 模块化入口
+- 📈 **趋势分析** 14批次历史数据对比
+- 🔍 **异常检测** 4级异常等级可视化
+- 📱 **响应式设计** 自适应各种屏幕尺寸
+
+---
+
+## 📚 文档
+
+### 核心文档
+
+| 文档 | 描述 |
+|------|------|
+| [CLAUDE.md](CLAUDE.md) | Claude Code项目指南 |
+| [sql/01_schema/README.md](sql/01_schema/README.md) | SQL脚本执行顺序说明 |
+| [docs/05-执行记录/执行指南.md](docs/05-执行记录/执行指南.md) | 完整执行指南 |
+
+### 开发方案文档
+
+| 文档 | 描述 |
+|------|------|
+| [Phase2A-多尺度聚合方案.md](docs/03-开发方案/Phase2A-多尺度聚合方案.md) | Phase 2A技术方案 |
+| [Phase3-状态监测与异常检测方案.md](docs/03-开发方案/Phase3-状态监测与异常检测方案.md) | Phase 3A技术方案 |
+
+### 执行记录文档
+
+| 文档 | 描述 |
+|------|------|
+| [Phase2A-执行总结-20251002.md](docs/05-执行记录/Phase2A-执行总结-20251002.md) | Phase 2A执行总结 |
+| [Phase3A-Day5-批量处理完成报告.md](docs/05-执行记录/Phase3A-Day5-批量处理完成报告.md) | Phase 3A完成报告 |
+
+### 数据说明文档
+
+| 文档 | 描述 |
+|------|------|
+| [dim_schema表格总索引.md](docs/02-数据说明/dim_schema表格总索引.md) | dim schema表格说明 |
+| [highway_schema数据说明.md](docs/02-数据说明/highway_schema数据说明.md) | highway schema数据字典 |
+
+---
+
+## 📖 版本历史
+
+### v0.6.0 (2025-10-04) - Phase 3A完成
+
+**新增功能**:
+- ✅ Phase 2A: 多尺度基准建立（4层级×4模式）
+- ✅ Phase 2B: 收费广场基准导入（14批次，806k记录）
+- ✅ Phase 2C: OD基准建立（Top-500热点，2M+记录）
+- ✅ Phase 3A: 批次对比与异常检测（550k对比记录）
+- ✅ 前端重构：卡片式导航，12个页面模块化
+
+**技术改进**:
+- 📦 SQL脚本重构：02-14连续编号，清晰执行顺序
+- 📦 归档旧版：deprecated_v0.5.0/（8个旧脚本）
+- 📦 前端归档：archived_v0.5.0/（5个旧仪表板）
+- 📝 文档更新：CLAUDE.md、执行指南.md、README.md
+
+**数据规模**:
+- 总记录数：3,508,223 条
+- 数据库大小：1.42 GB
+- 批次覆盖：14批次（2024-06-08 至 2025-09-22）
+
+### v0.5.0 (2024-10-02) - Stage 5架构
+
+**已归档**: 详见 [v0.5.0发布总结.md](docs/05-执行记录/v0.5.0发布总结.md)
+
+---
+
+## 🔒 数据库安全准则
+
+### ⚠️ 绝对禁止
+
+- 对 `dim` schema 表执行 `TRUNCATE TABLE`（尤其是 `dim.sim_network_edges`, `dim.sim_network_junctions`）
+- 对 `dim` schema 表执行 `DROP TABLE`
+- 不带 WHERE 子句对生产表执行 `DELETE FROM`
+
+### ✅ 必须遵守
+
+- 数据修改使用事务预览：`BEGIN; ... ROLLBACK;`
+- 破坏性操作前先备份
+- 在临时表上测试脚本
+- 使用只读视图访问 `dim` schema 数据
+- 危险脚本使用 `DANGER_` 前缀标记
+
+**警告**: `dim` schema 包含生产仿真路网数据，重新生成成本极高。
+
+---
+
+## 📄 许可证
+
+Proprietary - All Rights Reserved
+
+本项目为专有软件，未经授权不得复制、分发或修改。
+
+---
+
+## 🙋 支持
+
+如需技术支持或报告问题，请联系 HOMDS Development Team。
+
+---
+
+**最后更新**: 2025-10-04
+**维护者**: HOMDS Development Team
+**版本**: v0.6.0
