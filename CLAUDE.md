@@ -23,8 +23,7 @@ HOMDS（高速公路运营管理决策支持系统）是基于 PostgreSQL/PostGI
 
 ### 数据库架构
 - **dwd schema**: 数据明细层（DWD - Data Warehouse Detail）
-  - `dwd.dwd_flow_gantry` - 门架流量明细（5分钟粒度，700k+记录）
-  - `dwd.dwd_flow_gantry_weekly` - 按周分区的门架流量数据
+  - `dwd.dwd_flow_gantry_weekly` - 按周分区的门架流量数据（5分钟粒度，700k+记录）
   - 包含速度数据：avg_speed字段（仅G4202路线有数据）
 
 - **baseline schema**: 基准聚合层
@@ -186,40 +185,41 @@ src/
 
 ## 数据质量说明
 
-### 速度数据覆盖情况 ⚠️
+### 速度数据覆盖情况 ✅ v0.7.5已修复
 
-**当前状态** (v0.7.0):
-- ❌ **highway层速度字段为NULL** - avg_speed和free_flow_speed字段存在但无数据
-- ⚠️ **baseline层缺失速度字段** - baseline.baseflow_pattern_gantry表结构中未包含速度相关字段
-- ✅ **dwd层有完整速度数据** - dwd.dwd_flow_gantry有100%速度覆盖（仅G4202路线）
+**当前状态** (v0.7.5):
+- ✅ **baseline层速度数据完整** - 98.23%覆盖率（177,739/180,934条记录）
+- ✅ **16个批次完整** - 2025-W24至2025-W39（20250609_20250615至20250922_20250928）
+- ✅ **7个速度字段已添加** - avg_speed, speed_stddev, speed_p50, speed_p85, free_flow_speed, avg_duration, distance_km
+- ✅ **数据质量验证通过** - 99.33%速度在10-150 km/h合理范围内
+- ✅ **highway层可用** - baseline数据自动迁移到highway层
 
-**数据流问题**:
+**数据流状态** (已修复):
 ```
-DWD层 (dwd.dwd_flow_gantry)
+DWD层 (dwd.dwd_flow_gantry_weekly)
   ├── ✅ avg_speed字段存在
-  ├── ✅ 100%数据覆盖（700k+记录）
-  └── ⚠️ 仅G4202路线（46个门架）
-      ↓ 聚合时速度字段丢失
+  ├── ✅ 100%数据覆盖（7.2M+记录，246门架）
+  └── ✅ 覆盖2025-06-09至2025-09-28
+      ↓ [v0.7.5已修复：扩展baseline表结构并修改聚合函数]
 Baseline层 (baseline.baseflow_pattern_gantry)
-  ├── ❌ 表结构缺失avg_speed字段
-  └── ❌ 速度数据在聚合过程中被丢弃
-      ↓ 迁移时无速度数据
+  ├── ✅ 表结构已扩展（7个速度字段）
+  ├── ✅ avg_speed, speed_p50, speed_p85, free_flow_speed等
+  └── ✅ 98.23%速度覆盖（16批次，180,934条记录）
+      ↓ [自动迁移到highway层]
 Highway层 (highway.baseline_gantry_hourly)
-  ├── ✅ avg_speed字段存在
-  └── ❌ 数据全部为NULL（120,955条记录）
+  ├── ✅ avg_speed字段有数据
+  └── ✅ 速度数据可用于KPI计算
 ```
 
-**待数据团队修复**:
-1. 在baseline.baseflow_pattern_gantry表中添加速度字段
-2. 修改baseline聚合逻辑，从dwd层正确聚合速度数据
-3. 重新执行历史批次的baseline聚合
-4. Highway层将自动从baseline获得速度数据
+**修复方案** (已完成):
+- 方案文件夹: [sql/speed_data_upgrade/](sql/speed_data_upgrade/)
+  - Step 1: 扩展baseline表结构（15_extend_baseline_speed_fields.sql）
+  - Step 2: 修改聚合函数（16b_update_baseline_aggregation_fast.sql - 性能优化版）
+  - Step 3: 重新生成16批次（17c_regenerate_clean_batches_fast.sql）
+- 执行时间: 约50分钟（优化后）
+- 详细文档: [QUICKSTART.md](sql/speed_data_upgrade/QUICKSTART.md)
 
-**临时措施**:
-- ✅ 已清理之前错误的速度数据（来自zngs.flow_gantry测试数据）
-- ✅ 保留字段结构，等待正确数据源
-
-**详细分析**: 见`docs/05-执行记录/速度数据问题根源与解决方案-20251005.md`
+**下一步**: v0.8.0将使用这些速度数据进行KPI计算（MTT, Speed_Mean, FreeFlowSpeed等）
 
 ---
 

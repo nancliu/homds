@@ -1,0 +1,980 @@
+{
+  "batches": [
+    {
+      "od": {
+        "dwd_records": null,
+        "quality_score": null,
+        "baseline_od_pairs": null
+      },
+      "gantry": {
+        "avg_speed": null,
+        "dwd_count": 0,
+        "quality_score": 20,
+        "baseline_count": 46,
+        "speed_coverage": 0.0
+      },
+      "batch_id": "20240608_20241108",
+      "is_duplicate": false,
+      "tollsquare_on": {
+        "dwd_count": 0,
+        "quality_score": 40,
+        "baseline_count": 31
+      },
+      "tollsquare_off": {
+        "dwd_count": 0,
+        "quality_score": 40,
+        "baseline_count": 30
+      },
+      "overall_quality_score": null
+    },
+    {
+      "od": {
+        "dwd_records": 0,
+        "quality_score": 100,
+        "baseline_od_pairs": 11780
+      },
+      "gantry": {
+        "avg_speed": 83.14,
+        "dwd_count": 228,
+        "quality_score": 100,
+        "baseline_count": 228,
+        "speed_coverage": 100.0
+      },
+      "batch_id": "20250609_20250706",
+      "is_duplicate": false,
+      "tollsquare_on": {
+        "dwd_count": 151,
+        "quality_score": 100,
+        "baseline_count": 151
+      },
+      "tollsquare_off": {
+        "dwd_count": 155,
+        "quality_score": 100,
+        "baseline_count": 155
+      },
+      "overall_quality_score": 100.0
+    },
+    {
+      "od": {
+        "dwd_records": 0,
+        "quality_score": 100,
+        "baseline_od_pairs": 11783
+      },
+      "gantry": {
+        "avg_speed": 83.18,
+        "dwd_count": 228,
+        "quality_score": 100,
+        "baseline_count": 228,
+        "speed_coverage": 100.0
+      },
+      "batch_id": "20250616_20250713",
+      "is_duplicate": false,
+      "tollsquare_on": {
+        "dwd_count": 151,
+        "quality_score": 100,
+        "baseline_count": 151
+      },
+      "tollsquare_off": {
+        "dwd_count": 155,
+        "quality_score": 100,
+        "baseline_count": 156
+      },
+      "overall_quality_score": 100.0
+    },
+    {
+      "od": {
+        "dwd_records": 0,
+        "quality_score": 100,
+        "baseline_od_pairs": 10155
+      },
+      "gantry": {
+        "avg_speed": 84.36,
+        "dwd_count": 225,
+        "quality_score": 100,
+        "baseline_count": 225,
+        "speed_coverage": 100.0
+      },
+      "batch_id": "20250714_20250720",
+      "is_duplicate": false,
+      "tollsquare_on": {
+        "dwd_count": 145,
+        "quality_score": 80,
+        "baseline_count": 147
+      },
+      "tollsquare_off": {
+        "dwd_count": 149,
+        "quality_score": 80,
+        "baseline_count": 149
+      },
+      "overall_quality_score": 90.0
+    },
+    {
+      "od": {
+        "dwd_records": null,
+        "quality_score": null,
+        "baseline_od_pairs": null
+      },
+      "gantry": {
+        "avg_speed": 84.24,
+        "dwd_count": 226,
+        "quality_score": 100,
+        "baseline_count": 226,
+        "speed_coverage": 100.0
+      },
+      "batch_id": "20250721_20250727",
+      "is_duplicate": false,
+      "tollsquare_on": {
+        "dwd_count": 152,
+        "quality_score": 100,
+        "baseline_count": 154
+      },
+      "tollsquare_off": {
+        "dwd_count": 149,
+        "quality_score": 80,
+        "baseline_count": 149
+      },
+      "overall_quality_score": null
+    },
+    {
+      "od": {
+        "dwd_records": 0,
+        "quality_score": 100,
+        "baseline_od_pairs": 39891
+      },
+      "gantry": {
+        "avg_speed": 85.98,
+        "dwd_count": 225,
+        "quality_score": 100,
+        "baseline_count": 225,
+        "speed_coverage": 100.0
+      },
+      "batch_id": "20250728_20250803",
+      "is_duplicate": false,
+      "tollsquare_on": {
+        "dwd_count": 152,
+        "quality_score": 40,
+        "baseline_count": 31
+      },
+      "tollsquare_off": {
+        "dwd_count": 152,
+        "quality_score": 40,
+        "baseline_count": 30
+      },
+      "overall_quality_score": 70.0
+    },
+    {
+      "od": {
+        "dwd_records": 0,
+        "quality_score": 100,
+        "baseline_od_pairs": 39891
+      },
+      "gantry": {
+        "avg_speed": 83.58,
+        "dwd_count": 226,
+        "quality_score": 20,
+        "baseline_count": 46,
+        "speed_coverage": 100.0
+      },
+      "batch_id": "20250804_20250810",
+      "is_duplicate": false,
+      "tollsquare_on": {
+        "dwd_count": 150,
+        "quality_score": 40,
+        "baseline_count": 31
+      },
+      "tollsquare_off": {
+        "dwd_count": 153,
+        "quality_score": 40,
+        "baseline_count": 30
+      },
+      "overall_quality_score": 50.0
+    },
+    {
+      "od": {
+        "dwd_records": 0,
+        "quality_score": 100,
+        "baseline_od_pairs": 39891
+      },
+      "gantry": {
+        "avg_speed": 83.47,
+        "dwd_count": 229,
+        "quality_score": 20,
+        "baseline_count": 46,
+        "speed_coverage": 99.62
+      },
+      "batch_id": "20250811_20250817",
+      "is_duplicate": true,
+      "tollsquare_on": {
+        "dwd_count": 150,
+        "quality_score": 40,
+        "baseline_count": 31
+      },
+      "tollsquare_off": {
+        "dwd_count": 153,
+        "quality_score": 40,
+        "baseline_count": 30
+      },
+      "overall_quality_score": 50.0
+    },
+    {
+      "od": {
+        "dwd_records": 0,
+        "quality_score": 100,
+        "baseline_od_pairs": 39891
+      },
+      "gantry": {
+        "avg_speed": 81.94,
+        "dwd_count": 229,
+        "quality_score": 20,
+        "baseline_count": 46,
+        "speed_coverage": 99.11
+      },
+      "batch_id": "20250818_20250824",
+      "is_duplicate": true,
+      "tollsquare_on": {
+        "dwd_count": 151,
+        "quality_score": 40,
+        "baseline_count": 31
+      },
+      "tollsquare_off": {
+        "dwd_count": 150,
+        "quality_score": 40,
+        "baseline_count": 30
+      },
+      "overall_quality_score": 50.0
+    },
+    {
+      "od": {
+        "dwd_records": null,
+        "quality_score": null,
+        "baseline_od_pairs": null
+      },
+      "gantry": {
+        "avg_speed": 80.88,
+        "dwd_count": 230,
+        "quality_score": 20,
+        "baseline_count": 46,
+        "speed_coverage": 99.11
+      },
+      "batch_id": "20250825_20250831",
+      "is_duplicate": false,
+      "tollsquare_on": {
+        "dwd_count": 149,
+        "quality_score": 40,
+        "baseline_count": 31
+      },
+      "tollsquare_off": {
+        "dwd_count": 153,
+        "quality_score": 40,
+        "baseline_count": 30
+      },
+      "overall_quality_score": null
+    },
+    {
+      "od": {
+        "dwd_records": 0,
+        "quality_score": 100,
+        "baseline_od_pairs": 39891
+      },
+      "gantry": {
+        "avg_speed": 81.68,
+        "dwd_count": 226,
+        "quality_score": 20,
+        "baseline_count": 46,
+        "speed_coverage": 99.1
+      },
+      "batch_id": "20250901_20250907",
+      "is_duplicate": false,
+      "tollsquare_on": {
+        "dwd_count": 155,
+        "quality_score": 40,
+        "baseline_count": 31
+      },
+      "tollsquare_off": {
+        "dwd_count": 151,
+        "quality_score": 40,
+        "baseline_count": 30
+      },
+      "overall_quality_score": 50.0
+    },
+    {
+      "od": {
+        "dwd_records": 0,
+        "quality_score": 100,
+        "baseline_od_pairs": 39891
+      },
+      "gantry": {
+        "avg_speed": 80.4,
+        "dwd_count": 243,
+        "quality_score": 20,
+        "baseline_count": 46,
+        "speed_coverage": 93.52
+      },
+      "batch_id": "20250908_20250914",
+      "is_duplicate": true,
+      "tollsquare_on": {
+        "dwd_count": 150,
+        "quality_score": 40,
+        "baseline_count": 31
+      },
+      "tollsquare_off": {
+        "dwd_count": 154,
+        "quality_score": 40,
+        "baseline_count": 30
+      },
+      "overall_quality_score": 50.0
+    },
+    {
+      "od": {
+        "dwd_records": 0,
+        "quality_score": 100,
+        "baseline_od_pairs": 39891
+      },
+      "gantry": {
+        "avg_speed": null,
+        "dwd_count": 0,
+        "quality_score": 20,
+        "baseline_count": 46,
+        "speed_coverage": 0.0
+      },
+      "batch_id": "20250915_20250921",
+      "is_duplicate": true,
+      "tollsquare_on": {
+        "dwd_count": 0,
+        "quality_score": 40,
+        "baseline_count": 31
+      },
+      "tollsquare_off": {
+        "dwd_count": 0,
+        "quality_score": 40,
+        "baseline_count": 30
+      },
+      "overall_quality_score": 50.0
+    },
+    {
+      "od": {
+        "dwd_records": 0,
+        "quality_score": 100,
+        "baseline_od_pairs": 39891
+      },
+      "gantry": {
+        "avg_speed": null,
+        "dwd_count": 0,
+        "quality_score": 20,
+        "baseline_count": 46,
+        "speed_coverage": 0.0
+      },
+      "batch_id": "20250922_20250928",
+      "is_duplicate": true,
+      "tollsquare_on": {
+        "dwd_count": 0,
+        "quality_score": 40,
+        "baseline_count": 31
+      },
+      "tollsquare_off": {
+        "dwd_count": 0,
+        "quality_score": 40,
+        "baseline_count": 30
+      },
+      "overall_quality_score": 50.0
+    }
+  ],
+  "summary": {
+    "total_batches": 14,
+    "avg_od_quality": 100.0,
+    "duplicate_batches": 5,
+    "avg_gantry_quality": 48.57,
+    "avg_overall_quality": 64.55,
+    "avg_tollsquare_on_quality": 55.71,
+    "avg_tollsquare_off_quality": 54.29
+  },
+  "metadata": {
+    "version": "2.0",
+    "data_types": [
+      "gantry",
+      "tollsquare_on",
+      "tollsquare_off",
+      "od"
+    ],
+    "batch_count": 14,
+    "generated_at": "2025-10-06T02:12:39.287008+08:00"
+  },
+  "od_details": [
+    {
+      "batch_id": "20240608_20241110",
+      "dwd_records": 1,
+      "baseline_records": 510275,
+      "baseline_avg_median": 0.0,
+      "baseline_od_pair_count": 39891,
+      "baseline_avg_travel_time": 53.66
+    },
+    {
+      "batch_id": "20250609_20250706",
+      "dwd_records": 35579562,
+      "baseline_records": 294783,
+      "baseline_avg_median": 125.24,
+      "baseline_od_pair_count": 11780,
+      "baseline_avg_travel_time": 3255.91
+    },
+    {
+      "batch_id": "20250616_20250713",
+      "dwd_records": 35782992,
+      "baseline_records": 295429,
+      "baseline_avg_median": 125.7,
+      "baseline_od_pair_count": 11783,
+      "baseline_avg_travel_time": 3271.88
+    },
+    {
+      "batch_id": "20250714_20250720",
+      "dwd_records": 8097182,
+      "baseline_records": 224847,
+      "baseline_avg_median": 42.03,
+      "baseline_od_pair_count": 10155,
+      "baseline_avg_travel_time": 2798.87
+    },
+    {
+      "batch_id": "20250720_20250727",
+      "dwd_records": 9303471,
+      "baseline_records": 236797,
+      "baseline_avg_median": 44.89,
+      "baseline_od_pair_count": 10777,
+      "baseline_avg_travel_time": 2639.36
+    },
+    {
+      "batch_id": "20250728_20250803",
+      "dwd_records": 7972387,
+      "baseline_records": 510275,
+      "baseline_avg_median": 0.0,
+      "baseline_od_pair_count": 39891,
+      "baseline_avg_travel_time": 53.66
+    },
+    {
+      "batch_id": "20250804_20250810",
+      "dwd_records": 7897927,
+      "baseline_records": 510275,
+      "baseline_avg_median": 0.0,
+      "baseline_od_pair_count": 39891,
+      "baseline_avg_travel_time": 53.66
+    },
+    {
+      "batch_id": "20250811_20250817",
+      "dwd_records": 8023390,
+      "baseline_records": 510275,
+      "baseline_avg_median": 0.0,
+      "baseline_od_pair_count": 39891,
+      "baseline_avg_travel_time": 53.66
+    },
+    {
+      "batch_id": "20250818_20250824",
+      "dwd_records": 8088153,
+      "baseline_records": 510275,
+      "baseline_avg_median": 0.0,
+      "baseline_od_pair_count": 39891,
+      "baseline_avg_travel_time": 53.66
+    },
+    {
+      "batch_id": "20250825_20250831",
+      "dwd_records": 1,
+      "baseline_records": 510275,
+      "baseline_avg_median": 0.0,
+      "baseline_od_pair_count": 39891,
+      "baseline_avg_travel_time": 53.66
+    },
+    {
+      "batch_id": "20250901_20250907",
+      "dwd_records": 7659381,
+      "baseline_records": 510275,
+      "baseline_avg_median": 0.0,
+      "baseline_od_pair_count": 39891,
+      "baseline_avg_travel_time": 53.66
+    },
+    {
+      "batch_id": "20250908_20250914",
+      "dwd_records": 1,
+      "baseline_records": 510275,
+      "baseline_avg_median": 0.0,
+      "baseline_od_pair_count": 39891,
+      "baseline_avg_travel_time": 53.66
+    },
+    {
+      "batch_id": "20250915_20250921",
+      "dwd_records": 1,
+      "baseline_records": 510275,
+      "baseline_avg_median": 0.0,
+      "baseline_od_pair_count": 39891,
+      "baseline_avg_travel_time": 53.66
+    },
+    {
+      "batch_id": "20250922_20250928",
+      "dwd_records": 1,
+      "baseline_records": 510275,
+      "baseline_avg_median": 0.0,
+      "baseline_od_pair_count": 39891,
+      "baseline_avg_travel_time": 53.66
+    }
+  ],
+  "gantry_details": [
+    {
+      "batch_id": "20240608_20241108",
+      "dwd_records": 1,
+      "dwd_avg_flow": null,
+      "dwd_avg_speed": null,
+      "dwd_truck_ratio": null,
+      "baseline_avg_p85": 260.22,
+      "baseline_records": 3312,
+      "dwd_gantry_count": 0,
+      "baseline_avg_median": 227.71,
+      "baseline_gantry_count": 46
+    },
+    {
+      "batch_id": "20250609_20250706",
+      "dwd_records": 1721695,
+      "dwd_avg_flow": 83.65,
+      "dwd_avg_speed": 83.14,
+      "dwd_truck_ratio": 0.3428,
+      "baseline_avg_p85": 98.72,
+      "baseline_records": 10894,
+      "dwd_gantry_count": 228,
+      "baseline_avg_median": 83.07,
+      "baseline_gantry_count": 228
+    },
+    {
+      "batch_id": "20250616_20250713",
+      "dwd_records": 1719268,
+      "dwd_avg_flow": 84.87,
+      "dwd_avg_speed": 83.18,
+      "dwd_truck_ratio": 0.3359,
+      "baseline_avg_p85": 100.06,
+      "baseline_records": 10895,
+      "dwd_gantry_count": 228,
+      "baseline_avg_median": 84.36,
+      "baseline_gantry_count": 228
+    },
+    {
+      "batch_id": "20250714_20250720",
+      "dwd_records": 380811,
+      "dwd_avg_flow": 88.98,
+      "dwd_avg_speed": 84.36,
+      "dwd_truck_ratio": 0.3116,
+      "baseline_avg_p85": 103.53,
+      "baseline_records": 10786,
+      "dwd_gantry_count": 225,
+      "baseline_avg_median": 88.79,
+      "baseline_gantry_count": 225
+    },
+    {
+      "batch_id": "20250721_20250727",
+      "dwd_records": 379803,
+      "dwd_avg_flow": 90.05,
+      "dwd_avg_speed": 84.24,
+      "dwd_truck_ratio": 0.3106,
+      "baseline_avg_p85": 105.6,
+      "baseline_records": 10777,
+      "dwd_gantry_count": 226,
+      "baseline_avg_median": 90.08,
+      "baseline_gantry_count": 226
+    },
+    {
+      "batch_id": "20250728_20250803",
+      "dwd_records": 381375,
+      "dwd_avg_flow": 91.63,
+      "dwd_avg_speed": 85.98,
+      "dwd_truck_ratio": 0.2973,
+      "baseline_avg_p85": 108.32,
+      "baseline_records": 10771,
+      "dwd_gantry_count": 225,
+      "baseline_avg_median": 91.64,
+      "baseline_gantry_count": 225
+    },
+    {
+      "batch_id": "20250804_20250810",
+      "dwd_records": 381229,
+      "dwd_avg_flow": 92.1,
+      "dwd_avg_speed": 83.58,
+      "dwd_truck_ratio": 0.287,
+      "baseline_avg_p85": 260.22,
+      "baseline_records": 3312,
+      "dwd_gantry_count": 226,
+      "baseline_avg_median": 227.71,
+      "baseline_gantry_count": 46
+    },
+    {
+      "batch_id": "20250811_20250817",
+      "dwd_records": 385737,
+      "dwd_avg_flow": 92.29,
+      "dwd_avg_speed": 83.47,
+      "dwd_truck_ratio": 0.3003,
+      "baseline_avg_p85": 260.22,
+      "baseline_records": 3312,
+      "dwd_gantry_count": 229,
+      "baseline_avg_median": 227.71,
+      "baseline_gantry_count": 46
+    },
+    {
+      "batch_id": "20250818_20250824",
+      "dwd_records": 389778,
+      "dwd_avg_flow": 91.79,
+      "dwd_avg_speed": 81.94,
+      "dwd_truck_ratio": 0.3138,
+      "baseline_avg_p85": 260.22,
+      "baseline_records": 3312,
+      "dwd_gantry_count": 229,
+      "baseline_avg_median": 227.71,
+      "baseline_gantry_count": 46
+    },
+    {
+      "batch_id": "20250825_20250831",
+      "dwd_records": 388179,
+      "dwd_avg_flow": 89.57,
+      "dwd_avg_speed": 80.88,
+      "dwd_truck_ratio": 0.3297,
+      "baseline_avg_p85": 260.22,
+      "baseline_records": 3312,
+      "dwd_gantry_count": 230,
+      "baseline_avg_median": 227.71,
+      "baseline_gantry_count": 46
+    },
+    {
+      "batch_id": "20250901_20250907",
+      "dwd_records": 382130,
+      "dwd_avg_flow": 82.35,
+      "dwd_avg_speed": 81.68,
+      "dwd_truck_ratio": 0.3796,
+      "baseline_avg_p85": 260.22,
+      "baseline_records": 3312,
+      "dwd_gantry_count": 226,
+      "baseline_avg_median": 227.71,
+      "baseline_gantry_count": 46
+    },
+    {
+      "batch_id": "20250908_20250914",
+      "dwd_records": 405234,
+      "dwd_avg_flow": 84.69,
+      "dwd_avg_speed": 80.4,
+      "dwd_truck_ratio": 0.3928,
+      "baseline_avg_p85": 260.22,
+      "baseline_records": 3312,
+      "dwd_gantry_count": 243,
+      "baseline_avg_median": 227.71,
+      "baseline_gantry_count": 46
+    },
+    {
+      "batch_id": "20250915_20250921",
+      "dwd_records": 1,
+      "dwd_avg_flow": null,
+      "dwd_avg_speed": null,
+      "dwd_truck_ratio": null,
+      "baseline_avg_p85": 260.22,
+      "baseline_records": 3312,
+      "dwd_gantry_count": 0,
+      "baseline_avg_median": 227.71,
+      "baseline_gantry_count": 46
+    },
+    {
+      "batch_id": "20250922_20250928",
+      "dwd_records": 1,
+      "dwd_avg_flow": null,
+      "dwd_avg_speed": null,
+      "dwd_truck_ratio": null,
+      "baseline_avg_p85": 260.22,
+      "baseline_records": 3312,
+      "dwd_gantry_count": 0,
+      "baseline_avg_median": 227.71,
+      "baseline_gantry_count": 46
+    }
+  ],
+  "tollsquare_on_details": [
+    {
+      "batch_id": "20240608_20241108",
+      "dwd_records": 1,
+      "dwd_avg_flow": null,
+      "baseline_avg_p85": 36.53,
+      "baseline_records": 2232,
+      "dwd_square_count": 0,
+      "baseline_avg_median": 18.26,
+      "baseline_square_count": 31
+    },
+    {
+      "batch_id": "20250609_20250706",
+      "dwd_records": 936954,
+      "dwd_avg_flow": 23.01,
+      "baseline_avg_p85": 24.59,
+      "baseline_records": 6853,
+      "dwd_square_count": 151,
+      "baseline_avg_median": 19.16,
+      "baseline_square_count": 151
+    },
+    {
+      "batch_id": "20250616_20250713",
+      "dwd_records": 935743,
+      "dwd_avg_flow": 23.09,
+      "baseline_avg_p85": 24.66,
+      "baseline_records": 6855,
+      "dwd_square_count": 151,
+      "baseline_avg_median": 19.22,
+      "baseline_square_count": 151
+    },
+    {
+      "batch_id": "20250714_20250720",
+      "dwd_records": 211997,
+      "dwd_avg_flow": 22.92,
+      "baseline_avg_p85": 24.58,
+      "baseline_records": 6810,
+      "dwd_square_count": 145,
+      "baseline_avg_median": 19.47,
+      "baseline_square_count": 147
+    },
+    {
+      "batch_id": "20250721_20250727",
+      "dwd_records": 212789,
+      "dwd_avg_flow": 23.23,
+      "baseline_avg_p85": 24.74,
+      "baseline_records": 6949,
+      "dwd_square_count": 152,
+      "baseline_avg_median": 19.35,
+      "baseline_square_count": 154
+    },
+    {
+      "batch_id": "20250728_20250803",
+      "dwd_records": 216101,
+      "dwd_avg_flow": 22.32,
+      "baseline_avg_p85": 36.53,
+      "baseline_records": 2232,
+      "dwd_square_count": 152,
+      "baseline_avg_median": 18.26,
+      "baseline_square_count": 31
+    },
+    {
+      "batch_id": "20250804_20250810",
+      "dwd_records": 215360,
+      "dwd_avg_flow": 21.77,
+      "baseline_avg_p85": 36.53,
+      "baseline_records": 2232,
+      "dwd_square_count": 150,
+      "baseline_avg_median": 18.26,
+      "baseline_square_count": 31
+    },
+    {
+      "batch_id": "20250811_20250817",
+      "dwd_records": 213768,
+      "dwd_avg_flow": 22.48,
+      "baseline_avg_p85": 36.53,
+      "baseline_records": 2232,
+      "dwd_square_count": 150,
+      "baseline_avg_median": 18.26,
+      "baseline_square_count": 31
+    },
+    {
+      "batch_id": "20250818_20250824",
+      "dwd_records": 213330,
+      "dwd_avg_flow": 23.06,
+      "baseline_avg_p85": 36.53,
+      "baseline_records": 2232,
+      "dwd_square_count": 151,
+      "baseline_avg_median": 18.26,
+      "baseline_square_count": 31
+    },
+    {
+      "batch_id": "20250825_20250831",
+      "dwd_records": 212615,
+      "dwd_avg_flow": 23.29,
+      "baseline_avg_p85": 36.53,
+      "baseline_records": 2232,
+      "dwd_square_count": 149,
+      "baseline_avg_median": 18.26,
+      "baseline_square_count": 31
+    },
+    {
+      "batch_id": "20250901_20250907",
+      "dwd_records": 211672,
+      "dwd_avg_flow": 22.85,
+      "baseline_avg_p85": 36.53,
+      "baseline_records": 2232,
+      "dwd_square_count": 155,
+      "baseline_avg_median": 18.26,
+      "baseline_square_count": 31
+    },
+    {
+      "batch_id": "20250908_20250914",
+      "dwd_records": 211198,
+      "dwd_avg_flow": 23.46,
+      "baseline_avg_p85": 36.53,
+      "baseline_records": 2232,
+      "dwd_square_count": 150,
+      "baseline_avg_median": 18.26,
+      "baseline_square_count": 31
+    },
+    {
+      "batch_id": "20250915_20250921",
+      "dwd_records": 1,
+      "dwd_avg_flow": null,
+      "baseline_avg_p85": 36.53,
+      "baseline_records": 2232,
+      "dwd_square_count": 0,
+      "baseline_avg_median": 18.26,
+      "baseline_square_count": 31
+    },
+    {
+      "batch_id": "20250922_20250928",
+      "dwd_records": 1,
+      "dwd_avg_flow": null,
+      "baseline_avg_p85": 36.53,
+      "baseline_records": 2232,
+      "dwd_square_count": 0,
+      "baseline_avg_median": 18.26,
+      "baseline_square_count": 31
+    }
+  ],
+  "tollsquare_off_details": [
+    {
+      "batch_id": "20240601_20240630",
+      "dwd_records": 1,
+      "dwd_avg_flow": null,
+      "baseline_avg_p85": 30.69,
+      "baseline_records": 2089,
+      "dwd_square_count": 0,
+      "baseline_avg_median": 13.39,
+      "baseline_square_count": 30
+    },
+    {
+      "batch_id": "20240608_20241108",
+      "dwd_records": 1,
+      "dwd_avg_flow": null,
+      "baseline_avg_p85": 30.69,
+      "baseline_records": 2089,
+      "dwd_square_count": 0,
+      "baseline_avg_median": 13.39,
+      "baseline_square_count": 30
+    },
+    {
+      "batch_id": "20250609_20250706",
+      "dwd_records": 935215,
+      "dwd_avg_flow": 23.1,
+      "baseline_avg_p85": 24.59,
+      "baseline_records": 6752,
+      "dwd_square_count": 155,
+      "baseline_avg_median": 19.5,
+      "baseline_square_count": 155
+    },
+    {
+      "batch_id": "20250616_20250713",
+      "dwd_records": 935194,
+      "dwd_avg_flow": 23.18,
+      "baseline_avg_p85": 24.67,
+      "baseline_records": 6746,
+      "dwd_square_count": 155,
+      "baseline_avg_median": 19.59,
+      "baseline_square_count": 156
+    },
+    {
+      "batch_id": "20250714_20250720",
+      "dwd_records": 210798,
+      "dwd_avg_flow": 22.94,
+      "baseline_avg_p85": 24.58,
+      "baseline_records": 6684,
+      "dwd_square_count": 149,
+      "baseline_avg_median": 19.8,
+      "baseline_square_count": 149
+    },
+    {
+      "batch_id": "20250721_20250727",
+      "dwd_records": 214052,
+      "dwd_avg_flow": 23.03,
+      "baseline_avg_p85": 24.6,
+      "baseline_records": 6855,
+      "dwd_square_count": 149,
+      "baseline_avg_median": 19.66,
+      "baseline_square_count": 149
+    },
+    {
+      "batch_id": "20250728_20250803",
+      "dwd_records": 215343,
+      "dwd_avg_flow": 22.41,
+      "baseline_avg_p85": 30.69,
+      "baseline_records": 2089,
+      "dwd_square_count": 152,
+      "baseline_avg_median": 13.39,
+      "baseline_square_count": 30
+    },
+    {
+      "batch_id": "20250804_20250810",
+      "dwd_records": 215288,
+      "dwd_avg_flow": 21.89,
+      "baseline_avg_p85": 30.69,
+      "baseline_records": 2089,
+      "dwd_square_count": 153,
+      "baseline_avg_median": 13.39,
+      "baseline_square_count": 30
+    },
+    {
+      "batch_id": "20250811_20250817",
+      "dwd_records": 215787,
+      "dwd_avg_flow": 22.35,
+      "baseline_avg_p85": 30.69,
+      "baseline_records": 2089,
+      "dwd_square_count": 153,
+      "baseline_avg_median": 13.39,
+      "baseline_square_count": 30
+    },
+    {
+      "batch_id": "20250818_20250824",
+      "dwd_records": 215128,
+      "dwd_avg_flow": 22.93,
+      "baseline_avg_p85": 30.69,
+      "baseline_records": 2089,
+      "dwd_square_count": 150,
+      "baseline_avg_median": 13.39,
+      "baseline_square_count": 30
+    },
+    {
+      "batch_id": "20250825_20250831",
+      "dwd_records": 214584,
+      "dwd_avg_flow": 23.27,
+      "baseline_avg_p85": 30.69,
+      "baseline_records": 2089,
+      "dwd_square_count": 153,
+      "baseline_avg_median": 13.39,
+      "baseline_square_count": 30
+    },
+    {
+      "batch_id": "20250901_20250907",
+      "dwd_records": 212162,
+      "dwd_avg_flow": 22.93,
+      "baseline_avg_p85": 30.69,
+      "baseline_records": 2089,
+      "dwd_square_count": 151,
+      "baseline_avg_median": 13.39,
+      "baseline_square_count": 30
+    },
+    {
+      "batch_id": "20250908_20250914",
+      "dwd_records": 212047,
+      "dwd_avg_flow": 23.46,
+      "baseline_avg_p85": 30.69,
+      "baseline_records": 2089,
+      "dwd_square_count": 154,
+      "baseline_avg_median": 13.39,
+      "baseline_square_count": 30
+    },
+    {
+      "batch_id": "20250915_20250921",
+      "dwd_records": 1,
+      "dwd_avg_flow": null,
+      "baseline_avg_p85": 30.69,
+      "baseline_records": 2089,
+      "dwd_square_count": 0,
+      "baseline_avg_median": 13.39,
+      "baseline_square_count": 30
+    },
+    {
+      "batch_id": "20250922_20250928",
+      "dwd_records": 1,
+      "dwd_avg_flow": null,
+      "baseline_avg_p85": 30.69,
+      "baseline_records": 2089,
+      "dwd_square_count": 0,
+      "baseline_avg_median": 13.39,
+      "baseline_square_count": 30
+    }
+  ]
+}

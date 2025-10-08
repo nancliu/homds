@@ -1,0 +1,41 @@
+CLAUDE.md 更新说明 - Phase 2C清理后
+
+在"运行分析流程"章节，需要将以下内容：
+
+旧版本：
+```
+**已完成阶段**：
+- Phase 2A: 多尺度基准建立（Edge/Node/Facility/Network 4层级 - v0.6.0已完成）
+- Phase 2B: 收费广场基准导入（14批次 - v0.6.0已完成）
+- Phase 2C: OD基准建立（Top-500热点OD - v0.6.0已完成）
+- Phase 3A: 批次对比与异常检测（550k+对比记录 - v0.6.0已完成）
+
+**重构中（v0.7.0）**：
+- Phase 3B: 多维度架构重构（门架/路段/路线/示范段4维度）
+
+**历史归档**：
+- v0.5.0：`sql/01_schema/deprecated_v0.5.0/`
+- v0.6.0：`sql/01_schema/deprecated_edge_node_v0.6.0/` (重构后归档)
+```
+
+更新为：
+```
+**已完成阶段**：
+- Phase 2A: 多尺度基准建立（Edge/Node/Facility/Network 4层级 - v0.6.0已完成，已归档）
+- Phase 3A: 批次对比与异常检测（550k+对比记录 - v0.6.0已完成）
+- Phase 3B: 多维度架构重构（门架/路段/路线/示范段4维度 - v0.7.0已完成）
+
+**当前阶段（v0.7.0）**：
+- 前端7页面开发（门架/路段/路线/示范段/路网/批次历程）
+- 速度数据集成（待数据团队补充baseline层速度字段）
+
+**历史归档**：
+- v0.5.0：`sql/01_schema/deprecated_v0.5.0/` (早期版本)
+- v0.6.0 Phase 2A：`sql/01_schema/deprecated_edge_node_v0.6.0/` (Edge/Node/Facility架构)
+- v0.6.0 Phase 2B/2C：`sql/01_schema/deprecated_phase2c_v0.6.0/` (OD与收费广场基准)
+```
+
+理由：
+1. Phase 2B/2C已于2025-10-06清理并归档
+2. Phase 3B架构重构已完成（4维度表已创建并有数据）
+3. v0.7.0状态从"重构中"改为"多维度架构重构完成"

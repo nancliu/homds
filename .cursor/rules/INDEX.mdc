@@ -1,0 +1,50 @@
+---
+alwaysApply: false
+---
+
+## Cursor 规则索引（INDEX）
+
+> 用途：集中索引本仓库的 Cursor 规则文件，包含所有 `.md` 与 `.mdc` 规则，便于团队在 Cursor 中快速定位与查阅。
+
+### 总览
+- [00-overview.md](./00-overview.md)
+- [10-language-and-style.md](./10-language-and-style.md)
+- [20-database-postgres.md](./20-database-postgres.md)
+- [30-python-env-and-tools.md](./30-python-env-and-tools.md)
+- [40-frontend-and-assets.md](./40-frontend-and-assets.md)
+- [50-workflow-and-safety.md](./50-workflow-and-safety.md)
+- [README.md](../README.md)
+
+### 规则分组
+
+#### 1) 通用与风格
+- [00-overview.md](./00-overview.md) — 总原则与与 v0.8.0 对齐要求
+- [10-language-and-style.md](./10-language-and-style.md) — 语言、Markdown、Python 风格规范
+
+#### 2) 数据库（PostgreSQL）
+- [20-database-postgres.md](./20-database-postgres.md) — Schema 职责、安全红线、v0.8.0 KPI/趋势监测对象
+
+#### 3) Python 环境与工具
+- [30-python-env-and-tools.md](./30-python-env-and-tools.md) — mamba/pip 约束、依赖与日志
+
+#### 4) 前端与静态资源
+- [40-frontend-and-assets.md](./40-frontend-and-assets.md) — 页面组织、图表库、数据来源与性能
+
+#### 5) 流程与安全
+- [50-workflow-and-safety.md](./50-workflow-and-safety.md) — 变更流程、数据库执行、Windows 注意点
+
+### 现有 .mdc 规则
+- [data-meta-desc.mdc](./data-meta-desc.mdc) — 数据元描述与文档组织约定
+
+### 参考文档
+- 方案：`docs/01-项目方案/v0.8.0升级方案-历史批次KPI分析与趋势监测系统.md`
+- 背景：`CLAUDE.md`
+
+### 现有 .mdc 规则
+- [data-meta-desc.mdc](./data-meta-desc.mdc) — 数据元描述与文档组织约定
+- [DATABASE_SAFETY_GUIDELINES.mdc](./DATABASE_SAFETY_GUIDELINES.mdc) — 数据库操作安全指南（alwaysApply）
+
+### 参考文档
+- 方案：`docs/01-项目方案/v0.8.0升级方案-历史批次KPI分析与趋势监测系统.md`
+- 背景：`CLAUDE.md`
+

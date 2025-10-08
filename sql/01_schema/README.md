@@ -29,6 +29,36 @@
    - 函数：`aggregate_section_baseline()`, `aggregate_route_baseline()`, `aggregate_demonstration_baseline()`
 
 **注意**：Phase 3B脚本需要先创建维度表（dim.dim_section, dim.dim_route, dim.dim_demonstration）才能执行聚合
+---
+
+## 📋 执行顺序（v0.7.0 - OD基准表v2）
+
+### Phase 2C (v2) - OD基准重构
+
+15. **19_create_od_baseline_v2.sql** ✅ **已执行**
+   - 创建OD距离表（v0.7.0）
+   - 表：highway.od_route_distance (3000记录)
+   - 视图：v_top3000_od_pairs, v_od_distance_hybrid, v_od_analysis_full
+   - 混合距离策略：SUMO精确距离 + 时间反推回退
+
+16. **20_initialize_top3000_od.sql** ✅ **已执行**
+   - 初始化Top-3000 OD对
+   - 计算时间反推距离（2986/3000成功）
+   - SUMO距离通过Python脚本计算（2659/3000成功）
+
+**Python脚本**:
+- scripts/python/batch_calculate_sumo_routes.py - SUMO批量计算（88.6%成功率）
+
+**核心文档**:
+- docs/OD数据分析指南.md - 完整分析手册
+- docs/05-执行记录/OD基准表v2完整执行总结-20251006.md - 执行记录
+- docs/05-执行记录/基于SUMO的OD路径计算方案-20251005.md - SUMO技术方案
+
+**数据覆盖率**:
+- Top-3000 OD对：覆盖95.7%的总流量
+- SUMO精确距离：88.6% (2659/3000)
+- 混合策略：100% (3000/3000)
+
 
 ---
 
@@ -107,6 +137,21 @@
 ---
 
 ## 📦 已归档脚本
+
+### deprecated_phase2c_v0.6.0/ ✅ **2025-10-06新增**
+
+Phase 2C OD基准表（v0.6.0），已被OD基准表v2替代：
+
+- `09_create_od_import_function.sql` - OD导入函数初版（v0.6.0）
+- `10_create_od_import_function_optimized.sql` - OD导入优化版（v0.6.0）
+- `baseline_od_hourly_sample.csv` - 1000条样本数据
+- `drop_phase2c_objects.sql` - Phase 2C清理脚本
+- 完整清理文档和README
+
+**归档日期**: 2025-10-06
+**归档原因**: v0.7.0重构，采用新的OD基准表v2架构（Top-3000，混合距离策略）
+
+---
 
 ### deprecated_edge_node_v0.6.0/ ✅ **2025-10-05新增**
 

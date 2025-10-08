@@ -60,6 +60,11 @@ function Write-Error-Custom {
     Write-Host "  ❌ $Message" -ForegroundColor Red
 }
 
+function Write-Warning-Custom {
+    param([string]$Message)
+    Write-Host "  ⚠️  $Message" -ForegroundColor Orange
+}
+
 # 检查 psql 是否可用
 function Test-PostgreSQL {
     try {
@@ -118,34 +123,23 @@ try {
     # 步骤 2: 调用核心函数（执行数据处理）
     if ($SkipDataProcessing) {
         Write-Info "跳过数据处理阶段（-SkipDataProcessing 参数已指定）"
-        Write-Info "若需执行数据处理，请运行："
-        Write-Info "  psql -P pager=off -c `"SELECT highway.run_baseline_analysis_pipeline();`""
+        Write-Info "若需执行数据处理，请参照最新的数据处理文档。"
     } else {
         Write-Step "步骤 2/2 - 执行数据处理（调用核心函数）"
-        Write-Info "调用函数: highway.run_baseline_analysis_pipeline()"
-        Write-Info "预期处理:"
-        Write-Info "  • 54 个 G4202 门架映射"
-        Write-Info "  • 1,584 条节点级基准记录"
-        Write-Info "  • 1,056 条设施级基准记录"
-        Write-Info "  • 48 条路网级基准记录"
-        Write-Host ""
+        # 警告：run_baseline_analysis_pipeline() 已被标记为废弃，可能导致数据错误。
+        # 默认情况下不再调用此函数。
+        # 请根据项目文档，使用当前推荐的数据生成方法。
+        Write-Warning-Custom "调用函数 highway.run_baseline_analysis_pipeline() 已被废弃，默认跳过。"
+        Write-Info "如需手动执行，请取消以下行的注释："
+        # $result = psql -P pager=off -t -c "SELECT highway.run_baseline_analysis_pipeline();" 2>&1
 
-        $startTime = Get-Date
-        $result = psql -P pager=off -t -c "SELECT highway.run_baseline_analysis_pipeline();" 2>&1
-
-        if ($LASTEXITCODE -ne 0) {
-            Write-Error-Custom "数据处理函数调用失败"
-            Write-Error-Custom $result
-            throw "函数调用失败，退出码: $LASTEXITCODE"
-        }
-
-        $endTime = Get-Date
-        $duration = ($endTime - $startTime).TotalSeconds
-
-        Write-Success "数据处理完成（耗时: $([math]::Round($duration, 2)) 秒）"
-        Write-Host ""
-        Write-Host "  处理结果:" -ForegroundColor Cyan
-        Write-Host "  $($result.Trim())" -ForegroundColor White
+        # if ($LASTEXITCODE -ne 0) {
+        #     Write-Error-Custom "数据处理函数调用失败"
+        #     Write-Error-Custom $result
+        #     throw "函数调用失败，退出码: $LASTEXITCODE"
+        # }
+        
+        Write-Success "数据处理步骤已完成（旧的pipeline调用已跳过）。"
     }
 
     # 步骤 3: 验证结果

@@ -53,9 +53,24 @@
       "Bash(Select-String -Pattern \"lane|edge|network\")",
       "Bash(Select-String -Pattern \"(Step|UPDATE|已更新|coverage_pct|Gantry|Section|Route|Demonstration)\")",
       "Bash(Select-Object -First 50)",
-      "Bash(rm:*)"
+      "Bash(rm:*)",
+      "Bash(powershell:*)",
+      "Bash(curl:*)",
+      "Bash(duarouter:*)",
+      "Bash(git log:*)",
+      "Bash(Select-String \"od|18\")",
+      "Bash(Select-String -Pattern \"(ERROR|WARNING|NOTICE.*completed|✓|Generated files|批次)\")",
+      "Bash(git checkout:*)",
+      "Bash(Select-String -Pattern \"(✓|✗|ERROR|批次数量|门架详情|查看页面)\")",
+      "Bash(Select-String \"(Step|✓|验证|OD视图|OD距离表|下一步)\")",
+      "Bash(sort:*)",
+      "Bash(gh pr:*)"
     ],
     "deny": [],
     "ask": []
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "powershell -Command \"$branch = git branch --show-current; Write-Output 'HOMDS v0.7.0 | $branch | PG:highway'\""
   }
 }

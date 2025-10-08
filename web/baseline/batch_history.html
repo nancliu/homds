@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>批次历程分析 - HOMDS v0.7.0</title>
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <!-- 优先使用本地Chart.js，失败则尝试多个CDN -->
+    <script src="../js/chart.min.js" onerror="this.onerror=null; this.src='https://cdn.bootcdn.net/ajax/libs/Chart.js/4.4.0/chart.umd.min.js'"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+        }
+
+        .card-title {
+            font-size: 0.9em;
+            color: #888;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .card-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .card-subtitle {
+            font-size: 0.85em;
+            color: #666;
+        }
+
+        .chart-container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+
+        .chart-title {
+            font-size: 1.3em;
+            color: #333;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 400px;
+        }
+
+        .batch-table {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        th, td {
+            padding: 15px;
+            text-align: left;
+        }
+
+        th {
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.85em;
+            letter-spacing: 0.5px;
+        }
+
+        tbody tr {
+            border-bottom: 1px solid #eee;
+            transition: background-color 0.2s ease;
+        }
+
+        tbody tr:hover {
+            background-color: #f8f9ff;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .badge-excellent {
+            background-color: #10b981;
+            color: white;
+        }
+
+        .badge-good {
+            background-color: #3b82f6;
+            color: white;
+        }
+
+        .badge-fair {
+            background-color: #f59e0b;
+            color: white;
+        }
+
+        .badge-poor {
+            background-color: #ef4444;
+            color: white;
+        }
+
+        .badge-stable {
+            background-color: #10b981;
+            color: white;
+        }
+
+        .badge-medium {
+            background-color: #f59e0b;
+            color: white;
+        }
+
+        .badge-high {
+            background-color: #ef4444;
+            color: white;
+        }
+
+        .metric {
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .positive {
+            color: #10b981;
+        }
+
+        .negative {
+            color: #ef4444;
+        }
+
+        .nav-buttons {
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 12px 24px;
+            background: white;
+            color: #667eea;
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin-right: 10px;
+        }
+
+        .btn:hover {
+            background: #667eea;
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 60px;
+            font-size: 1.2em;
+            color: white;
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+
+        @media (max-width: 768px) {
+            .summary-cards {
+                grid-template-columns: 1fr;
+            }
+
+            table {
+                font-size: 0.85em;
+            }
+
+            th, td {
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="nav-buttons">
+            <a href="../index.html" class="btn">← 返回主页</a>
+        </div>
+
+        <header>
+            <h1>📊 批次历程分析</h1>
+            <p class="subtitle">DWD与Baseline数据质量对比 - HOMDS v0.7.0</p>
+        </header>
+
+        <div id="loading" class="loading">
+            正在加载批次数据...
+        </div>
+
+        <div id="content" style="display: none;">
+            <!-- 汇总卡片 -->
+            <div class="summary-cards" id="summaryCards"></div>
+
+            <!-- 流量趋势图 -->
+            <div class="chart-container">
+                <h2 class="chart-title">流量趋势分析</h2>
+                <div class="chart-wrapper">
+                    <canvas id="flowTrendChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 质量评分趋势图 -->
+            <div class="chart-container">
+                <h2 class="chart-title">质量评分趋势</h2>
+                <div class="chart-wrapper">
+                    <canvas id="qualityScoreChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 门架覆盖率趋势图 -->
+            <div class="chart-container">
+                <h2 class="chart-title">门架覆盖率趋势</h2>
+                <div class="chart-wrapper">
+                    <canvas id="gantryCountChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 货车比例趋势图 -->
+            <div class="chart-container">
+                <h2 class="chart-title">货车比例趋势</h2>
+                <div class="chart-wrapper">
+                    <canvas id="truckRatioChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 批次详细表格 -->
+            <div class="batch-table">
+                <h2 class="chart-title" style="padding: 30px 30px 0;">批次详细信息</h2>
+                <table id="batchTable">
+                    <thead>
+                        <tr>
+                            <th>批次ID</th>
+                            <th>门架数</th>
+                            <th>平均流量</th>
+                            <th>货车比例</th>
+                            <th>流量变化</th>
+                            <th>波动性</th>
+                            <th>质量评分</th>
+                            <th>等级</th>
+                        </tr>
+                    </thead>
+                    <tbody id="batchTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let batchData = null;
+
+        // 加载数据
+        async function loadData() {
+            try {
+                const response = await fetch('../data/batch_history.json');
+
+                // 直接解析JSON（已通过Python清理）
+                batchData = await response.json();
+
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('content').style.display = 'block';
+
+                renderSummary();
+
+                // 等待Chart.js加载完成
+                if (typeof Chart === 'undefined') {
+                    console.log('等待Chart.js加载...');
+                    await new Promise(resolve => {
+                        const checkChart = setInterval(() => {
+                            if (typeof Chart !== 'undefined') {
+                                clearInterval(checkChart);
+                                resolve();
+                            }
+                        }, 100);
+                        // 超时5秒
+                        setTimeout(() => {
+                            clearInterval(checkChart);
+                            resolve();
+                        }, 5000);
+                    });
+                }
+
+                renderCharts();
+                renderTable();
+            } catch (error) {
+                document.getElementById('loading').innerHTML =
+                    `<div class="error">加载数据失败: ${error.message}</div>`;
+            }
+        }
+
+        // 渲染汇总卡片
+        function renderSummary() {
+            const summary = batchData.summary;
+            const cards = [
+                {
+                    title: '批次总数',
+                    value: summary.total_batches,
+                    subtitle: '数据批次'
+                },
+                {
+                    title: '平均门架数',
+                    value: summary.avg_gantry_count,
+                    subtitle: '228门架为完整覆盖'
+                },
+                {
+                    title: '平均质量评分',
+                    value: summary.avg_quality_score,
+                    subtitle: '满分100分'
+                },
+                {
+                    title: '优秀批次',
+                    value: summary.excellent_batches,
+                    subtitle: `占比${(summary.excellent_batches / summary.total_batches * 100).toFixed(1)}%`
+                },
+                {
+                    title: '良好批次',
+                    value: summary.good_batches,
+                    subtitle: `占比${(summary.good_batches / summary.total_batches * 100).toFixed(1)}%`
+                },
+                {
+                    title: '一般批次',
+                    value: summary.fair_batches,
+                    subtitle: `占比${(summary.fair_batches / summary.total_batches * 100).toFixed(1)}%`
+                }
+            ];
+
+            const html = cards.map(card => `
+                <div class="card">
+                    <div class="card-title">${card.title}</div>
+                    <div class="card-value">${card.value}</div>
+                    <div class="card-subtitle">${card.subtitle}</div>
+                </div>
+            `).join('');
+
+            document.getElementById('summaryCards').innerHTML = html;
+        }
+
+        // 渲染图表
+        function renderCharts() {
+            // 检查Chart.js是否加载
+            if (typeof Chart === 'undefined') {
+                console.error('Chart.js未加载');
+                document.querySelectorAll('.chart-wrapper').forEach(el => {
+                    el.innerHTML = '<p style="text-align:center;padding:50px;color:#999;">图表库加载失败，请刷新页面重试</p>';
+                });
+                return;
+            }
+
+            const batches = batchData.batches;
+            const labels = batches.map(b => b.batch_id.substring(0, 8));
+
+            // 流量趋势图
+            new Chart(document.getElementById('flowTrendChart'), {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Baseline平均流量',
+                        data: batches.map(b => b.flow.avg_mean_flow),
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }, {
+                        label: 'DWD平均流量',
+                        data: batches.map(b => b.dwd_comparison.dwd_avg_flow),
+                        borderColor: '#764ba2',
+                        backgroundColor: 'rgba(118, 75, 162, 0.1)',
+                        tension: 0.4,
+                        fill: true,
+                        borderDash: [5, 5]
+                    }, {
+                        label: '3批次移动平均',
+                        data: batches.map(b => b.trend.flow_ma3),
+                        borderColor: '#10b981',
+                        backgroundColor: 'transparent',
+                        tension: 0.4,
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '流量 (veh/h)'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 质量评分趋势
+            new Chart(document.getElementById('qualityScoreChart'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '完整性得分',
+                        data: batches.map(b => b.score.completeness_score),
+                        backgroundColor: '#667eea',
+                        stack: 'stack0'
+                    }, {
+                        label: '质量得分',
+                        data: batches.map(b => b.score.quality_score),
+                        backgroundColor: '#10b981',
+                        stack: 'stack0'
+                    }, {
+                        label: '稳定性得分',
+                        data: batches.map(b => b.score.stability_score),
+                        backgroundColor: '#f59e0b',
+                        stack: 'stack0'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: '评分'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 门架覆盖率趋势
+            new Chart(document.getElementById('gantryCountChart'), {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Baseline门架数',
+                        data: batches.map(b => b.basic.gantry_count),
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                        tension: 0.4,
+                        fill: true
+                    }, {
+                        label: 'DWD门架数',
+                        data: batches.map(b => b.dwd_comparison.dwd_gantry_count),
+                        borderColor: '#764ba2',
+                        backgroundColor: 'rgba(118, 75, 162, 0.2)',
+                        tension: 0.4,
+                        fill: true,
+                        borderDash: [5, 5]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 250,
+                            title: {
+                                display: true,
+                                text: '门架数量'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 货车比例趋势
+            new Chart(document.getElementById('truckRatioChart'), {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Baseline货车比例',
+                        data: batches.map(b => (b.vehicle.avg_truck_ratio * 100).toFixed(2)),
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }, {
+                        label: 'DWD货车比例',
+                        data: batches.map(b => b.dwd_comparison.dwd_truck_ratio ? (b.dwd_comparison.dwd_truck_ratio * 100).toFixed(2) : null),
+                        borderColor: '#764ba2',
+                        backgroundColor: 'rgba(118, 75, 162, 0.1)',
+                        tension: 0.4,
+                        fill: true,
+                        borderDash: [5, 5]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '货车比例 (%)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 渲染表格
+        function renderTable() {
+            const batches = batchData.batches;
+            const rows = batches.map(batch => {
+                const flowChange = batch.trend.flow_change_pct;
+                const flowChangeClass = flowChange > 0 ? 'positive' : flowChange < 0 ? 'negative' : '';
+                const flowChangeText = flowChange !== null ? `${flowChange > 0 ? '+' : ''}${flowChange}%` : '-';
+
+                const volatilityBadge =
+                    batch.trend.flow_volatility_level === 'stable' ? 'badge-stable' :
+                    batch.trend.flow_volatility_level === 'medium_volatility' ? 'badge-medium' : 'badge-high';
+
+                const gradeBadge =
+                    batch.score.quality_grade === 'excellent' ? 'badge-excellent' :
+                    batch.score.quality_grade === 'good' ? 'badge-good' :
+                    batch.score.quality_grade === 'fair' ? 'badge-fair' : 'badge-poor';
+
+                return `
+                    <tr>
+                        <td><strong>${batch.batch_id}</strong></td>
+                        <td class="metric">${batch.basic.gantry_count}</td>
+                        <td class="metric">${batch.flow.avg_mean_flow.toFixed(2)}</td>
+                        <td class="metric">${(batch.vehicle.avg_truck_ratio * 100).toFixed(2)}%</td>
+                        <td class="${flowChangeClass}">${flowChangeText}</td>
+                        <td><span class="badge ${volatilityBadge}">${batch.trend.flow_volatility_level}</span></td>
+                        <td class="metric">${batch.score.total_score}</td>
+                        <td><span class="badge ${gradeBadge}">${batch.score.quality_grade}</span></td>
+                    </tr>
+                `;
+            }).join('');
+
+            document.getElementById('batchTableBody').innerHTML = rows;
+        }
+
+        // 页面加载时执行
+        loadData();
+    </script>
+</body>
+</html>
