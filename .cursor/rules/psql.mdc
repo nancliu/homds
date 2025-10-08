@@ -6,4 +6,9 @@ alwaysApply: true
 
 - 使用psql -P pager=off -f 或 -c执行sql脚本，注意使用-P pager=off避免分页；
 - psql已经配置好环境变量
-- 
+-示例: 
+psql -c "select version()"
+                                                 version                                                  
+----------------------------------------------------------------------------------------------------------
+ PostgreSQL 15.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 4.8.5 20150623 (Red Hat 4.8.5-44), 64-bit
+(1 row)

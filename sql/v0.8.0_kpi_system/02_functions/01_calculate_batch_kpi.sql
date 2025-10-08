@@ -26,16 +26,29 @@ DECLARE
     v_entity_col TEXT;
     v_sql TEXT;
 BEGIN
-    -- 0) 解析基础表与实体列
-    -- 本阶段仅支持 gantry，且统一使用 baseline 源表
-    v_base_table := 'baseline.baseflow_pattern_gantry';
-    v_entity_col := 'gantry_id';
+    -- 0) 根据维度确定基础表和实体列
+    CASE p_dimension
+        WHEN 'gantry' THEN
+            v_base_table := 'baseline.baseflow_pattern_gantry';
+            v_entity_col := 'gantry_id';
+        WHEN 'tollsquare_entry' THEN
+            v_base_table := 'baseline.baseflow_pattern_tollsquare_on';
+            v_entity_col := 'square_code';
+        WHEN 'tollsquare_exit' THEN
+            v_base_table := 'baseline.baseflow_pattern_tollsquare_off';
+            v_entity_col := 'square_code';
+        WHEN 'od' THEN
+            v_base_table := 'baseline.baseflow_pattern_od';
+            v_entity_col := 'origin_id';
+        ELSE
+            RAISE EXCEPTION 'Unsupported dimension: %. Supported: gantry, tollsquare_entry, tollsquare_exit, od', p_dimension;
+    END CASE;
 
     -- 1) 清理同批次同维度旧数据（幂等）
     DELETE FROM highway.batch_kpi_summary
     WHERE batch_id = p_batch_id AND dimension = p_dimension;
 
-    -- 2) 插入基础KPI（时间类：仅在gantry维度按distance_km计算；其它维度暂置NULL）
+    -- 2) 插入基础KPI（根据维度适用性计算）
     v_sql := format(
         'WITH dist AS (
             SELECT end_gantryid AS gantry_id, MAX(distance) AS distance_km
@@ -44,37 +57,58 @@ BEGIN
         )
         INSERT INTO highway.batch_kpi_summary (
             batch_id, dimension, entity_id, pattern_type,
-            mtt_mean, mtt_p85, mtt_std,
-            speed_mean, speed_p85, free_flow_speed,
+            mtt_mean, mtt_p50, mtt_p85, mtt_p95, mtt_std,
+            speed_mean, speed_std, speed_p85, free_flow_speed,
             flow_p85, flow_p95, flow_mean,
-            throughput_capacity, vc_ratio, congestion_hours,
+            throughput_capacity, estimated_capacity, vc_ratio, congestion_hours,
+            speed_volatility_index, peak_dispersion, capacity_redundancy,
             data_points_count, distance_km
         )
         SELECT
             $1 AS batch_id,
             $2 AS dimension,
-            h.%1$I AS entity_id,
+            CASE WHEN $2 = ''od'' THEN CONCAT(h.origin_id, ''_'', h.destination_id) ELSE h.%1$I END AS entity_id,
             h.pattern_type,
-            CASE WHEN $2 = ''gantry'' THEN AVG(CASE WHEN d.distance_km IS NOT NULL AND h.avg_speed > 0 THEN (d.distance_km/h.avg_speed)*60 END)::NUMERIC(10,2) ELSE NULL::NUMERIC END AS mtt_mean,
-            CASE WHEN $2 = ''gantry'' THEN PERCENTILE_CONT(0.85) WITHIN GROUP (ORDER BY CASE WHEN d.distance_km IS NOT NULL AND h.avg_speed > 0 THEN (d.distance_km/h.avg_speed)*60 END)::NUMERIC(10,2) ELSE NULL::NUMERIC END AS mtt_p85,
-            CASE WHEN $2 = ''gantry'' THEN STDDEV(CASE WHEN d.distance_km IS NOT NULL AND h.avg_speed > 0 THEN (d.distance_km/h.avg_speed)*60 END)::NUMERIC(10,2) ELSE NULL::NUMERIC END AS mtt_std,
-            AVG(h.avg_speed)::NUMERIC(6,2) AS speed_mean,
-            PERCENTILE_CONT(0.85) WITHIN GROUP (ORDER BY h.avg_speed)::NUMERIC(6,2) AS speed_p85,
-            -- 流量/容量类（以baseline小时均值为基础进行日内聚合）
-            AVG(h.free_flow_speed)::NUMERIC(6,2) AS free_flow_speed,
+            -- 时间指标（5项）- 仅适用于OD维度
+            CASE WHEN $2 = ''od'' THEN AVG(h.avg_travel_time / 60.0)::NUMERIC(10,2) ELSE NULL::NUMERIC END AS mtt_mean,
+            CASE WHEN $2 = ''od'' THEN PERCENTILE_CONT(0.50) WITHIN GROUP (ORDER BY h.avg_travel_time / 60.0)::NUMERIC(10,2) ELSE NULL::NUMERIC END AS mtt_p50,
+            CASE WHEN $2 = ''od'' THEN PERCENTILE_CONT(0.85) WITHIN GROUP (ORDER BY h.avg_travel_time / 60.0)::NUMERIC(10,2) ELSE NULL::NUMERIC END AS mtt_p85,
+            CASE WHEN $2 = ''od'' THEN PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY h.avg_travel_time / 60.0)::NUMERIC(10,2) ELSE NULL::NUMERIC END AS mtt_p95,
+            CASE WHEN $2 = ''od'' THEN STDDEV(h.avg_travel_time / 60.0)::NUMERIC(10,2) ELSE NULL::NUMERIC END AS mtt_std,
+            -- 速度指标（4项）- 仅适用于门架维度
+            CASE WHEN $2 = ''gantry'' THEN AVG(h.avg_speed)::NUMERIC(6,2) ELSE NULL::NUMERIC END AS speed_mean,
+            CASE WHEN $2 = ''gantry'' THEN STDDEV(h.avg_speed)::NUMERIC(6,2) ELSE NULL::NUMERIC END AS speed_std,
+            CASE WHEN $2 = ''gantry'' THEN PERCENTILE_CONT(0.85) WITHIN GROUP (ORDER BY h.avg_speed)::NUMERIC(6,2) ELSE NULL::NUMERIC END AS speed_p85,
+            CASE WHEN $2 = ''gantry'' THEN AVG(h.free_flow_speed)::NUMERIC(6,2) ELSE NULL::NUMERIC END AS free_flow_speed,
+            -- 流量指标（3项）
             PERCENTILE_CONT(0.85) WITHIN GROUP (ORDER BY h.mean)::NUMERIC(10,2) AS flow_p85,
             PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY h.mean)::NUMERIC(10,2) AS flow_p95,
             AVG(h.mean)::NUMERIC(10,2) AS flow_mean,
+            
+            -- 通行能力指标（4项）
             SUM(h.mean)::NUMERIC(10,2) AS throughput_capacity,
-            NULL::NUMERIC(5,3) AS vc_ratio,
-            (COUNT(*) FILTER (WHERE h.avg_speed IS NOT NULL AND h.free_flow_speed IS NOT NULL AND h.avg_speed < 0.6 * h.free_flow_speed))::NUMERIC(6,2) AS congestion_hours,
+            PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY h.mean) * 4::NUMERIC(10,2) AS estimated_capacity,
+            PERCENTILE_CONT(0.85) WITHIN GROUP (ORDER BY h.mean) / NULLIF(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY h.mean) * 4, 0)::NUMERIC(5,3) AS vc_ratio,
+            CASE WHEN $2 = ''gantry'' THEN (COUNT(*) FILTER (WHERE h.avg_speed IS NOT NULL AND h.free_flow_speed IS NOT NULL AND h.avg_speed < 0.6 * h.free_flow_speed))::NUMERIC(6,2) ELSE 0::NUMERIC END AS congestion_hours,
+            
+            -- 衍生指标（4项）
+            CASE WHEN $2 = ''gantry'' THEN STDDEV(h.avg_speed) / NULLIF(AVG(h.avg_speed), 0)::NUMERIC(5,2) ELSE NULL::NUMERIC END AS speed_volatility_index,
+            CASE WHEN $2 = ''od'' THEN 
+                (PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY h.avg_travel_time / 60.0) - 
+                 PERCENTILE_CONT(0.50) WITHIN GROUP (ORDER BY h.avg_travel_time / 60.0)) / 
+                NULLIF(PERCENTILE_CONT(0.50) WITHIN GROUP (ORDER BY h.avg_travel_time / 60.0), 0)::NUMERIC(5,2)
+            ELSE NULL::NUMERIC END AS peak_dispersion,
+            (PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY h.mean) * 4 - PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY h.mean)) / 
+            NULLIF(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY h.mean) * 4, 0)::NUMERIC(5,2) AS capacity_redundancy,
+            
+            -- 统计字段
             COUNT(*) AS data_points_count,
             CASE WHEN $2 = ''gantry'' THEN MAX(d.distance_km)::NUMERIC(10,3) ELSE NULL::NUMERIC END AS distance_km
         FROM %2$s h
         LEFT JOIN dist d ON ($2 = ''gantry'' AND d.gantry_id = h.%1$I)
         WHERE h.batch_id = $1
-        GROUP BY h.%1$I, h.pattern_type',
-        v_entity_col, v_base_table);
+        GROUP BY %3$s, CASE WHEN $2 = ''od'' THEN h.destination_id ELSE NULL END, h.pattern_type',
+        v_entity_col, v_base_table, v_entity_col);
 
     EXECUTE v_sql USING p_batch_id, p_dimension;
 

@@ -8,7 +8,7 @@
     "test:debug": "playwright test --debug",
     "test:report": "playwright show-report test-results/html-report",
     "test:install": "playwright install",
-    "phase2:auto": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/powershell/run_phase2_and_tests.ps1"
+    "kpi:engine": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/powershell/run_v0.8.0_kpi_engine.ps1"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.1",
