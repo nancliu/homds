@@ -491,4 +491,17 @@
 - 调整 `.cursor/rules/data-meta-desc.mdc` 匹配范围，仅对 `docs/data_meta_desc/*.md` 生效
 - 测试：100%通过率（11项测试）
 
+## v0.8.0 (进行中)
+
+### ⚠️ 破坏性变更（2025-10-08）
+
+- 删除 `highway.kpi_od_summary` 与 `highway.kpi_tollsquare_summary`，统一由 `highway.batch_kpi_summary` 提供各维度KPI。
+- 清理执行入口与批量脚本中对 `calculate_kpi_od`、`calculate_kpi_tollsquare` 的调用与两表建表脚本，防止被重新创建。
+- 文档同步：`docs/02-数据说明/highway_schema数据说明.md` 表状态矩阵标注两表“已删除”。
+
+### 📌 迁移指引
+
+- 原查询两表的SQL请改为查询 `highway.batch_kpi_summary`，维度通过 `dimension` 字段区分（`od`/`tollsquare_on`/`tollsquare_off`）。
+- 如需日/周模式拆分，请联接 `highway.weekly_pattern_kpi`；货车影响请使用 `highway.truck_impact_analysis`。
+
 

@@ -61,6 +61,21 @@
             margin-bottom: 20px;
             box-shadow: 0 2px 8px rgba(0,0,0,0.1);
         }
+        .actions {
+            margin-top: 12px;
+            display: flex;
+            gap: 10px;
+        }
+        .btn {
+            background: #4f46e5;
+            color: #fff;
+            border: none;
+            padding: 10px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .btn.secondary { background: #64748b; }
+        .btn:disabled { opacity: .6; cursor: not-allowed; }
         .filter-group {
             display: inline-block;
             margin-right: 20px;
@@ -164,6 +179,10 @@
                 <option value="offpeak">非高峰</option>
             </select>
         </div>
+        <div class="actions">
+            <button id="btn-run-trend" class="btn">更新基线并检测趋势 (TOP10)</button>
+            <button id="btn-driver" class="btn secondary">查看驱动因素（选中行）</button>
+        </div>
     </div>
 
     <div class="table-container">
@@ -190,6 +209,7 @@
 
     <script>
         let gantryData = [];
+        let lastTrend = [];
 
         // Load gantry baseline data
         fetch('./data/gantry_baseline.json')
@@ -272,6 +292,10 @@
                     <td>${((row.truck_ratio || 0) * 100).toFixed(1)}%</td>
                     <td><span class="badge badge-${status}">${status === 'high' ? '高流量' : '正常'}</span></td>
                 `;
+                tr.addEventListener('click', () => {
+                    [...tbody.children].forEach(r => r.classList.remove('selected'))
+                    tr.classList.add('selected')
+                })
                 tbody.appendChild(tr);
             });
 
@@ -282,6 +306,54 @@
         document.getElementById('batch-filter').addEventListener('change', renderTable);
         document.getElementById('pattern-filter').addEventListener('change', renderTable);
         document.getElementById('hour-filter').addEventListener('change', renderTable);
+
+        // API 基地址（从查询参数 apiBase 覆盖，否则默认 http://127.0.0.1:5000）
+        const params = new URLSearchParams(window.location.search)
+        const API_BASE = params.get('apiBase') || 'http://127.0.0.1:5000'
+
+        // 调用后端API：运行趋势检测（gantry）
+        document.getElementById('btn-run-trend').addEventListener('click', async () => {
+            const btn = document.getElementById('btn-run-trend');
+            btn.disabled = true; btn.textContent = '执行中...';
+            try {
+                const res = await fetch(`${API_BASE}/api/trend/run`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ limit: 10 })
+                })
+                const data = await res.json();
+                lastTrend = data.results || [];
+                alert(`已完成趋势检测：批次=${data.batch_id}，返回=${lastTrend.length}条`);
+            } catch (e) {
+                alert('执行失败：' + e.message)
+            } finally {
+                btn.disabled = false; btn.textContent = '更新基线并检测趋势 (TOP10)';
+            }
+        })
+
+        // 调用后端API：查看驱动因素（使用用户选中行的gantry_id，或取趋势结果第一条）
+        document.getElementById('btn-driver').addEventListener('click', async () => {
+            const selected = document.querySelector('#table-body tr.selected');
+            let entityId = null;
+            if (selected) {
+                entityId = selected.children[0]?.textContent;
+            } else if (lastTrend.length > 0) {
+                entityId = lastTrend[0].entity_id;
+            }
+            if (!entityId) { alert('请先选择一行或先运行趋势检测'); return; }
+            try {
+                const res = await fetch(`${API_BASE}/api/trend/driver`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ batch_id: lastTrend[0]?.batch_id || undefined, entity_id: entityId, kpi_name: 'speed_mean' })
+                })
+                const data = await res.json();
+                const drivers = (data.drivers || []).map(d => `${d.driver_factor} (${d.contribution_pct?.toFixed?.(1)}%)`).join('\n') || '无显著驱动';
+                alert(`驱动因素:\n${drivers}`)
+            } catch (e) {
+                alert('执行失败：' + e.message)
+            }
+        })
     </script>
 </body>
 </html>

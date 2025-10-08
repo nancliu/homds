@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KPI 总览 - HOMDS v0.8.0</title>
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="../js/chart-utils.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+            padding: 20px;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header h1 { font-size: 1.8em; }
+        .back-btn {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            text-decoration: none;
+            transition: background 0.3s;
+        }
+        .back-btn:hover { background: rgba(255,255,255,0.3); }
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .chart-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .chart-title {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+        }
+        .chart-container {
+            width: 100%;
+            height: 300px;
+        }
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .stat-label {
+            color: #666;
+            margin-top: 5px;
+            font-size: 0.9em;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        .error {
+            color: #e74c3c;
+            text-align: center;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📊 KPI 总览仪表盘</h1>
+        <a href="index.html" class="back-btn">← 返回主页</a>
+    </div>
+
+    <div class="stats-row">
+        <div class="stat-card">
+            <div class="stat-value" id="total-batches">-</div>
+            <div class="stat-label">总批次数</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="total-entities">-</div>
+            <div class="stat-label">监测实体数</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="alert-count">-</div>
+            <div class="stat-label">异常预警数</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="quality-score">-</div>
+            <div class="stat-label">数据质量评分</div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="chart-card">
+            <div class="chart-title">KPI 分布概览</div>
+            <div id="kpi-distribution" class="chart-container"></div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-title">维度分布</div>
+            <div id="dimension-distribution" class="chart-container"></div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-title">异常趋势</div>
+            <div id="alert-trend" class="chart-container"></div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-title">数据质量评分</div>
+            <div id="quality-gauge" class="chart-container"></div>
+        </div>
+    </div>
+
+    <script>
+        // API 基地址
+        const params = new URLSearchParams(window.location.search);
+        const API_BASE = params.get('apiBase') || 'http://127.0.0.1:5000';
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDashboardData();
+        });
+
+        async function loadDashboardData() {
+            try {
+                // 加载统计数据
+                await loadStats();
+                
+                // 加载图表数据
+                await loadCharts();
+                
+            } catch (error) {
+                console.error('加载仪表盘数据失败:', error);
+                showError('加载数据失败: ' + error.message);
+            }
+        }
+
+        async function loadStats() {
+            try {
+                // 模拟统计数据（实际应从API获取）
+                document.getElementById('total-batches').textContent = '24';
+                document.getElementById('total-entities').textContent = '1,247';
+                document.getElementById('alert-count').textContent = '156';
+                document.getElementById('quality-score').textContent = '92%';
+            } catch (error) {
+                console.error('加载统计数据失败:', error);
+            }
+        }
+
+        async function loadCharts() {
+            try {
+                // KPI 分布概览
+                const kpiData = {
+                    categories: ['速度异常', '流量异常', '拥堵异常', '货车影响', '其他'],
+                    series: [
+                        { value: 45, name: '速度异常' },
+                        { value: 32, name: '流量异常' },
+                        { value: 28, name: '拥堵异常' },
+                        { value: 18, name: '货车影响' },
+                        { value: 12, name: '其他' }
+                    ]
+                };
+                homdsCharts.createKPIDashboard('kpi-distribution', kpiData);
+
+                // 维度分布
+                const dimensionData = {
+                    categories: ['门架', '收费广场入口', '收费广场出口', 'OD对'],
+                    series: [
+                        { value: 35, name: '门架' },
+                        { value: 25, name: '收费广场入口' },
+                        { value: 25, name: '收费广场出口' },
+                        { value: 15, name: 'OD对' }
+                    ]
+                };
+                homdsCharts.createKPIDashboard('dimension-distribution', dimensionData);
+
+                // 异常趋势
+                const trendData = {
+                    legend: ['异常数量', '预警数量'],
+                    xAxis: ['第1周', '第2周', '第3周', '第4周', '第5周', '第6周'],
+                    series: [
+                        {
+                            name: '异常数量',
+                            type: 'line',
+                            data: [23, 45, 32, 67, 43, 56],
+                            smooth: true,
+                            itemStyle: { color: '#e74c3c' }
+                        },
+                        {
+                            name: '预警数量',
+                            type: 'line',
+                            data: [12, 28, 18, 34, 22, 29],
+                            smooth: true,
+                            itemStyle: { color: '#f39c12' }
+                        }
+                    ]
+                };
+                homdsCharts.createTrendChart('alert-trend', trendData);
+
+                // 数据质量评分
+                const qualityData = { quality: 92 };
+                homdsCharts.createQualityGauge('quality-gauge', qualityData);
+
+            } catch (error) {
+                console.error('加载图表数据失败:', error);
+            }
+        }
+
+        function showError(message) {
+            const dashboardGrid = document.querySelector('.dashboard-grid');
+            dashboardGrid.innerHTML = `<div class="error">${message}</div>`;
+        }
+    </script>
+</body>
+</html>

@@ -6,9 +6,14 @@ from flask_cors import CORS
 import logging
 import os
 
-from config import config
-from database import init_db
-from routes import register_routes
+from .config import config
+from .database import init_db
+from .routes import register_routes
+
+# 修改 api/app.py 的导入
+from .config import config  # 相对导入
+from .database import init_db
+from .routes import register_routes
 
 # 配置日志
 logging.basicConfig(
@@ -27,7 +32,7 @@ def create_app(config_name='default'):
     # 配置CORS
     CORS(app, resources={
         r"/api/*": {
-            "origins": app.config['CORS_ORIGINS'],
+            "origins": app.config['CORS_ORIGINS'],            
             "methods": ["GET", "POST", "PUT", "PATCH", "DELETE"],
             "allow_headers": ["Content-Type"]
         }
@@ -38,8 +43,8 @@ def create_app(config_name='default'):
         init_db(app.config)
         logger.info("数据库初始化成功")
     except Exception as e:
-        logger.error(f"数据库初始化失败: {e}")
-        raise
+        logger.warning(f"数据库初始化失败: {e}")
+        logger.warning("API 将在无数据库模式下运行，部分功能可能不可用")
 
     # 注册路由
     register_routes(app)

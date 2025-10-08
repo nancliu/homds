@@ -1,0 +1,74 @@
+-- ============================================================================
+-- v0.8.0 KPI系统 - 历史基线更新函数
+-- 文件: 21_update_historical_baseline.sql
+-- 说明: 基于最近3个月窗口，更新 highway.historical_baseline
+-- 依赖: highway.batch_kpi_summary, highway.historical_baseline
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION highway.update_historical_baseline(
+    p_dimension VARCHAR(20) DEFAULT 'gantry',
+    p_lookback_months INT DEFAULT 3
+) RETURNS VOID AS $$
+DECLARE
+    v_cutoff_date DATE;
+    v_batch_list TEXT[];
+BEGIN
+    -- 计算时间窗口（3个月）
+    v_cutoff_date := CURRENT_DATE - INTERVAL '1 month' * p_lookback_months;
+
+    -- 基于创建时间筛选近3个月的有效批次列表
+    SELECT ARRAY_AGG(DISTINCT batch_id ORDER BY batch_id)
+    INTO v_batch_list
+    FROM highway.batch_kpi_summary
+    WHERE dimension = p_dimension
+      AND created_at >= v_cutoff_date;
+
+    -- 重建指定维度的历史基线（先删同维度再插入）
+    DELETE FROM highway.historical_baseline hb
+    WHERE hb.dimension = p_dimension;
+
+    INSERT INTO highway.historical_baseline (
+        dimension, entity_id, pattern_type,
+        mtt_baseline_mean, mtt_baseline_std,
+        speed_baseline_mean, speed_baseline_std,
+        flow_baseline_mean, flow_baseline_std,
+        mtt_upper_threshold, mtt_lower_threshold,
+        speed_upper_threshold, speed_lower_threshold,
+        flow_upper_threshold, flow_lower_threshold,
+        baseline_batch_ids, baseline_batch_count,
+        baseline_start_date, baseline_end_date
+    )
+    SELECT
+        p_dimension AS dimension,
+        entity_id,
+        pattern_type,
+        AVG(mtt_mean) AS mtt_baseline_mean,
+        STDDEV(mtt_mean) AS mtt_baseline_std,
+        AVG(speed_mean) AS speed_baseline_mean,
+        STDDEV(speed_mean) AS speed_baseline_std,
+        AVG(flow_mean) AS flow_baseline_mean,
+        STDDEV(flow_mean) AS flow_baseline_std,
+        AVG(mtt_mean) + 2 * STDDEV(mtt_mean),
+        AVG(mtt_mean) - 2 * STDDEV(mtt_mean),
+        AVG(speed_mean) + 2 * STDDEV(speed_mean),
+        AVG(speed_mean) - 2 * STDDEV(speed_mean),
+        AVG(flow_mean) + 2 * STDDEV(flow_mean),
+        AVG(flow_mean) - 2 * STDDEV(flow_mean),
+        v_batch_list,
+        COALESCE(ARRAY_LENGTH(v_batch_list, 1), 0),
+        MIN(created_at::DATE),
+        MAX(created_at::DATE)
+    FROM highway.batch_kpi_summary
+    WHERE dimension = p_dimension
+      AND (v_batch_list IS NULL OR batch_id = ANY(v_batch_list))
+    GROUP BY entity_id, pattern_type;
+
+    RAISE NOTICE 'Historical baseline updated: dimension=%, batches=%',
+        p_dimension, COALESCE(ARRAY_LENGTH(v_batch_list, 1), 0);
+END;
+$$ LANGUAGE plpgsql;
+
+COMMENT ON FUNCTION highway.update_historical_baseline(VARCHAR, INT) IS
+'v0.8.0: 基于近3个月窗口更新历史基线（按维度）';
+
+

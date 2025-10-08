@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KPI 趋势分析 - HOMDS v0.8.0</title>
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="../js/chart-utils.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+            padding: 20px;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header h1 { font-size: 1.8em; }
+        .back-btn {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            text-decoration: none;
+            transition: background 0.3s;
+        }
+        .back-btn:hover { background: rgba(255,255,255,0.3); }
+        .controls {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .control-group label {
+            font-weight: 500;
+            color: #333;
+        }
+        select, input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.95em;
+        }
+        .btn {
+            background: #4f46e5;
+            color: #fff;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.95em;
+        }
+        .btn:hover { background: #4338ca; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .chart-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+        .chart-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .chart-title {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+        }
+        .chart-container {
+            width: 100%;
+            height: 400px;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        .error {
+            color: #e74c3c;
+            text-align: center;
+            padding: 20px;
+        }
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .stat-label {
+            color: #666;
+            margin-top: 5px;
+            font-size: 0.85em;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📈 KPI 趋势分析</h1>
+        <a href="index.html" class="back-btn">← 返回主页</a>
+    </div>
+
+    <div class="controls">
+        <div class="control-group">
+            <label>维度:</label>
+            <select id="dimension-select">
+                <option value="gantry">门架</option>
+                <option value="tollsquare_on">收费广场入口</option>
+                <option value="tollsquare_off">收费广场出口</option>
+                <option value="od">OD对</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>KPI指标:</label>
+            <select id="kpi-select">
+                <option value="speed_mean">平均速度</option>
+                <option value="flow_mean">平均流量</option>
+                <option value="mtt_mean">平均行程时间</option>
+                <option value="capacity_utilization">容量利用率</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>时间范围:</label>
+            <select id="time-range">
+                <option value="7">最近7天</option>
+                <option value="14">最近14天</option>
+                <option value="30" selected>最近30天</option>
+                <option value="90">最近90天</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>实体ID:</label>
+            <input type="text" id="entity-input" placeholder="输入实体ID（可选）">
+        </div>
+        <button id="load-btn" class="btn">加载趋势</button>
+    </div>
+
+    <div class="stats-row">
+        <div class="stat-card">
+            <div class="stat-value" id="current-value">-</div>
+            <div class="stat-label">当前值</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="baseline-value">-</div>
+            <div class="stat-label">基线值</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="deviation-value">-</div>
+            <div class="stat-label">偏差值</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="z-score">-</div>
+            <div class="stat-label">Z-Score</div>
+        </div>
+    </div>
+
+    <div class="chart-grid">
+        <div class="chart-card">
+            <div class="chart-title">KPI 趋势图</div>
+            <div id="trend-chart" class="chart-container"></div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-title">异常检测结果</div>
+            <div id="alert-chart" class="chart-container"></div>
+        </div>
+    </div>
+
+    <script>
+        // API 基地址
+        const params = new URLSearchParams(window.location.search);
+        const API_BASE = params.get('apiBase') || 'http://127.0.0.1:5000';
+
+        let currentData = null;
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('load-btn').addEventListener('click', loadTrendData);
+            // 默认加载一次
+            loadTrendData();
+        });
+
+        async function loadTrendData() {
+            const loadBtn = document.getElementById('load-btn');
+            loadBtn.disabled = true;
+            loadBtn.textContent = '加载中...';
+
+            try {
+                const dimension = document.getElementById('dimension-select').value;
+                const kpi = document.getElementById('kpi-select').value;
+                const entityId = document.getElementById('entity-input').value;
+
+                // 模拟趋势数据（实际应从API获取）
+                const trendData = generateMockTrendData(dimension, kpi);
+                currentData = trendData;
+
+                // 更新统计信息
+                updateStats(trendData);
+
+                // 更新图表
+                updateCharts(trendData);
+
+            } catch (error) {
+                console.error('加载趋势数据失败:', error);
+                showError('加载数据失败: ' + error.message);
+            } finally {
+                loadBtn.disabled = false;
+                loadBtn.textContent = '加载趋势';
+            }
+        }
+
+        function generateMockTrendData(dimension, kpi) {
+            const days = 30;
+            const data = [];
+            const baseline = 80;
+            const std = 10;
+
+            for (let i = 0; i < days; i++) {
+                const date = new Date();
+                date.setDate(date.getDate() - (days - i - 1));
+                const dateStr = date.toISOString().split('T')[0];
+
+                // 模拟数据波动
+                const randomFactor = (Math.random() - 0.5) * 2;
+                const value = baseline + randomFactor * std + Math.sin(i * 0.2) * 5;
+                
+                data.push({
+                    date: dateStr,
+                    value: Math.round(value * 100) / 100,
+                    baseline: baseline,
+                    alert: Math.abs(value - baseline) > std * 2
+                });
+            }
+
+            const currentValue = data[data.length - 1].value;
+            const baselineValue = baseline;
+            const deviation = currentValue - baselineValue;
+            const zScore = deviation / std;
+
+            return {
+                dimension,
+                kpi,
+                data,
+                stats: {
+                    current: currentValue,
+                    baseline: baselineValue,
+                    deviation: deviation,
+                    zScore: zScore
+                }
+            };
+        }
+
+        function updateStats(data) {
+            document.getElementById('current-value').textContent = data.stats.current.toFixed(2);
+            document.getElementById('baseline-value').textContent = data.stats.baseline.toFixed(2);
+            document.getElementById('deviation-value').textContent = data.stats.deviation.toFixed(2);
+            document.getElementById('z-score').textContent = data.stats.zScore.toFixed(2);
+        }
+
+        function updateCharts(data) {
+            // 趋势图
+            const trendChartData = {
+                legend: [data.kpi, '基线值'],
+                xAxis: data.data.map(d => d.date),
+                series: [
+                    {
+                        name: data.kpi,
+                        type: 'line',
+                        data: data.data.map(d => d.value),
+                        smooth: true,
+                        itemStyle: { color: '#667eea' },
+                        lineStyle: { width: 3 }
+                    },
+                    {
+                        name: '基线值',
+                        type: 'line',
+                        data: data.data.map(d => d.baseline),
+                        smooth: true,
+                        itemStyle: { color: '#e74c3c' },
+                        lineStyle: { width: 2, type: 'dashed' }
+                    }
+                ]
+            };
+            homdsCharts.createTrendChart('trend-chart', trendChartData);
+
+            // 异常检测结果
+            const alertData = {
+                categories: ['正常', '预警', '异常'],
+                series: [
+                    { value: data.data.filter(d => !d.alert).length, name: '正常' },
+                    { value: data.data.filter(d => d.alert && Math.abs(d.value - d.baseline) < 3 * 10).length, name: '预警' },
+                    { value: data.data.filter(d => d.alert && Math.abs(d.value - d.baseline) >= 3 * 10).length, name: '异常' }
+                ]
+            };
+            homdsCharts.createKPIDashboard('alert-chart', alertData);
+        }
+
+        function showError(message) {
+            const chartGrid = document.querySelector('.chart-grid');
+            chartGrid.innerHTML = `<div class="error">${message}</div>`;
+        }
+    </script>
+</body>
+</html>

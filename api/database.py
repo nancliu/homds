@@ -1,6 +1,7 @@
 """
 G4202 HOMDS 数据库连接模块
 """
+import os
 import psycopg2
 import psycopg2.extras
 from contextlib import contextmanager
@@ -19,14 +20,21 @@ class Database:
     def connect(self):
         """建立数据库连接"""
         try:
+            # 从环境变量读取数据库配置
+            host = os.environ.get('PGHOST') or os.environ.get('DB_HOST') or 'localhost'
+            port = os.environ.get('PGPORT') or os.environ.get('DB_PORT') or '5432'
+            database = os.environ.get('PGDATABASE') or os.environ.get('DB_NAME') or 'china_highway'
+            user = os.environ.get('PGUSER') or os.environ.get('DB_USER') or 'postgres'
+            password = os.environ.get('PGPASSWORD') or os.environ.get('DB_PASSWORD') or 'postgres'
+            
             self.connection = psycopg2.connect(
-                host=self.config.DB_HOST,
-                port=self.config.DB_PORT,
-                database=self.config.DB_NAME,
-                user=self.config.DB_USER,
-                password=self.config.DB_PASSWORD
+                host=host,
+                port=port,
+                database=database,
+                user=user,
+                password=password
             )
-            logger.info(f"数据库连接成功: {self.config.DB_NAME}")
+            logger.info(f"数据库连接成功: {database}")
             return self.connection
         except Exception as e:
             logger.error(f"数据库连接失败: {e}")
@@ -100,5 +108,10 @@ def init_db(config):
 def get_db() -> Database:
     """获取数据库实例"""
     if db_instance is None:
-        raise RuntimeError("数据库未初始化，请先调用 init_db()")
+        # 尝试重新初始化数据库
+        try:
+            from .config import config
+            init_db(config['default'])
+        except Exception as e:
+            raise RuntimeError(f"数据库未初始化且无法重新连接: {e}")
     return db_instance

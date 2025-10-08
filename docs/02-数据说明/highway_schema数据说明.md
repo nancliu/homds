@@ -937,8 +937,8 @@ ORDER BY od_type_combination, pattern_type;
 | `kpi_trend_alert` | N/A | 保留（核心） | 趋势预警记录，含偏离σ与告警等级 |
 | `route_code_mapping` | N/A | 保留（基础） | 路线编码映射（DIM→Baseline），生产依赖 |
 | `baseline_metadata` | 13 | 保留（基础） | 批次元数据与规模统计，视图 `v_baseline_summary` 的基础 |
-| `kpi_od_summary` | 649,942 | 建议合并/过渡 | 与 `batch_kpi_summary` 职责重叠，建议统一出口到 batch_kpi_summary 或改为视图 |
-| `kpi_tollsquare_summary` | 2,326 | 建议合并/过渡 | 同上（收费广场口径），建议统一或下沉为物化视图 |
+| `kpi_od_summary` | - | 已删除 | 统一到 `batch_kpi_summary`（OD维度KPI从该表查询） |
+| `kpi_tollsquare_summary` | - | 已删除 | 统一到 `batch_kpi_summary`（收费广场维度KPI从该表查询） |
 | `anomaly_summary` | 22,974 | 建议保留（辅助） | 异常小时聚合的中间结果，供热点视图 `v_anomaly_hotspots` 使用 |
 | `batch_baseline_overview` | 14 | 保留（辅助） | 批次级Baseline概览统计（轻量） |
 | `batch_dwd_overview` | 112 | 保留（辅助） | 批次级DWD输入概览（监控） |
@@ -1003,48 +1003,147 @@ ORDER BY ordinal_position;
   - `dimension`：维度（gantry|tollsquare_entry|tollsquare_exit|od）
   - `entity_id`：实体标识（如门架ID/收费广场编码/OD键）
   - `pattern_type`：模式（workday|weekend|holiday_free|holiday_nofree）
-  - 时间类（分钟，OD/门架近似）：`mtt_mean`, `mtt_std`, `tt50`, `tt85`, `tt95`
-  - 速度类（km/h，门架）：`speed_mean`, `speed_std`, `free_flow_speed`
-  - 流量类（veh/h）：`flow_mean`, `flow_p85`, `flow_p95`
-  - 通行能力：`throughput_total`（veh），`estimated_capacity`（veh/h），`capacity_utilization`（%），`congestion_hours`
-  - 衍生：`speed_volatility_index`, `peak_dispersion`, `capacity_redundancy`
-  - 元数据：`sample_count`, `data_completeness`, `created_at`
+  - 字段（字段名: 类型 [可空]）：
+    - `batch_id`: varchar [NO]
+    - `dimension`: varchar [NO]
+    - `entity_id`: varchar [NO]
+    - `pattern_type`: varchar [NO]
+    - `mtt_mean`: numeric [YES]
+    - `mtt_p85`: numeric [YES]
+    - `mtt_std`: numeric [YES]
+    - `speed_mean`: numeric [YES]
+    - `speed_p85`: numeric [YES]
+    - `free_flow_speed`: numeric [YES]
+    - `flow_p85`: numeric [YES]
+    - `flow_p95`: numeric [YES]
+    - `flow_mean`: numeric [YES]
+    - `throughput_capacity`: numeric [YES]
+    - `vc_ratio`: numeric [YES]
+    - `congestion_hours`: numeric [YES]
+    - `speed_data_quality`: varchar [YES]
+    - `speed_coverage_pct`: numeric [YES]
+    - `has_speed_gaps`: boolean [YES]
+    - `data_points_count`: integer [YES]
+    - `distance_km`: numeric [YES]
+    - `created_at`: timestamp [YES]
+    - `updated_at`: timestamp [YES]
+    - `tt50`: numeric [YES]
+    - `tt85`: numeric [YES]
+    - `tt95`: numeric [YES]
+    - `flow_p50`: numeric [YES]
+    - `speed_std`: numeric [YES]
+    - `throughput_total`: numeric [YES]
+    - `estimated_capacity`: numeric [YES]
+    - `capacity_utilization`: numeric [YES]
+    - `speed_volatility_index`: numeric [YES]
+    - `peak_dispersion`: numeric [YES]
+    - `capacity_redundancy`: numeric [YES]
+    - `sample_count`: integer [YES]
+    - `data_completeness`: numeric [YES]
 
 #### 11.5.2 `highway.weekly_pattern_kpi`
 
 - 主键：`(batch_id, dimension, entity_id)`
 - 关键字段：
-  - `monday_mtt` ~ `sunday_mtt`：分日MTT
-  - `monday_flow` ~ `sunday_flow`：分日流量均值
-  - 周模式指标：`weekly_pattern_coef`, `weekday_weekend_ratio`, `friday_premium`
-  - `created_at`
+  - 字段（字段名: 类型 [可空]）：
+    - `batch_id`: varchar [NO]
+    - `dimension`: varchar [NO]
+    - `entity_id`: varchar [NO]
+    - `monday_mtt`: numeric [YES]
+    - `tuesday_mtt`: numeric [YES]
+    - `wednesday_mtt`: numeric [YES]
+    - `thursday_mtt`: numeric [YES]
+    - `friday_mtt`: numeric [YES]
+    - `saturday_mtt`: numeric [YES]
+    - `sunday_mtt`: numeric [YES]
+    - `weekday_avg_mtt`: numeric [YES]
+    - `weekend_avg_mtt`: numeric [YES]
+    - `weekly_pattern_coef`: numeric [YES]
+    - `weekday_data_points`: integer [YES]
+    - `weekend_data_points`: integer [YES]
+    - `created_at`: timestamp [YES]
+    - `monday_flow`: numeric [YES]
+    - `tuesday_flow`: numeric [YES]
+    - `wednesday_flow`: numeric [YES]
+    - `thursday_flow`: numeric [YES]
+    - `friday_flow`: numeric [YES]
+    - `saturday_flow`: numeric [YES]
+    - `sunday_flow`: numeric [YES]
+    - `weekday_weekend_ratio`: numeric [YES]
+    - `friday_premium`: numeric [YES]
 
 #### 11.5.3 `highway.truck_impact_analysis`
 
 - 主键：`(batch_id, dimension, entity_id, pattern_type)`
 - 关键字段：
-  - 货车比例统计：`truck_ratio_mean`, `truck_ratio_std`, `truck_ratio_peak`
-  - 影响量化：`truck_mtt_contribution`, `truck_speed_penalty`
-  - 协方差/相关：`cov_truck_mtt`, `corr_truck_mtt`
-  - `created_at`
+  - 字段（字段名: 类型 [可空]）：
+    - `batch_id`: varchar [NO]
+    - `dimension`: varchar [NO]
+    - `entity_id`: varchar [NO]
+    - `pattern_type`: varchar [NO]
+    - `truck_ratio_mean`: numeric [YES]
+    - `truck_ratio_std`: numeric [YES]
+    - `truck_ratio_peak`: numeric [YES]
+    - `truck_mtt_contribution`: numeric [YES]
+    - `truck_speed_penalty`: numeric [YES]
+    - `cov_truck_mtt`: numeric [YES]
+    - `corr_truck_mtt`: numeric [YES]
+    - `data_points_count`: integer [YES]
+    - `created_at`: timestamp [YES]
 
 #### 11.5.4 `highway.historical_baseline`
 
 - 主键：`(dimension, entity_id, pattern_type)`
 - 关键字段：
-  - 均值/标准差：`mtt_baseline_mean`, `mtt_baseline_std`, `speed_baseline_mean`, `speed_baseline_std`, `flow_baseline_mean`, `flow_baseline_std`
-  - 阈值：`mtt_upper_threshold`, `mtt_lower_threshold`, `speed_upper_threshold`, `speed_lower_threshold`, `flow_upper_threshold`, `flow_lower_threshold`
-  - 元数据：`baseline_batch_ids`（TEXT[]），`baseline_batch_count`，`baseline_start_date`，`baseline_end_date`，`baseline_updated_at`
+  - 字段（字段名: 类型 [可空]）：
+    - `dimension`: varchar [NO]
+    - `entity_id`: varchar [NO]
+    - `pattern_type`: varchar [NO]
+    - `mtt_baseline_mean`: numeric [YES]
+    - `mtt_baseline_std`: numeric [YES]
+    - `speed_baseline_mean`: numeric [YES]
+    - `speed_baseline_std`: numeric [YES]
+    - `flow_baseline_mean`: numeric [YES]
+    - `flow_baseline_std`: numeric [YES]
+    - `mtt_upper_threshold`: numeric [YES]
+    - `mtt_lower_threshold`: numeric [YES]
+    - `speed_upper_threshold`: numeric [YES]
+    - `speed_lower_threshold`: numeric [YES]
+    - `flow_upper_threshold`: numeric [YES]
+    - `flow_lower_threshold`: numeric [YES]
+    - `baseline_batch_ids`: ARRAY [YES]
+    - `baseline_batch_count`: integer [YES]
+    - `baseline_start_date`: date [YES]
+    - `baseline_end_date`: date [YES]
+    - `baseline_updated_at`: timestamp [YES]
 
 #### 11.5.5 `highway.kpi_trend_alert`
 
 - 主键：`alert_id`（自增）
 - 关键字段：
-  - 关联：`batch_id`, `dimension`, `entity_id`, `pattern_type`, `kpi_name`
-  - 当前与基线：`current_value`, `baseline_mean`, `baseline_std`, `deviation_value`, `deviation_sigma`
-  - 趋势与级别：`trend_direction`, `alert_level`, `consecutive_batches`
-  - 归因：`primary_driver`, `driver_contribution_pct`, `secondary_driver`
-  - `alert_message`, `created_at`
+  - 字段（字段名: 类型 [可空]）：
+    - `alert_id`: integer [NO]
+    - `batch_id`: varchar [NO]
+    - `dimension`: varchar [NO]
+    - `entity_id`: varchar [NO]
+    - `pattern_type`: varchar [NO]
+    - `kpi_name`: varchar [NO]
+    - `current_value`: numeric [YES]
+    - `baseline_mean`: numeric [YES]
+    - `baseline_std`: numeric [YES]
+    - `deviation_value`: numeric [YES]
+    - `deviation_sigma`: numeric [YES]
+    - `t_statistic`: numeric [YES]
+    - `p_value`: numeric [YES]
+    - `is_significant`: boolean [YES]
+    - `trend_direction`: varchar [YES]
+    - `alert_level`: varchar [YES]
+    - `consecutive_batches`: integer [YES]
+    - `primary_driver`: varchar [YES]
+    - `driver_contribution_pct`: numeric [YES]
+    - `secondary_driver`: varchar [YES]
+    - `alert_message`: text [YES]
+    - `created_at`: timestamp [YES]
 
 #### 11.5.6 `highway.route_code_mapping`
 

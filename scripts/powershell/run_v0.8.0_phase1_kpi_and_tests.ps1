@@ -70,8 +70,7 @@ $phase1B = @(
     'sql/v0.8.0_kpi_system/01_schema/05_create_historical_baseline.sql',
     'sql/v0.8.0_kpi_system/01_schema/06_create_kpi_trend_alert.sql',
     'sql/v0.8.0_kpi_system/01_schema/07_create_entity_distance.sql',
-    'sql/v0.8.0_kpi_system/01_schema/08_create_kpi_tollsquare.sql',
-    'sql/v0.8.0_kpi_system/01_schema/09_create_kpi_od.sql'
+    # 已移除：tollsquare/od 汇总表
 )
 foreach ($f in $phase1B) { Invoke-SqlFile -RelativePath $f }
 

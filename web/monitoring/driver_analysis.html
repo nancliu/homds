@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>驱动因素分析 - HOMDS v0.8.0</title>
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="../js/chart-utils.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+            padding: 20px;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header h1 { font-size: 1.8em; }
+        .back-btn {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            text-decoration: none;
+            transition: background 0.3s;
+        }
+        .back-btn:hover { background: rgba(255,255,255,0.3); }
+        .controls {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .control-group label {
+            font-weight: 500;
+            color: #333;
+        }
+        select, input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.95em;
+        }
+        .btn {
+            background: #4f46e5;
+            color: #fff;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.95em;
+        }
+        .btn:hover { background: #4338ca; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .chart-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .chart-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .chart-title {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+        }
+        .chart-container {
+            width: 100%;
+            height: 400px;
+        }
+        .driver-list {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .driver-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .driver-item:last-child {
+            border-bottom: none;
+        }
+        .driver-name {
+            font-weight: 500;
+            color: #333;
+        }
+        .driver-impact {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .impact-bar {
+            width: 100px;
+            height: 8px;
+            background: #f0f0f0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .impact-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #e74c3c, #f39c12, #27ae60);
+            transition: width 0.3s ease;
+        }
+        .impact-value {
+            font-weight: 600;
+            color: #333;
+            min-width: 40px;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        .error {
+            color: #e74c3c;
+            text-align: center;
+            padding: 20px;
+        }
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .stat-label {
+            color: #666;
+            margin-top: 5px;
+            font-size: 0.85em;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔍 驱动因素分析</h1>
+        <a href="index.html" class="back-btn">← 返回主页</a>
+    </div>
+
+    <div class="controls">
+        <div class="control-group">
+            <label>维度:</label>
+            <select id="dimension-select">
+                <option value="gantry">门架</option>
+                <option value="tollsquare_on">收费广场入口</option>
+                <option value="tollsquare_off">收费广场出口</option>
+                <option value="od">OD对</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>实体ID:</label>
+            <input type="text" id="entity-input" placeholder="输入实体ID">
+        </div>
+        <div class="control-group">
+            <label>KPI指标:</label>
+            <select id="kpi-select">
+                <option value="speed_mean">平均速度</option>
+                <option value="flow_mean">平均流量</option>
+                <option value="mtt_mean">平均行程时间</option>
+                <option value="capacity_utilization">容量利用率</option>
+            </select>
+        </div>
+        <button id="load-btn" class="btn">分析驱动因素</button>
+    </div>
+
+    <div class="stats-row">
+        <div class="stat-card">
+            <div class="stat-value" id="total-drivers">-</div>
+            <div class="stat-label">驱动因素数</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="primary-driver">-</div>
+            <div class="stat-label">主要驱动因素</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="impact-score">-</div>
+            <div class="stat-label">影响评分</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="confidence">-</div>
+            <div class="stat-label">置信度</div>
+        </div>
+    </div>
+
+    <div class="chart-grid">
+        <div class="chart-card">
+            <div class="chart-title">驱动因素旭日图</div>
+            <div id="sunburst-chart" class="chart-container"></div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-title">驱动因素饼图</div>
+            <div id="pie-chart" class="chart-container"></div>
+        </div>
+    </div>
+
+    <div class="driver-list">
+        <div class="chart-title">驱动因素详细列表</div>
+        <div id="driver-list-content">
+            <!-- 动态生成驱动因素列表 -->
+        </div>
+    </div>
+
+    <script>
+        // API 基地址
+        const params = new URLSearchParams(window.location.search);
+        const API_BASE = params.get('apiBase') || 'http://127.0.0.1:5000';
+
+        let driverData = null;
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('load-btn').addEventListener('click', loadDriverAnalysis);
+            // 默认加载一次
+            loadDriverAnalysis();
+        });
+
+        async function loadDriverAnalysis() {
+            const loadBtn = document.getElementById('load-btn');
+            loadBtn.disabled = true;
+            loadBtn.textContent = '分析中...';
+
+            try {
+                const dimension = document.getElementById('dimension-select').value;
+                const entityId = document.getElementById('entity-input').value || 'G000551005000320010';
+                const kpi = document.getElementById('kpi-select').value;
+
+                // 模拟驱动因素数据
+                driverData = generateMockDriverData(dimension, entityId, kpi);
+
+                // 更新统计信息
+                updateStats(driverData);
+
+                // 更新图表
+                updateCharts(driverData);
+
+                // 更新驱动因素列表
+                updateDriverList(driverData);
+
+            } catch (error) {
+                console.error('加载驱动因素分析失败:', error);
+                showError('分析失败: ' + error.message);
+            } finally {
+                loadBtn.disabled = false;
+                loadBtn.textContent = '分析驱动因素';
+            }
+        }
+
+        function generateMockDriverData(dimension, entityId, kpi) {
+            const drivers = [
+                { name: '货车比例', category: '交通组成', impact: 0.35, confidence: 0.85 },
+                { name: '流量激增', category: '交通流量', impact: 0.28, confidence: 0.78 },
+                { name: '天气影响', category: '环境因素', impact: 0.18, confidence: 0.65 },
+                { name: '施工影响', category: '道路状况', impact: 0.12, confidence: 0.72 },
+                { name: '事件影响', category: '突发事件', impact: 0.07, confidence: 0.58 }
+            ];
+
+            // 生成旭日图数据
+            const sunburstData = {
+                name: '驱动因素',
+                children: [
+                    {
+                        name: '交通组成',
+                        children: [
+                            { name: '货车比例', value: 35 },
+                            { name: '客车比例', value: 15 }
+                        ]
+                    },
+                    {
+                        name: '交通流量',
+                        children: [
+                            { name: '流量激增', value: 28 },
+                            { name: '流量波动', value: 12 }
+                        ]
+                    },
+                    {
+                        name: '环境因素',
+                        children: [
+                            { name: '天气影响', value: 18 },
+                            { name: '季节影响', value: 8 }
+                        ]
+                    },
+                    {
+                        name: '道路状况',
+                        children: [
+                            { name: '施工影响', value: 12 },
+                            { name: '路面状况', value: 5 }
+                        ]
+                    },
+                    {
+                        name: '突发事件',
+                        children: [
+                            { name: '事件影响', value: 7 },
+                            { name: '事故影响', value: 3 }
+                        ]
+                    }
+                ]
+            };
+
+            // 生成饼图数据
+            const pieData = drivers.map(driver => ({
+                name: driver.name,
+                value: Math.round(driver.impact * 100)
+            }));
+
+            return {
+                dimension,
+                entityId,
+                kpi,
+                drivers,
+                sunburstData,
+                pieData,
+                stats: {
+                    totalDrivers: drivers.length,
+                    primaryDriver: drivers[0].name,
+                    impactScore: Math.round(drivers[0].impact * 100),
+                    confidence: Math.round(drivers[0].confidence * 100)
+                }
+            };
+        }
+
+        function updateStats(data) {
+            document.getElementById('total-drivers').textContent = data.stats.totalDrivers;
+            document.getElementById('primary-driver').textContent = data.stats.primaryDriver;
+            document.getElementById('impact-score').textContent = data.stats.impactScore + '%';
+            document.getElementById('confidence').textContent = data.stats.confidence + '%';
+        }
+
+        function updateCharts(data) {
+            // 旭日图
+            homdsCharts.createDriverSunburst('sunburst-chart', { series: data.sunburstData });
+
+            // 饼图
+            const pieChartData = {
+                categories: data.drivers.map(d => d.name),
+                series: data.pieData
+            };
+            homdsCharts.createKPIDashboard('pie-chart', pieChartData);
+        }
+
+        function updateDriverList(data) {
+            const container = document.getElementById('driver-list-content');
+            container.innerHTML = '';
+
+            data.drivers.forEach((driver, index) => {
+                const driverItem = document.createElement('div');
+                driverItem.className = 'driver-item';
+                driverItem.innerHTML = `
+                    <div class="driver-name">${driver.name}</div>
+                    <div class="driver-impact">
+                        <div class="impact-bar">
+                            <div class="impact-fill" style="width: ${driver.impact * 100}%"></div>
+                        </div>
+                        <div class="impact-value">${Math.round(driver.impact * 100)}%</div>
+                    </div>
+                `;
+                container.appendChild(driverItem);
+            });
+        }
+
+        function showError(message) {
+            const chartGrid = document.querySelector('.chart-grid');
+            chartGrid.innerHTML = `<div class="error">${message}</div>`;
+        }
+    </script>
+</body>
+</html>

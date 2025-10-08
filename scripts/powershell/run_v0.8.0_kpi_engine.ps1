@@ -61,9 +61,7 @@ $kpiTables = @(
     'sql/v0.8.0_kpi_system/01_schema/04_create_weather_impact_analysis.sql',
     'sql/v0.8.0_kpi_system/01_schema/05_create_historical_baseline.sql',
     'sql/v0.8.0_kpi_system/01_schema/06_create_kpi_trend_alert.sql',
-    'sql/v0.8.0_kpi_system/01_schema/07_create_entity_distance.sql',
-    'sql/v0.8.0_kpi_system/01_schema/08_create_kpi_tollsquare.sql',
-    'sql/v0.8.0_kpi_system/01_schema/09_create_kpi_od.sql'
+    'sql/v0.8.0_kpi_system/01_schema/07_create_entity_distance.sql'
 )
 
 foreach ($table in $kpiTables) { 
@@ -81,9 +79,7 @@ $kpiFunctions = @(
     'sql/v0.8.0_kpi_system/02_functions/03_calculate_truck_impact.sql',
     'sql/v0.8.0_kpi_system/02_functions/04_update_historical_baseline.sql',
     'sql/v0.8.0_kpi_system/02_functions/05_detect_kpi_trend.sql',
-    'sql/v0.8.0_kpi_system/02_functions/06_analyze_trend_driver.sql',
-    'sql/v0.8.0_kpi_system/02_functions/07_calculate_kpi_tollsquare.sql',
-    'sql/v0.8.0_kpi_system/02_functions/08_calculate_kpi_od.sql'
+    'sql/v0.8.0_kpi_system/02_functions/06_analyze_trend_driver.sql'
 )
 
 foreach ($func in $kpiFunctions) { 
@@ -104,9 +100,7 @@ $requiredTables = @(
     'weather_impact_analysis',
     'historical_baseline',
     'kpi_trend_alert',
-    'entity_distance',
-    'kpi_tollsquare_summary',
-    'kpi_od_summary'
+    'entity_distance'
 )
 
 $missingTables = @()
@@ -133,9 +127,7 @@ $requiredFunctions = @(
     'calculate_truck_impact',
     'update_historical_baseline',
     'detect_kpi_trend',
-    'analyze_trend_driver',
-    'calculate_kpi_tollsquare',
-    'calculate_kpi_od'
+    'analyze_trend_driver'
 )
 
 $missingFunctions = @()
@@ -193,14 +185,6 @@ if ($batchIds.Count -gt 0) {
         # 计算Gantry KPI
         Write-Host "  -> 计算Gantry KPI..." -ForegroundColor Yellow
         psql -P pager=off -c "SELECT highway.calculate_batch_kpi('$batchId', 'gantry');"
-        
-        # 计算Tollsquare KPI
-        Write-Host "  -> 计算Tollsquare KPI..." -ForegroundColor Yellow
-        psql -P pager=off -c "SELECT highway.calculate_kpi_tollsquare('$batchId');"
-        
-        # 计算OD KPI
-        Write-Host "  -> 计算OD KPI..." -ForegroundColor Yellow
-        psql -P pager=off -c "SELECT highway.calculate_kpi_od('$batchId');"
         
         # 计算周模式KPI
         Write-Host "  -> 计算周模式KPI..." -ForegroundColor Yellow

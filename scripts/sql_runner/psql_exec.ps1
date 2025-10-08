@@ -30,16 +30,55 @@ $dbName = $env:DB_NAME
 $dbUser = $env:DB_USER
 $dbPassword = $env:DB_PASSWORD
 
+# 兼容 PG* 环境变量作为回退
+if (-not $dbHost) { $dbHost = $env:PGHOST }
+if (-not $dbPort) { $dbPort = $env:PGPORT }
+if (-not $dbName) { $dbName = $env:PGDATABASE }
+if (-not $dbUser) { $dbUser = $env:PGUSER }
+if (-not $dbPassword) { $dbPassword = $env:PGPASSWORD }
+
 if (-not ($dbHost -and $dbPort -and $dbName -and $dbUser -and $dbPassword)) {
     # 回退读取 TOML 配置
     $tomlPath = Join-Path -Path $projectRoot -ChildPath 'config/database.toml'
     if (Test-Path $tomlPath) {
         $content = Get-Content -Path $tomlPath -Raw
-        if (-not $dbHost) { $dbHost = [regex]::Match($content, 'host\s*=\s*"?([^"\r\n]+)"?').Groups[1].Value }
-        if (-not $dbPort) { $dbPort = [regex]::Match($content, 'port\s*=\s*([0-9]+)').Groups[1].Value }
-        if (-not $dbName) { $dbName = [regex]::Match($content, 'database\s*=\s*"?([^"\r\n]+)"?').Groups[1].Value }
-        if (-not $dbUser) { $dbUser = [regex]::Match($content, 'user\s*=\s*"?([^"\r\n]+)"?').Groups[1].Value }
-        if (-not $dbPassword) { $dbPassword = [regex]::Match($content, 'password\s*=\s*"?([^"\r\n]+)"?').Groups[1].Value }
+
+        function Resolve-EnvPlaceholder([string]$val) {
+            if (-not $val) { return $null }
+            $trimmed = $val.Trim()
+            # ${ENV:VARNAME}
+            $m1 = [regex]::Match($trimmed, '^\$\{ENV:([A-Za-z_][A-Za-z0-9_]*)\}$')
+            if ($m1.Success) {
+                return [Environment]::GetEnvironmentVariable($m1.Groups[1].Value)
+            }
+            # %VARNAME%
+            $m2 = [regex]::Match($trimmed, '^%([A-Za-z_][A-Za-z0-9_]*)%$')
+            if ($m2.Success) {
+                return [Environment]::GetEnvironmentVariable($m2.Groups[1].Value)
+            }
+            return $trimmed
+        }
+
+        if (-not $dbHost) {
+            $raw = [regex]::Match($content, 'host\s*=\s*"?([^"\r\n]+)"?').Groups[1].Value
+            $dbHost = Resolve-EnvPlaceholder $raw
+        }
+        if (-not $dbPort) {
+            $raw = [regex]::Match($content, 'port\s*=\s*"?([^"\r\n]+)"?').Groups[1].Value
+            $dbPort = Resolve-EnvPlaceholder $raw
+        }
+        if (-not $dbName) {
+            $raw = [regex]::Match($content, 'database\s*=\s*"?([^"\r\n]+)"?').Groups[1].Value
+            $dbName = Resolve-EnvPlaceholder $raw
+        }
+        if (-not $dbUser) {
+            $raw = [regex]::Match($content, 'user\s*=\s*"?([^"\r\n]+)"?').Groups[1].Value
+            $dbUser = Resolve-EnvPlaceholder $raw
+        }
+        if (-not $dbPassword) {
+            $raw = [regex]::Match($content, 'password\s*=\s*"?([^"\r\n]+)"?').Groups[1].Value
+            $dbPassword = Resolve-EnvPlaceholder $raw
+        }
     }
 }
 

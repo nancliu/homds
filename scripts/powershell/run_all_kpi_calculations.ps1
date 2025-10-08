@@ -36,21 +36,7 @@ foreach ($batchId in $batchIds) {
         Write-Warning "    Failed to calculate gantry KPIs for batch $batchId. Error: $_"
     }
 
-    # 2.2 计算 Tollsquare KPI
-    try {
-        Write-Host "  - Calculating tollsquare KPIs..."
-        psql -v ON_ERROR_STOP=1 -c "SELECT highway.calculate_kpi_tollsquare('$batchId');"
-    } catch {
-        Write-Warning "    Failed to calculate tollsquare KPIs for batch $batchId. Error: $_"
-    }
-
-    # 2.3 计算 OD KPI
-    try {
-        Write-Host "  - Calculating OD KPIs..."
-        psql -v ON_ERROR_STOP=1 -c "SELECT highway.calculate_kpi_od('$batchId');"
-    } catch {
-        Write-Warning "    Failed to calculate OD KPIs for batch $batchId. Error: $_"
-    }
+    # 已移除：收费广场与OD KPI单独汇总，统一由 batch_kpi_summary 覆盖
 }
 
 Write-Host "`nAll KPI calculations completed for all batches." -ForegroundColor Green

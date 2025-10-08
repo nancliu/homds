@@ -10,9 +10,10 @@ facilities_bp = Blueprint('facilities', __name__)
 network_bp = Blueprint('network', __name__)
 risk_bp = Blueprint('risk', __name__)
 recommendations_bp = Blueprint('recommendations', __name__)
+trend_bp = Blueprint('trend', __name__)
 
 # 导入路由处理函数
-from . import overview, nodes, facilities, network, risk, recommendations
+from . import overview, nodes, facilities, network, risk, recommendations, trend
 
 def register_routes(app):
     """注册所有路由到Flask应用"""
@@ -24,3 +25,4 @@ def register_routes(app):
     app.register_blueprint(network_bp, url_prefix=f'{prefix}/network')
     app.register_blueprint(risk_bp, url_prefix=f'{prefix}/risk')
     app.register_blueprint(recommendations_bp, url_prefix=f'{prefix}/recommendations')
+    app.register_blueprint(trend_bp, url_prefix=f'{prefix}/trend')

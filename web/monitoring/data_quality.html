@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据质量仪表盘 - HOMDS v0.8.0</title>
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="../js/chart-utils.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+            padding: 20px;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header h1 { font-size: 1.8em; }
+        .back-btn {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            text-decoration: none;
+            transition: background 0.3s;
+        }
+        .back-btn:hover { background: rgba(255,255,255,0.3); }
+        .controls {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .control-group label {
+            font-weight: 500;
+            color: #333;
+        }
+        select, input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.95em;
+        }
+        .btn {
+            background: #4f46e5;
+            color: #fff;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.95em;
+        }
+        .btn:hover { background: #4338ca; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .quality-overview {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .quality-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .quality-score {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .quality-excellent { color: #27ae60; }
+        .quality-good { color: #f39c12; }
+        .quality-poor { color: #e74c3c; }
+        .quality-label {
+            color: #666;
+            font-size: 0.9em;
+        }
+        .chart-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .chart-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .chart-title {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+        }
+        .chart-container {
+            width: 100%;
+            height: 300px;
+        }
+        .quality-details {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .details-title {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+        }
+        .quality-metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+        .metric-item {
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            border-left: 4px solid #4f46e5;
+        }
+        .metric-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        .metric-value {
+            font-size: 1.2em;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+        .metric-status {
+            font-size: 0.9em;
+            color: #666;
+        }
+        .status-excellent { color: #27ae60; }
+        .status-good { color: #f39c12; }
+        .status-poor { color: #e74c3c; }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        .error {
+            color: #e74c3c;
+            text-align: center;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔍 数据质量仪表盘</h1>
+        <a href="index.html" class="back-btn">← 返回主页</a>
+    </div>
+
+    <div class="controls">
+        <div class="control-group">
+            <label>维度:</label>
+            <select id="dimension-select">
+                <option value="gantry">门架</option>
+                <option value="tollsquare_on">收费广场入口</option>
+                <option value="tollsquare_off">收费广场出口</option>
+                <option value="od">OD对</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>时间范围:</label>
+            <select id="time-range">
+                <option value="7">最近7天</option>
+                <option value="14">最近14天</option>
+                <option value="30" selected>最近30天</option>
+                <option value="90">最近90天</option>
+            </select>
+        </div>
+        <button id="load-btn" class="btn">加载质量报告</button>
+    </div>
+
+    <div class="quality-overview">
+        <div class="quality-card">
+            <div class="quality-score quality-excellent" id="overall-score">92</div>
+            <div class="quality-label">总体质量评分</div>
+        </div>
+        <div class="quality-card">
+            <div class="quality-score quality-good" id="completeness">88</div>
+            <div class="quality-label">数据完整性</div>
+        </div>
+        <div class="quality-card">
+            <div class="quality-score quality-excellent" id="accuracy">95</div>
+            <div class="quality-label">数据准确性</div>
+        </div>
+        <div class="quality-card">
+            <div class="quality-score quality-good" id="consistency">85</div>
+            <div class="quality-label">数据一致性</div>
+        </div>
+    </div>
+
+    <div class="chart-grid">
+        <div class="chart-card">
+            <div class="chart-title">质量评分趋势</div>
+            <div id="quality-trend" class="chart-container"></div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-title">质量分布</div>
+            <div id="quality-distribution" class="chart-container"></div>
+        </div>
+    </div>
+
+    <div class="quality-details">
+        <div class="details-title">详细质量指标</div>
+        <div class="quality-metrics" id="quality-metrics">
+            <!-- 动态生成质量指标 -->
+        </div>
+    </div>
+
+    <script>
+        // API 基地址
+        const params = new URLSearchParams(window.location.search);
+        const API_BASE = params.get('apiBase') || 'http://127.0.0.1:5000';
+
+        let qualityData = null;
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('load-btn').addEventListener('click', loadQualityData);
+            // 默认加载一次
+            loadQualityData();
+        });
+
+        async function loadQualityData() {
+            const loadBtn = document.getElementById('load-btn');
+            loadBtn.disabled = true;
+            loadBtn.textContent = '加载中...';
+
+            try {
+                const dimension = document.getElementById('dimension-select').value;
+                const timeRange = document.getElementById('time-range').value;
+
+                // 模拟数据质量数据
+                qualityData = generateMockQualityData(dimension, timeRange);
+
+                // 更新质量概览
+                updateQualityOverview(qualityData);
+
+                // 更新图表
+                updateCharts(qualityData);
+
+                // 更新详细指标
+                updateQualityMetrics(qualityData);
+
+            } catch (error) {
+                console.error('加载质量数据失败:', error);
+                showError('加载数据失败: ' + error.message);
+            } finally {
+                loadBtn.disabled = false;
+                loadBtn.textContent = '加载质量报告';
+            }
+        }
+
+        function generateMockQualityData(dimension, timeRange) {
+            const days = parseInt(timeRange);
+            const trendData = [];
+            const metrics = [
+                { name: '数据完整性', value: 88, status: 'good', description: '缺失数据比例' },
+                { name: '数据准确性', value: 95, status: 'excellent', description: '错误数据比例' },
+                { name: '数据一致性', value: 85, status: 'good', description: '不一致数据比例' },
+                { name: '数据时效性', value: 92, status: 'excellent', description: '延迟数据比例' },
+                { name: '数据有效性', value: 90, status: 'excellent', description: '无效数据比例' },
+                { name: '数据唯一性', value: 87, status: 'good', description: '重复数据比例' }
+            ];
+
+            // 生成趋势数据
+            for (let i = 0; i < days; i++) {
+                const date = new Date();
+                date.setDate(date.getDate() - (days - i - 1));
+                const dateStr = date.toISOString().split('T')[0];
+                
+                const baseScore = 90;
+                const variation = (Math.random() - 0.5) * 10;
+                const score = Math.max(0, Math.min(100, baseScore + variation));
+                
+                trendData.push({
+                    date: dateStr,
+                    score: Math.round(score * 100) / 100
+                });
+            }
+
+            const overallScore = Math.round(trendData.reduce((sum, d) => sum + d.score, 0) / trendData.length);
+            const completeness = Math.round(overallScore - 4 + Math.random() * 8);
+            const accuracy = Math.round(overallScore + 3 + Math.random() * 4);
+            const consistency = Math.round(overallScore - 7 + Math.random() * 6);
+
+            return {
+                dimension,
+                timeRange,
+                overallScore,
+                completeness,
+                accuracy,
+                consistency,
+                trendData,
+                metrics
+            };
+        }
+
+        function updateQualityOverview(data) {
+            document.getElementById('overall-score').textContent = data.overallScore;
+            document.getElementById('completeness').textContent = data.completeness;
+            document.getElementById('accuracy').textContent = data.accuracy;
+            document.getElementById('consistency').textContent = data.consistency;
+        }
+
+        function updateCharts(data) {
+            // 质量评分趋势
+            const trendChartData = {
+                legend: ['质量评分'],
+                xAxis: data.trendData.map(d => d.date),
+                series: [{
+                    name: '质量评分',
+                    type: 'line',
+                    data: data.trendData.map(d => d.score),
+                    smooth: true,
+                    itemStyle: { color: '#4f46e5' },
+                    areaStyle: {
+                        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                            { offset: 0, color: 'rgba(79, 70, 229, 0.3)' },
+                            { offset: 1, color: 'rgba(79, 70, 229, 0.1)' }
+                        ])
+                    }
+                }]
+            };
+            homdsCharts.createTrendChart('quality-trend', trendChartData);
+
+            // 质量分布
+            const distributionData = {
+                categories: ['优秀', '良好', '一般', '较差'],
+                series: [
+                    { value: 45, name: '优秀' },
+                    { value: 35, name: '良好' },
+                    { value: 15, name: '一般' },
+                    { value: 5, name: '较差' }
+                ]
+            };
+            homdsCharts.createKPIDashboard('quality-distribution', distributionData);
+        }
+
+        function updateQualityMetrics(data) {
+            const container = document.getElementById('quality-metrics');
+            container.innerHTML = '';
+
+            data.metrics.forEach(metric => {
+                const metricItem = document.createElement('div');
+                metricItem.className = 'metric-item';
+                
+                const statusClass = `status-${metric.status}`;
+                const statusText = metric.status === 'excellent' ? '优秀' : 
+                                 metric.status === 'good' ? '良好' : '较差';
+                
+                metricItem.innerHTML = `
+                    <div class="metric-name">${metric.name}</div>
+                    <div class="metric-value">${metric.value}%</div>
+                    <div class="metric-status ${statusClass}">${statusText} - ${metric.description}</div>
+                `;
+                container.appendChild(metricItem);
+            });
+        }
+
+        function showError(message) {
+            const chartGrid = document.querySelector('.chart-grid');
+            chartGrid.innerHTML = `<div class="error">${message}</div>`;
+        }
+    </script>
+</body>
+</html>

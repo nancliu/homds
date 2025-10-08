@@ -48,7 +48,7 @@ BEGIN
     ELSIF p_dimension = 'od' THEN
         v_base_table := 'baseline.baseflow_pattern_od';
         v_entity_col := 'CONCAT(origin_id, ''->'', destination_id)';  -- 组合键输出为entity_id
-        v_time_expr := 'avg_travel_time';
+        v_time_expr := 'avg_travel_time/60.0';  -- baseline为秒，KPI统一换算为分钟
         v_speed_expr := 'NULL::numeric';
         v_flow_expr := 'mean';
         v_batch_col := 'batch_id';

@@ -233,24 +233,142 @@
             </div>
         </div>
 
-        <!-- 独立分析维度 -->
+        <!-- v0.8.0 新增功能 -->
         <div class="independent-section">
-            <h2 class="section-title">📊 独立分析维度</h2>
+            <h2 class="section-title">🎯 v0.8.0 趋势监测系统</h2>
             <div class="card-grid">
-                <div class="card" onclick="window.location.href='../baseline/batch_history.html'">
+                <div class="card" onclick="window.location.href='kpi_dashboard.html'">
                     <div class="card-header">
-                        <span class="card-icon">📅</span>
-                        <span class="card-title">批次历程</span>
+                        <span class="card-icon">📊</span>
+                        <span class="card-title">KPI 总览</span>
                     </div>
                     <div class="card-stats">
                         <div class="stat">
-                            <div class="stat-value">14</div>
-                            <div class="stat-label">历史批次</div>
+                            <div class="stat-value">4</div>
+                            <div class="stat-label">监测维度</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-value">12</div>
+                            <div class="stat-label">KPI指标</div>
                         </div>
                     </div>
-                    <a href="../baseline/batch_history.html" class="card-link">查看历程 →</a>
+                    <p style="color: #666; font-size: 0.9em;">
+                        <span class="status-indicator"></span>综合仪表盘 | 实时监测
+                    </p>
+                    <a href="kpi_dashboard.html" class="card-link">查看详情 →</a>
                 </div>
 
+                <div class="card" onclick="window.location.href='kpi_trend.html'">
+                    <div class="card-header">
+                        <span class="card-icon">📈</span>
+                        <span class="card-title">趋势分析</span>
+                    </div>
+                    <div class="card-stats">
+                        <div class="stat">
+                            <div class="stat-value">30</div>
+                            <div class="stat-label">天趋势</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-value">Z-Score</div>
+                            <div class="stat-label">检测方法</div>
+                        </div>
+                    </div>
+                    <p style="color: #666; font-size: 0.9em;">
+                        <span class="status-indicator"></span>时间序列 | 异常检测
+                    </p>
+                    <a href="kpi_trend.html" class="card-link">查看详情 →</a>
+                </div>
+
+                <div class="card" onclick="window.location.href='kpi_comparison.html'">
+                    <div class="card-header">
+                        <span class="card-icon">🔄</span>
+                        <span class="card-title">批次对比</span>
+                    </div>
+                    <div class="card-stats">
+                        <div class="stat">
+                            <div class="stat-value">5</div>
+                            <div class="stat-label">对比批次</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-value">雷达图</div>
+                            <div class="stat-label">可视化</div>
+                        </div>
+                    </div>
+                    <p style="color: #666; font-size: 0.9em;">
+                        <span class="status-indicator"></span>多维度 | 对比分析
+                    </p>
+                    <a href="kpi_comparison.html" class="card-link">查看详情 →</a>
+                </div>
+
+                <div class="card" onclick="window.location.href='driver_analysis.html'">
+                    <div class="card-header">
+                        <span class="card-icon">🔍</span>
+                        <span class="card-title">驱动因素</span>
+                    </div>
+                    <div class="card-stats">
+                        <div class="stat">
+                            <div class="stat-value">6</div>
+                            <div class="stat-label">驱动因子</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-value">旭日图</div>
+                            <div class="stat-label">可视化</div>
+                        </div>
+                    </div>
+                    <p style="color: #666; font-size: 0.9em;">
+                        <span class="status-indicator"></span>归因分析 | 根因定位
+                    </p>
+                    <a href="driver_analysis.html" class="card-link">查看详情 →</a>
+                </div>
+
+                <div class="card" onclick="window.location.href='weekly_pattern.html'">
+                    <div class="card-header">
+                        <span class="card-icon">📅</span>
+                        <span class="card-title">周模式</span>
+                    </div>
+                    <div class="card-stats">
+                        <div class="stat">
+                            <div class="stat-value">7×24</div>
+                            <div class="stat-label">时段矩阵</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-value">热力图</div>
+                            <div class="stat-label">可视化</div>
+                        </div>
+                    </div>
+                    <p style="color: #666; font-size: 0.9em;">
+                        <span class="status-indicator"></span>时段特征 | 模式识别
+                    </p>
+                    <a href="weekly_pattern.html" class="card-link">查看详情 →</a>
+                </div>
+
+                <div class="card" onclick="window.location.href='data_quality.html'">
+                    <div class="card-header">
+                        <span class="card-icon">🔍</span>
+                        <span class="card-title">数据质量</span>
+                    </div>
+                    <div class="card-stats">
+                        <div class="stat">
+                            <div class="stat-value">92%</div>
+                            <div class="stat-label">质量评分</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-value">6</div>
+                            <div class="stat-label">质量指标</div>
+                        </div>
+                    </div>
+                    <p style="color: #666; font-size: 0.9em;">
+                        <span class="status-indicator"></span>质量评估 | 完整性检查
+                    </p>
+                    <a href="data_quality.html" class="card-link">查看详情 →</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 传统分析维度 -->
+        <div class="independent-section">
+            <h2 class="section-title">📊 传统分析维度</h2>
+            <div class="card-grid">
                 <div class="card" onclick="window.location.href='batch_analysis.html'">
                     <div class="card-header">
                         <span class="card-icon">📊</span>
@@ -271,8 +389,8 @@
         </div>
 
         <div class="footer">
-            <p>HOMDS v0.7.0 | 基于真实门架数据的多维度并行聚合架构</p>
-            <p style="margin-top: 10px;">Last Updated: 2025-10-05 | Data: 14 Batches | Coverage: 228 Gantries (100%)</p>
+            <p>HOMDS v0.8.0 | 历史批次KPI分析与趋势监测系统</p>
+            <p style="margin-top: 10px;">Last Updated: 2025-10-09 | Data: 24 Batches | Coverage: 228 Gantries (100%) | Trend Detection: Active</p>
         </div>
     </div>
 
