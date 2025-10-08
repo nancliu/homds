@@ -31,7 +31,7 @@ baseline schema 存储基准流量模式数据，用于高速公路路网仿真�
 | is_latest     | BOOLEAN      | 是否最新批次   |
 | remark        | VARCHAR(200) | 备注           |
 
-**数据规模**: 13 条
+**数据规模**: 63 条
 
 ---
 
@@ -67,7 +67,7 @@ baseline schema 存储基准流量模式数据，用于高速公路路网仿真�
 | avg_duration      | NUMERIC(10,2) | 平均行程时间（秒）  |
 | distance_km       | NUMERIC(10,2) | 距离（公里）        |
 
-**数据规模**: 158,526 条
+**数据规模**: 180,934 条
 **索引**:
 
 - 主键索引：(gantry_id, pattern_type, hour, batch_id)
@@ -111,7 +111,7 @@ baseline schema 存储基准流量模式数据，用于高速公路路网仿真�
 | truck_ratio         | NUMERIC(6,4)  | 货车占比            |
 | update_time         | TIMESTAMP     | 更新时间            |
 
-**数据规模**: 4,860,907 条（最大的数据表）
+**数据规模**: 2,220,272 条
 **索引**:
 
 - 主键索引：(origin_id, destination_id, pattern_type, hour, batch_id)
@@ -144,7 +144,7 @@ baseline schema 存储基准流量模式数据，用于高速公路路网仿真�
 | truck_ratio       | NUMERIC(6,4)  | 货车占比              |
 | update_time       | TIMESTAMP     | 更新时间              |
 
-**数据规模**: 58,173 条
+**数据规模**: 111,900 条
 **索引**:
 
 - 主键索引：(square_code, pattern_type, hour, batch_id)
@@ -177,7 +177,7 @@ baseline schema 存储基准流量模式数据，用于高速公路路网仿真�
 | truck_ratio       | NUMERIC(6,4)  | 货车占比              |
 | update_time       | TIMESTAMP     | 更新时间              |
 
-**数据规模**: 57,901 条
+**数据规模**: 113,777 条
 **索引**:
 
 - 主键索引：(square_code, pattern_type, hour, batch_id)
@@ -189,12 +189,12 @@ baseline schema 存储基准流量模式数据，用于高速公路路网仿真�
 
 | 表名                            | 记录数              | 主要用途                 |
 | ------------------------------- | ------------------- | ------------------------ |
-| baseflow_batch_stat             | 13                  | 批次元数据管理           |
-| baseflow_pattern_gantry         | 158,526             | 门架点位流量模式         |
-| baseflow_pattern_od             | 4,860,907           | OD对流量模式（核心数据） |
-| baseflow_pattern_tollsquare_off | 58,173              | 收费广场驶离流量模式     |
-| baseflow_pattern_tollsquare_on  | 57,901              | 收费广场驶入流量模式     |
-| **总计**                  | **5,135,520** | -                        |
+| baseflow_batch_stat             | 63                  | 批次元数据管理           |
+| baseflow_pattern_gantry         | 180,934             | 门架点位流量模式         |
+| baseflow_pattern_od             | 2,220,272           | OD对流量模式（核心数据） |
+| baseflow_pattern_tollsquare_off | 111,900             | 收费广场驶离流量模式     |
+| baseflow_pattern_tollsquare_on  | 113,777             | 收费广场驶入流量模式     |
+| **总计**                  | **2,626,946** | -                        |
 
 ## 使用场景
 

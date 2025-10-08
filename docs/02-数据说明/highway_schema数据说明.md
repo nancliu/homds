@@ -919,3 +919,179 @@ ORDER BY od_type_combination, pattern_type;
 **文档维护者**: HOMDS开发团队
 **最后更新**: 2025-10-03
 **联系方式**: 参见项目 README.md
+
+---
+
+## 11. v0.8.0 升级：Highway 表清单与状态
+
+以下根据实际数据库内 `highway` schema 的表清单（估算行数）与《v0.8.0升级方案》进行对照，给出各表在 v0.8.0 Phase1 的处置建议：
+
+### 11.1 表状态矩阵（核心 + 辅助）
+
+| 表名 | 估算行数 | 状态 | 说明 |
+|------|---------:|------|------|
+| `batch_kpi_summary` | 182,922 | 保留（核心） | v0.8.0 核心批次KPI结果表，4维度×4模式；统一KPI入口 |
+| `weekly_pattern_kpi` | 100,526 | 保留（核心） | 周模式KPI（Mon~Sun），支撑周模式系数等派生指标 |
+| `truck_impact_analysis` | 182,922 | 保留（核心） | 货车影响量化（协方差、贡献度等） |
+| `historical_baseline` | N/A | 保留（核心） | 3个月滚动基线与阈值（μ±2σ），趋势检测输入 |
+| `kpi_trend_alert` | N/A | 保留（核心） | 趋势预警记录，含偏离σ与告警等级 |
+| `route_code_mapping` | N/A | 保留（基础） | 路线编码映射（DIM→Baseline），生产依赖 |
+| `baseline_metadata` | 13 | 保留（基础） | 批次元数据与规模统计，视图 `v_baseline_summary` 的基础 |
+| `kpi_od_summary` | 649,942 | 建议合并/过渡 | 与 `batch_kpi_summary` 职责重叠，建议统一出口到 batch_kpi_summary 或改为视图 |
+| `kpi_tollsquare_summary` | 2,326 | 建议合并/过渡 | 同上（收费广场口径），建议统一或下沉为物化视图 |
+| `anomaly_summary` | 22,974 | 建议保留（辅助） | 异常小时聚合的中间结果，供热点视图 `v_anomaly_hotspots` 使用 |
+| `batch_baseline_overview` | 14 | 保留（辅助） | 批次级Baseline概览统计（轻量） |
+| `batch_dwd_overview` | 112 | 保留（辅助） | 批次级DWD输入概览（监控） |
+| `batch_trends` | N/A | 建议废弃/迁移 | 与趋势预警功能重叠，统一迁移到 `kpi_trend_alert`/相关函数 |
+| `batch_quality_score` | N/A | 建议废弃/迁移 | 质量评分建议迁移到方案内的 `baseline_quality_report`（本库未见，计划新增） |
+| `batch_quality_summary` | N/A | 建议废弃/迁移 | 同上，迁移到质量报告表/视图体系 |
+| `batch_analysis_gantry` | N/A | 建议归档 | 临时/分析产物，后续以视图/物化视图替代 |
+| `batch_analysis_od` | N/A | 建议归档 | 同上 |
+| `batch_analysis_tollsquare_on` | N/A | 建议归档 | 同上 |
+| `batch_analysis_tollsquare_off` | N/A | 建议归档 | 同上 |
+| `entity_distance` | N/A | 保留（辅助） | 实体间距离缓存（若存在），供速度/时耗换算 |
+| `od_route_distance` | 3,000 | 保留（辅助） | OD距离（SUMO/时间法混合），被 `v_od_distance_hybrid` 使用 |
+
+说明：
+- N/A 表示系统估算行数不可用或目前为空表；不影响结构与状态判断。
+- “建议合并/过渡”：建议将字段与口径对齐 `batch_kpi_summary`，中期改造为视图或物化视图。
+- “建议废弃/迁移/归档”：不立即删除，先冻结写入并由新表/函数/视图替代，确保查询链路平滑切换。
+
+### 11.2 视图（参考）
+
+- `v_anomaly_hotspots`：基于 `anomaly_summary` 的异常热点打分聚合。
+- `v_baseline_summary`：汇总 `baseline_metadata` 与 `baseline.baseflow_batch_stat`，输出批次级摘要。
+- `v_top3000_od_pairs` / `v_od_distance_hybrid`：OD优先级与距离融合视图，服务于OD分析与速度/拥堵指标推导。
+- `v_route_code_mapping_summary`：路线映射汇总视图。
+
+### 11.3 与升级方案的差异与待办
+
+- 方案中的 `baseline_quality_report`、质量检查与修复函数目前未见实际建表；待 Phase1/2 落地后补充（不影响KPI主链路）。
+- `kpi_od_summary`、`kpi_tollsquare_summary` 等历史汇总表建议逐步并入 `batch_kpi_summary` 统一出口，减少多口径。
+- 趋势相关中间表（如 `batch_trends`）统一迁移到 `historical_baseline` + `kpi_trend_alert` + 检测函数的组合。
+
+### 11.4 查询示例（行数/结构）
+
+仅示例结构/规模查询，避免拉取实际数据：
+
+```sql
+-- 列出highway全部表与估算行数
+SELECT n.nspname AS schema_name,
+       c.relname AS table_name,
+       c.reltuples::bigint AS est_rows
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'highway' AND c.relkind = 'r'
+ORDER BY c.relname;
+
+-- 查看指定表的列（不返回数据）
+SELECT column_name, data_type, character_maximum_length
+FROM information_schema.columns
+WHERE table_schema='highway' AND table_name='batch_kpi_summary'
+ORDER BY ordinal_position;
+```
+
+### 11.5 表结构与字段说明（v0.8.0 重点）
+
+以下字段清单依据当前升级方案与现有脚本约定汇总，供开发与数据消费参考（不含数据行）。
+
+#### 11.5.1 `highway.batch_kpi_summary`
+
+- 主键：`(batch_id, dimension, entity_id, pattern_type)`
+- 关键字段：
+  - `batch_id`：批次ID（周窗口）
+  - `dimension`：维度（gantry|tollsquare_entry|tollsquare_exit|od）
+  - `entity_id`：实体标识（如门架ID/收费广场编码/OD键）
+  - `pattern_type`：模式（workday|weekend|holiday_free|holiday_nofree）
+  - 时间类（分钟，OD/门架近似）：`mtt_mean`, `mtt_std`, `tt50`, `tt85`, `tt95`
+  - 速度类（km/h，门架）：`speed_mean`, `speed_std`, `free_flow_speed`
+  - 流量类（veh/h）：`flow_mean`, `flow_p85`, `flow_p95`
+  - 通行能力：`throughput_total`（veh），`estimated_capacity`（veh/h），`capacity_utilization`（%），`congestion_hours`
+  - 衍生：`speed_volatility_index`, `peak_dispersion`, `capacity_redundancy`
+  - 元数据：`sample_count`, `data_completeness`, `created_at`
+
+#### 11.5.2 `highway.weekly_pattern_kpi`
+
+- 主键：`(batch_id, dimension, entity_id)`
+- 关键字段：
+  - `monday_mtt` ~ `sunday_mtt`：分日MTT
+  - `monday_flow` ~ `sunday_flow`：分日流量均值
+  - 周模式指标：`weekly_pattern_coef`, `weekday_weekend_ratio`, `friday_premium`
+  - `created_at`
+
+#### 11.5.3 `highway.truck_impact_analysis`
+
+- 主键：`(batch_id, dimension, entity_id, pattern_type)`
+- 关键字段：
+  - 货车比例统计：`truck_ratio_mean`, `truck_ratio_std`, `truck_ratio_peak`
+  - 影响量化：`truck_mtt_contribution`, `truck_speed_penalty`
+  - 协方差/相关：`cov_truck_mtt`, `corr_truck_mtt`
+  - `created_at`
+
+#### 11.5.4 `highway.historical_baseline`
+
+- 主键：`(dimension, entity_id, pattern_type)`
+- 关键字段：
+  - 均值/标准差：`mtt_baseline_mean`, `mtt_baseline_std`, `speed_baseline_mean`, `speed_baseline_std`, `flow_baseline_mean`, `flow_baseline_std`
+  - 阈值：`mtt_upper_threshold`, `mtt_lower_threshold`, `speed_upper_threshold`, `speed_lower_threshold`, `flow_upper_threshold`, `flow_lower_threshold`
+  - 元数据：`baseline_batch_ids`（TEXT[]），`baseline_batch_count`，`baseline_start_date`，`baseline_end_date`，`baseline_updated_at`
+
+#### 11.5.5 `highway.kpi_trend_alert`
+
+- 主键：`alert_id`（自增）
+- 关键字段：
+  - 关联：`batch_id`, `dimension`, `entity_id`, `pattern_type`, `kpi_name`
+  - 当前与基线：`current_value`, `baseline_mean`, `baseline_std`, `deviation_value`, `deviation_sigma`
+  - 趋势与级别：`trend_direction`, `alert_level`, `consecutive_batches`
+  - 归因：`primary_driver`, `driver_contribution_pct`, `secondary_driver`
+  - `alert_message`, `created_at`
+
+#### 11.5.6 `highway.route_code_mapping`
+
+- 主键：`(dim_route_code, baseline_code_prefix)`
+- 字段：`dim_route_code`, `baseline_code_prefix`, `mapping_type`, `notes`, `verified`, `created_at`, `updated_at`
+
+#### 11.5.7 `highway.baseline_metadata`
+
+- 主键：`baseline_batch_id`
+- 字段：
+  - 时间：`baseline_start_time`, `baseline_end_time`, `highway_process_time`
+  - 处理：`highway_process_status`, `is_latest_batch`（可由关联得到）
+  - 规模：`gantry_records`, `tollsquare_entry_records`, `tollsquare_exit_records`, `od_records`, `facility_records`, `network_records`, `od_pairs`, `total_records`
+  - 质量：`data_quality_score`, `missing_holiday_free_count`
+  - 维护：`created_at`, `updated_at`
+
+#### 11.5.8 `highway.anomaly_summary`
+
+- 用途：异常小时聚合汇总（被 `v_anomaly_hotspots` 使用）
+- 常见字段：`batch_id`, `unit_type`, `unit_id`, `pattern_type`, `anomaly_level`, `severe_anomaly_hours`, `high_anomaly_hours`, `low_anomaly_hours`, `max_z_score`, `min_z_score`, `total_hours`
+
+#### 11.5.9 `highway.kpi_od_summary`
+
+- 用途：OD口径KPI汇总（建议过渡至 `batch_kpi_summary`）
+- 常见字段：`batch_id`, `origin_id`, `destination_id`, `pattern_type`, `mtt_mean`, `flow_mean`, 以及与OD分析相关的派生统计
+
+#### 11.5.10 `highway.kpi_tollsquare_summary`
+
+- 用途：收费广场口径KPI汇总（建议过渡至 `batch_kpi_summary`）
+- 常见字段：`batch_id`, `square_code`, `direction`（entry/exit）, `pattern_type`, `flow_mean`, `flow_p85`, 车型占比等
+
+#### 11.5.11 `highway.batch_baseline_overview`
+
+- 用途：批次级Baseline摘要（轻量）
+- 常见字段：`baseline_batch_id`, 各维度记录数、覆盖率、是否最新批次标记等
+
+#### 11.5.12 `highway.batch_dwd_overview`
+
+- 用途：输入侧DWD批次与供给质量监控
+- 常见字段：`batch_id`, 数据量、门架/收费场站覆盖、关键字段缺失计数等
+
+#### 11.5.13 `highway.od_route_distance`
+
+- 主键：可为 `(origin_id, destination_id)` 或包含优先级字段
+- 字段：`origin_id`, `destination_id`, `sumo_distance_km`, `time_based_distance_km`, `distance_source`, `sumo_edge_count`, `sumo_edges`, `sumo_coverage_pct`, `sumo_calculated_at`, `time_based_calculated_at`, `updated_at`, `is_top_3000`, `priority_rank`
+
+#### 11.5.14 `highway.entity_distance`
+
+- 用途：实体（门架/节点/广场）距离缓存，支撑速度/时耗换算
+- 字段：实体A/B标识、类型、距离（km）、来源、更新时间等
