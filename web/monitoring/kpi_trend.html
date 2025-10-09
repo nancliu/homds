@@ -7,6 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
     <script src="../js/chart-utils.js"></script>
+    <script src="../js/api-client.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -153,6 +154,14 @@
             </select>
         </div>
         <div class="control-group">
+            <label>时间模式:</label>
+            <select id="pattern-select">
+                <option value="workday" selected>工作日</option>
+                <option value="weekend">周末</option>
+                <option value="all">全部</option>
+            </select>
+        </div>
+        <div class="control-group">
             <label>时间范围:</label>
             <select id="time-range">
                 <option value="7">最近7天</option>
@@ -221,84 +230,71 @@
                 const dimension = document.getElementById('dimension-select').value;
                 const kpi = document.getElementById('kpi-select').value;
                 const entityId = document.getElementById('entity-input').value;
+                const patternType = document.getElementById('pattern-select').value;
 
-                // 模拟趋势数据（实际应从API获取）
-                const trendData = generateMockTrendData(dimension, kpi);
-                currentData = trendData;
+                if (!entityId) {
+                    throw new Error('请输入实体ID');
+                }
 
-                // 更新统计信息
-                updateStats(trendData);
+                // 显示加载状态
+                loadingManager.show('trend-chart', '正在加载趋势数据...');
 
-                // 更新图表
-                updateCharts(trendData);
+                // 获取趋势数据
+                const response = await apiClient.getKPITrend({
+                    entity_id: entityId,
+                    dimension: dimension,
+                    pattern_type: patternType,
+                    kpi_name: kpi,
+                    limit: 16
+                });
+
+                if (response.code === 0) {
+                    const data = response.data;
+                    currentData = data;
+
+                    // 更新统计信息
+                    updateStats(data);
+
+                    // 更新图表
+                    updateCharts(data);
+                } else {
+                    throw new Error(response.message || '获取趋势数据失败');
+                }
 
             } catch (error) {
                 console.error('加载趋势数据失败:', error);
-                showError('加载数据失败: ' + error.message);
+                ErrorHandler.log(error, 'KPI Trend');
+                ErrorHandler.show('trend-chart', error, '加载趋势数据失败');
             } finally {
                 loadBtn.disabled = false;
                 loadBtn.textContent = '加载趋势';
+                loadingManager.hide('trend-chart');
             }
-        }
-
-        function generateMockTrendData(dimension, kpi) {
-            const days = 30;
-            const data = [];
-            const baseline = 80;
-            const std = 10;
-
-            for (let i = 0; i < days; i++) {
-                const date = new Date();
-                date.setDate(date.getDate() - (days - i - 1));
-                const dateStr = date.toISOString().split('T')[0];
-
-                // 模拟数据波动
-                const randomFactor = (Math.random() - 0.5) * 2;
-                const value = baseline + randomFactor * std + Math.sin(i * 0.2) * 5;
-                
-                data.push({
-                    date: dateStr,
-                    value: Math.round(value * 100) / 100,
-                    baseline: baseline,
-                    alert: Math.abs(value - baseline) > std * 2
-                });
-            }
-
-            const currentValue = data[data.length - 1].value;
-            const baselineValue = baseline;
-            const deviation = currentValue - baselineValue;
-            const zScore = deviation / std;
-
-            return {
-                dimension,
-                kpi,
-                data,
-                stats: {
-                    current: currentValue,
-                    baseline: baselineValue,
-                    deviation: deviation,
-                    zScore: zScore
-                }
-            };
         }
 
         function updateStats(data) {
-            document.getElementById('current-value').textContent = data.stats.current.toFixed(2);
-            document.getElementById('baseline-value').textContent = data.stats.baseline.toFixed(2);
-            document.getElementById('deviation-value').textContent = data.stats.deviation.toFixed(2);
-            document.getElementById('z-score').textContent = data.stats.zScore.toFixed(2);
+            const currentValue = data.trend_data?.[0]?.current_value || 0;
+            const baselineMean = data.baseline?.baseline_mean || 0;
+            const baselineStd = data.baseline?.baseline_std || 1;
+            const deviation = currentValue - baselineMean;
+            const zScore = baselineStd > 0 ? deviation / baselineStd : 0;
+
+            document.getElementById('current-value').textContent = currentValue.toFixed(2);
+            document.getElementById('baseline-value').textContent = baselineMean.toFixed(2);
+            document.getElementById('deviation-value').textContent = deviation.toFixed(2);
+            document.getElementById('z-score').textContent = zScore.toFixed(2);
         }
 
         function updateCharts(data) {
             // 趋势图
             const trendChartData = {
-                legend: [data.kpi, '基线值'],
-                xAxis: data.data.map(d => d.date),
+                legend: [data.kpi_name, '基线值', '上限', '下限'],
+                xAxis: data.trend_data?.map(d => d.batch_id) || [],
                 series: [
                     {
-                        name: data.kpi,
+                        name: data.kpi_name,
                         type: 'line',
-                        data: data.data.map(d => d.value),
+                        data: data.trend_data?.map(d => d.current_value) || [],
                         smooth: true,
                         itemStyle: { color: '#667eea' },
                         lineStyle: { width: 3 }
@@ -306,10 +302,26 @@
                     {
                         name: '基线值',
                         type: 'line',
-                        data: data.data.map(d => d.baseline),
+                        data: data.trend_data?.map(() => data.baseline?.baseline_mean) || [],
                         smooth: true,
                         itemStyle: { color: '#e74c3c' },
                         lineStyle: { width: 2, type: 'dashed' }
+                    },
+                    {
+                        name: '上限',
+                        type: 'line',
+                        data: data.trend_data?.map(() => data.baseline?.upper_threshold) || [],
+                        lineStyle: { type: 'dotted', color: '#e74c3c' },
+                        areaStyle: {
+                            color: 'rgba(231, 76, 60, 0.1)',
+                            origin: 'start'
+                        }
+                    },
+                    {
+                        name: '下限',
+                        type: 'line',
+                        data: data.trend_data?.map(() => data.baseline?.lower_threshold) || [],
+                        lineStyle: { type: 'dotted', color: '#27ae60' }
                     }
                 ]
             };
@@ -319,9 +331,9 @@
             const alertData = {
                 categories: ['正常', '预警', '异常'],
                 series: [
-                    { value: data.data.filter(d => !d.alert).length, name: '正常' },
-                    { value: data.data.filter(d => d.alert && Math.abs(d.value - d.baseline) < 3 * 10).length, name: '预警' },
-                    { value: data.data.filter(d => d.alert && Math.abs(d.value - d.baseline) >= 3 * 10).length, name: '异常' }
+                    { value: data.alerts?.filter(a => a.alert_level === 'normal').length || 0, name: '正常' },
+                    { value: data.alerts?.filter(a => a.alert_level === 'warning').length || 0, name: '预警' },
+                    { value: data.alerts?.filter(a => a.alert_level === 'critical').length || 0, name: '异常' }
                 ]
             };
             homdsCharts.createKPIDashboard('alert-chart', alertData);

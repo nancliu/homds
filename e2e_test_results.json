@@ -1,0 +1,46 @@
+{
+  "api_results": {
+    "KPI仪表板": {
+      "status": "success",
+      "data_count": 5
+    },
+    "KPI趋势": {
+      "status": "success",
+      "data_count": "N/A"
+    },
+    "周模式": {
+      "status": "success",
+      "data_count": "N/A"
+    },
+    "数据质量": {
+      "status": "success",
+      "data_count": "N/A"
+    },
+    "实体列表": {
+      "status": "success",
+      "data_count": "N/A"
+    }
+  },
+  "frontend_results": {
+    "kpi_dashboard.html": {
+      "status": "exists",
+      "size": 13812
+    },
+    "kpi_trend.html": {
+      "status": "exists",
+      "size": 14140
+    },
+    "api_test.html": {
+      "status": "exists",
+      "size": 18124
+    }
+  },
+  "data_quality": {
+    "total_entities": 477,
+    "avg_speed": 79.72,
+    "avg_flow": 140.21,
+    "completeness": 91.0,
+    "sample_records": 100
+  },
+  "overall_score": 100.0
+}

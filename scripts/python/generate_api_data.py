@@ -48,10 +48,9 @@ def generate_overview_data():
     # 统计数据
     cur.execute("""
         SELECT
-            (SELECT COUNT(*) FROM highway.gantry_to_edge_mapping) as gantry_count,
-            (SELECT COUNT(DISTINCT unit_id) FROM highway.baseline_node_aggregated) as node_count,
-            (SELECT COUNT(DISTINCT facility_id) FROM highway.baseline_facility_aggregated) as facility_count,
-            (SELECT COUNT(DISTINCT network_id) FROM highway.baseline_network_aggregated) as network_count,
+            (SELECT COUNT(*) FROM highway.baseline_gantry_aggregated) as gantry_count,
+            (SELECT COUNT(DISTINCT batch_id) FROM highway.baseline_gantry_aggregated) as batch_count,
+            (SELECT COUNT(DISTINCT route_code) FROM highway.baseline_gantry_aggregated) as route_count,
             CURRENT_TIMESTAMP as last_update
     """)
     stats = cur.fetchone()
@@ -93,157 +92,6 @@ def generate_overview_data():
     }
 
     save_json(data, 'overview.json')
-
-def generate_nodes_data():
-    """生成节点数据"""
-    conn = get_db_connection()
-    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-
-    # 节点列表
-    cur.execute("""
-        SELECT DISTINCT
-            unit_id,
-            MAX(avg_vc_ratio) as max_vc_ratio,
-            MIN(avg_speed) as min_speed,
-            MAX(baseline_los) as worst_los
-        FROM highway.baseline_node_aggregated
-        GROUP BY unit_id
-        ORDER BY max_vc_ratio DESC
-        LIMIT 100
-    """)
-    nodes_list = cur.fetchall()
-
-    # 瓶颈节点
-    cur.execute("""
-        SELECT
-            unit_id,
-            pattern_type,
-            time_period,
-            avg_speed,
-            avg_volume,
-            avg_vc_ratio,
-            baseline_los
-        FROM highway.baseline_node_aggregated
-        WHERE avg_vc_ratio >= 0.9 OR avg_speed <= 60
-        ORDER BY avg_vc_ratio DESC
-        LIMIT 50
-    """)
-    bottlenecks = cur.fetchall()
-
-    # 节点排名（按V/C比）
-    cur.execute("""
-        SELECT
-            unit_id,
-            pattern_type,
-            time_period,
-            avg_speed,
-            avg_volume,
-            avg_vc_ratio,
-            baseline_los
-        FROM highway.baseline_node_aggregated
-        ORDER BY avg_vc_ratio DESC
-        LIMIT 20
-    """)
-    ranking = cur.fetchall()
-
-    cur.close()
-    conn.close()
-
-    data = {
-        'code': 200,
-        'message': 'success',
-        'data': {
-            'list': [dict(row) for row in nodes_list],
-            'bottlenecks': [dict(row) for row in bottlenecks],
-            'ranking': [dict(row) for row in ranking]
-        },
-        'timestamp': datetime.now().isoformat()
-    }
-
-    save_json(data, 'nodes.json')
-
-def generate_facilities_data():
-    """生成设施数据"""
-    conn = get_db_connection()
-    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-
-    # 设施列表
-    cur.execute("""
-        SELECT DISTINCT
-            facility_id,
-            facility_type,
-            MAX(avg_vc_ratio) as max_vc_ratio,
-            MIN(avg_speed) as min_speed
-        FROM highway.baseline_facility_aggregated
-        GROUP BY facility_id, facility_type
-        ORDER BY max_vc_ratio DESC
-        LIMIT 50
-    """)
-    facilities_list = cur.fetchall()
-
-    # 设施类型统计
-    cur.execute("""
-        SELECT DISTINCT facility_type, COUNT(*) as count
-        FROM highway.baseline_facility_aggregated
-        GROUP BY facility_type
-    """)
-    facility_types = cur.fetchall()
-
-    cur.close()
-    conn.close()
-
-    data = {
-        'code': 200,
-        'message': 'success',
-        'data': {
-            'list': [dict(row) for row in facilities_list],
-            'types': [dict(row) for row in facility_types]
-        },
-        'timestamp': datetime.now().isoformat()
-    }
-
-    save_json(data, 'facilities.json')
-
-def generate_network_data():
-    """生成路网数据"""
-    conn = get_db_connection()
-    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-
-    # 路网性能
-    cur.execute("""
-        SELECT *
-        FROM highway.baseline_network_aggregated
-        ORDER BY pattern_type, time_period
-    """)
-    network_performance = cur.fetchall()
-
-    # 路网汇总
-    cur.execute("""
-        SELECT
-            network_id,
-            pattern_type,
-            AVG(avg_speed) as overall_avg_speed,
-            AVG(avg_vc_ratio) as overall_avg_vc_ratio,
-            MAX(peak_hour_vc_ratio) as max_vc_ratio
-        FROM highway.baseline_network_aggregated
-        GROUP BY network_id, pattern_type
-    """)
-    network_summary = cur.fetchall()
-
-    cur.close()
-    conn.close()
-
-    data = {
-        'code': 200,
-        'message': 'success',
-        'data': {
-            'performance': [dict(row) for row in network_performance],
-            'summary': [dict(row) for row in network_summary]
-        },
-        'timestamp': datetime.now().isoformat()
-    }
-
-    save_json(data, 'network.json')
 
 def generate_risk_data():
     """生成风险评估数据"""
@@ -325,14 +173,11 @@ def main():
 
     try:
         generate_overview_data()
-        generate_nodes_data()
-        generate_facilities_data()
-        generate_network_data()
         generate_risk_data()
         generate_recommendations_data()
 
         print(f"\n✅ 所有API数据已生成到: {OUTPUT_DIR.absolute()}")
-        print(f"共生成 6 个JSON文件")
+        print(f"共生成 3 个JSON文件")
 
     except Exception as e:
         print(f"\n❌ 生成失败: {e}")

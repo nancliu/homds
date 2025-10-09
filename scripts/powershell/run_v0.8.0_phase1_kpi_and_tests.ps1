@@ -56,7 +56,7 @@ $phase2A = @(
     'sql/01_schema/04_create_route_baseline_table.sql',
     'sql/01_schema/04_create_section_baseline_table.sql',
     'sql/01_schema/04_create_demonstration_baseline_table.sql',
-    'sql/01_schema/05_create_multidim_aggregation_functions.sql'
+    # 'sql/01_schema/05_create_multidim_aggregation_functions.sql'  # ❌ 已删除（不再使用）
 )
 foreach ($f in $phase2A) { Invoke-SqlFile -RelativePath $f }
 

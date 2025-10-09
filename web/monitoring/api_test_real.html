@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API测试 - HOMDS v0.8.0</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .loading { background-color: #fff3cd; border-color: #ffeaa7; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 3px; overflow-x: auto; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 3px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+    <h1>HOMDS v0.8.0 API测试页面</h1>
+    
+    <div class="test-section">
+        <h2>API连接测试</h2>
+        <button onclick="testAPIHealth()">测试API健康检查</button>
+        <div id="health-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>KPI仪表板数据测试</h2>
+        <button onclick="testKPIDashboard()">测试KPI仪表板API</button>
+        <div id="dashboard-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>KPI趋势数据测试</h2>
+        <button onclick="testKPITrend()">测试KPI趋势API</button>
+        <div id="trend-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>数据质量测试</h2>
+        <button onclick="testDataQuality()">测试数据质量API</button>
+        <div id="quality-result"></div>
+    </div>
+
+    <script src="../js/api-client.js"></script>
+    <script>
+        const apiClient = new APIClient('http://127.0.0.1:5000/api');
+        
+        function showResult(elementId, success, message, data = null) {
+            const element = document.getElementById(elementId);
+            element.className = `test-section ${success ? 'success' : 'error'}`;
+            element.innerHTML = `
+                <h3>${success ? '✅ 成功' : '❌ 失败'}</h3>
+                <p><strong>消息:</strong> ${message}</p>
+                ${data ? `<pre>${JSON.stringify(data, null, 2)}</pre>` : ''}
+            `;
+        }
+        
+        function showLoading(elementId, message) {
+            const element = document.getElementById(elementId);
+            element.className = 'test-section loading';
+            element.innerHTML = `<h3>⏳ 加载中...</h3><p>${message}</p>`;
+        }
+        
+        async function testAPIHealth() {
+            showLoading('health-result', '正在测试API健康检查...');
+            try {
+                const response = await fetch('http://127.0.0.1:5000/health');
+                const data = await response.json();
+                if (response.ok) {
+                    showResult('health-result', true, 'API服务正常运行', data);
+                } else {
+                    showResult('health-result', false, `API服务异常: ${response.status}`);
+                }
+            } catch (error) {
+                showResult('health-result', false, `连接失败: ${error.message}`);
+            }
+        }
+        
+        async function testKPIDashboard() {
+            showLoading('dashboard-result', '正在获取KPI仪表板数据...');
+            try {
+                const response = await apiClient.getKPIDashboard({
+                    dimension: 'gantry',
+                    pattern_type: 'workday',
+                    limit: 5
+                });
+                
+                if (response.code === 0) {
+                    const data = response.data;
+                    const summary = data.summary;
+                    const message = `成功获取数据: ${summary.total_entities}个实体, ${data.kpi_data.length}条记录`;
+                    showResult('dashboard-result', true, message, {
+                        summary: summary,
+                        sample_data: data.kpi_data.slice(0, 2)
+                    });
+                } else {
+                    showResult('dashboard-result', false, `API返回错误: ${response.message}`);
+                }
+            } catch (error) {
+                showResult('dashboard-result', false, `请求失败: ${error.message}`);
+            }
+        }
+        
+        async function testKPITrend() {
+            showLoading('trend-result', '正在获取KPI趋势数据...');
+            try {
+                const response = await apiClient.getKPITrend({
+                    entity_id: 'G420151001001220010',
+                    dimension: 'gantry',
+                    pattern_type: 'workday',
+                    kpi_name: 'speed_mean',
+                    limit: 5
+                });
+                
+                if (response.code === 0) {
+                    const data = response.data;
+                    const message = `成功获取趋势数据: ${data.trend_data.length}个数据点`;
+                    showResult('trend-result', true, message, {
+                        baseline: data.baseline,
+                        trend_data: data.trend_data.slice(0, 3)
+                    });
+                } else {
+                    showResult('trend-result', false, `API返回错误: ${response.message}`);
+                }
+            } catch (error) {
+                showResult('trend-result', false, `请求失败: ${error.message}`);
+            }
+        }
+        
+        async function testDataQuality() {
+            showLoading('quality-result', '正在获取数据质量信息...');
+            try {
+                const response = await apiClient.getDataQuality({
+                    dimension: 'gantry'
+                });
+                
+                if (response.code === 0) {
+                    const data = response.data;
+                    const stats = data.quality_stats;
+                    const message = `数据质量: 完整性${stats.avg_speed_coverage}%, A级${stats.grade_a_count}个`;
+                    showResult('quality-result', true, message, {
+                        quality_stats: stats,
+                        problem_entities: data.problem_entities.slice(0, 3)
+                    });
+                } else {
+                    showResult('quality-result', false, `API返回错误: ${response.message}`);
+                }
+            } catch (error) {
+                showResult('quality-result', false, `请求失败: ${error.message}`);
+            }
+        }
+        
+        // 页面加载时自动测试API健康检查
+        window.onload = function() {
+            testAPIHealth();
+        };
+    </script>
+</body>
+</html>

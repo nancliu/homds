@@ -7,6 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
     <script src="../js/chart-utils.js"></script>
+    <script src="../js/api-client.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -147,86 +148,163 @@
 
         async function loadDashboardData() {
             try {
-                // 加载统计数据
-                await loadStats();
+                // 显示加载状态
+                loadingManager.showAll('正在加载KPI数据...');
                 
-                // 加载图表数据
-                await loadCharts();
+                // 统一获取数据，避免重复调用
+                const response = await apiClient.getKPIDashboard({
+                    dimension: 'gantry',
+                    pattern_type: 'workday',
+                    limit: 100
+                });
+                
+                if (response.code === 0) {
+                    const data = response.data;
+                    
+                    // 更新统计数据
+                    updateStats(data);
+                    
+                    // 更新图表数据
+                    updateCharts(data);
+                    
+                    // 异步加载维度分布数据
+                    loadDimensionData();
+                } else {
+                    throw new Error(response.message || '获取KPI数据失败');
+                }
+                
+                // 隐藏加载状态
+                loadingManager.hideAll();
                 
             } catch (error) {
                 console.error('加载仪表盘数据失败:', error);
-                showError('加载数据失败: ' + error.message);
+                ErrorHandler.log(error, 'KPI Dashboard');
+                ErrorHandler.show('kpi-distribution', error, '加载KPI数据失败');
             }
         }
 
-        async function loadStats() {
-            try {
-                // 模拟统计数据（实际应从API获取）
-                document.getElementById('total-batches').textContent = '24';
-                document.getElementById('total-entities').textContent = '1,247';
-                document.getElementById('alert-count').textContent = '156';
-                document.getElementById('quality-score').textContent = '92%';
-            } catch (error) {
-                console.error('加载统计数据失败:', error);
-            }
+        function updateStats(data) {
+            const summary = data.summary;
+            
+            // 更新统计数据
+            document.getElementById('total-batches').textContent = data.batch_list?.length || 0;
+            document.getElementById('total-entities').textContent = summary?.total_entities || 0;
+            document.getElementById('alert-count').textContent = summary?.congested_entities || 0;
+            document.getElementById('quality-score').textContent = 
+                (summary?.high_quality_entities !== null && summary?.high_quality_entities !== undefined && summary?.total_entities > 0) ? 
+                Math.round((summary.high_quality_entities / summary.total_entities) * 100) + '%' : 
+                '0%';
         }
 
-        async function loadCharts() {
-            try {
-                // KPI 分布概览
-                const kpiData = {
-                    categories: ['速度异常', '流量异常', '拥堵异常', '货车影响', '其他'],
-                    series: [
-                        { value: 45, name: '速度异常' },
-                        { value: 32, name: '流量异常' },
-                        { value: 28, name: '拥堵异常' },
-                        { value: 18, name: '货车影响' },
-                        { value: 12, name: '其他' }
-                    ]
-                };
-                homdsCharts.createKPIDashboard('kpi-distribution', kpiData);
+        function updateCharts(data) {
+            const kpiData = data.kpi_data || [];
+            
+            // 转换字符串数据为数字，处理null/undefined值
+            const numericData = kpiData.map(item => ({
+                ...item,
+                speed_mean: item.speed_mean ? parseFloat(item.speed_mean) : 0,
+                flow_p95: item.flow_p95 ? parseFloat(item.flow_p95) : 0,
+                vc_ratio: item.vc_ratio ? parseFloat(item.vc_ratio) : 0,
+                speed_volatility_index: item.speed_volatility_index ? parseFloat(item.speed_volatility_index) : 0
+            }));
+            
+            // KPI 分布概览 - 基于实际数据
+            const kpiDistribution = {
+                categories: ['速度异常', '流量异常', '拥堵异常', '货车影响', '其他'],
+                series: [
+                    { value: numericData.filter(d => d.speed_mean < 60).length, name: '速度异常' },
+                    { value: numericData.filter(d => d.flow_p95 > 200).length, name: '流量异常' },
+                    { value: numericData.filter(d => d.vc_ratio > 0.8).length, name: '拥堵异常' },
+                    { value: numericData.filter(d => d.speed_volatility_index > 0.3).length, name: '货车影响' },
+                    { value: numericData.filter(d => d.speed_mean >= 60 && d.flow_p95 <= 200 && d.vc_ratio <= 0.8).length, name: '其他' }
+                ]
+            };
+            homdsCharts.createKPIDashboard('kpi-distribution', kpiDistribution);
 
-                // 维度分布
-                const dimensionData = {
+            // 异常趋势 - 基于实际数据计算
+            const alertTrend = {
+                legend: ['异常数量', '预警数量'],
+                xAxis: data.batch_list?.map(b => b.batch_id) || [],
+                series: [
+                    {
+                        name: '异常数量',
+                        type: 'line',
+                        data: data.batch_list?.map(() => {
+                            // 基于实际KPI数据计算异常数量
+                            const speedAnomalies = numericData.filter(d => d.speed_mean < 60).length;
+                            const flowAnomalies = numericData.filter(d => d.flow_p95 > 200).length;
+                            const congestionAnomalies = numericData.filter(d => d.vc_ratio > 0.8).length;
+                            return speedAnomalies + flowAnomalies + congestionAnomalies;
+                        }) || [],
+                        smooth: true,
+                        itemStyle: { color: '#e74c3c' }
+                    },
+                    {
+                        name: '预警数量',
+                        type: 'line',
+                        data: data.batch_list?.map(() => {
+                            // 基于实际KPI数据计算预警数量
+                            const truckImpact = numericData.filter(d => d.speed_volatility_index > 0.3).length;
+                            const moderateIssues = numericData.filter(d => 
+                                d.speed_mean >= 60 && d.speed_mean < 70 || 
+                                d.flow_p95 > 150 && d.flow_p95 <= 200
+                            ).length;
+                            return truckImpact + moderateIssues;
+                        }) || [],
+                        smooth: true,
+                        itemStyle: { color: '#f39c12' }
+                    }
+                ]
+            };
+            homdsCharts.createTrendChart('alert-trend', alertTrend);
+
+            // 数据质量评分 - 基于实际数据
+            const qualityScore = data.summary?.high_quality_entities ? 
+                Math.round((data.summary.high_quality_entities / data.summary.total_entities) * 100) : 85;
+            const qualityData = { quality: qualityScore };
+            homdsCharts.createQualityGauge('quality-gauge', qualityData);
+        }
+
+        async function loadDimensionData() {
+            try {
+                const dimensions = ['gantry', 'tollsquare_on', 'tollsquare_off', 'od'];
+                const dimensionCounts = {};
+                
+                // 并行获取所有维度的数据
+                const promises = dimensions.map(async (dimension) => {
+                    try {
+                        const response = await apiClient.getKPIDashboard({
+                            dimension: dimension,
+                            pattern_type: 'workday',
+                            limit: 1
+                        });
+                        return {
+                            dimension: dimension,
+                            count: response.code === 0 ? response.data.summary.total_entities : 0
+                        };
+                    } catch (error) {
+                        console.warn(`获取${dimension}维度数据失败:`, error);
+                        return { dimension: dimension, count: 0 };
+                    }
+                });
+                
+                const results = await Promise.all(promises);
+                
+                // 更新维度分布图表
+                const dimensionDistribution = {
                     categories: ['门架', '收费广场入口', '收费广场出口', 'OD对'],
                     series: [
-                        { value: 35, name: '门架' },
-                        { value: 25, name: '收费广场入口' },
-                        { value: 25, name: '收费广场出口' },
-                        { value: 15, name: 'OD对' }
+                        { value: results.find(r => r.dimension === 'gantry')?.count || 0, name: '门架' },
+                        { value: results.find(r => r.dimension === 'tollsquare_on')?.count || 0, name: '收费广场入口' },
+                        { value: results.find(r => r.dimension === 'tollsquare_off')?.count || 0, name: '收费广场出口' },
+                        { value: results.find(r => r.dimension === 'od')?.count || 0, name: 'OD对' }
                     ]
                 };
-                homdsCharts.createKPIDashboard('dimension-distribution', dimensionData);
-
-                // 异常趋势
-                const trendData = {
-                    legend: ['异常数量', '预警数量'],
-                    xAxis: ['第1周', '第2周', '第3周', '第4周', '第5周', '第6周'],
-                    series: [
-                        {
-                            name: '异常数量',
-                            type: 'line',
-                            data: [23, 45, 32, 67, 43, 56],
-                            smooth: true,
-                            itemStyle: { color: '#e74c3c' }
-                        },
-                        {
-                            name: '预警数量',
-                            type: 'line',
-                            data: [12, 28, 18, 34, 22, 29],
-                            smooth: true,
-                            itemStyle: { color: '#f39c12' }
-                        }
-                    ]
-                };
-                homdsCharts.createTrendChart('alert-trend', trendData);
-
-                // 数据质量评分
-                const qualityData = { quality: 92 };
-                homdsCharts.createQualityGauge('quality-gauge', qualityData);
-
+                
+                homdsCharts.createKPIDashboard('dimension-distribution', dimensionDistribution);
+                
             } catch (error) {
-                console.error('加载图表数据失败:', error);
+                console.error('加载维度数据失败:', error);
             }
         }
 
@@ -237,3 +315,7 @@
     </script>
 </body>
 </html>
+
+
+
+

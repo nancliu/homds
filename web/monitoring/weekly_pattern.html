@@ -7,6 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
     <script src="../js/chart-utils.js"></script>
+    <script src="../js/api-client.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -271,14 +272,26 @@
                 const kpi = document.getElementById('kpi-select').value;
                 const pattern = document.getElementById('pattern-select').value;
 
-                // 模拟周模式数据
-                patternData = generateMockPatternData(dimension, entityId, kpi, pattern);
+                // 使用真实API获取周模式数据
+                const response = await apiClient.getKPIWeeklyPattern({
+                    dimension: dimension,
+                    entity_id: entityId,
+                    kpi_name: kpi,
+                    pattern_type: pattern,
+                    limit: 100
+                });
 
-                // 更新摘要信息
-                updateSummary(patternData);
-
-                // 更新图表
-                updateCharts(patternData);
+                if (response.code === 0) {
+                    patternData = response.data;
+                    
+                    // 更新摘要信息
+                    updateSummary(patternData);
+                    
+                    // 更新图表
+                    updateCharts(patternData);
+                } else {
+                    throw new Error(response.message || '获取周模式数据失败');
+                }
 
             } catch (error) {
                 console.error('加载周模式数据失败:', error);
@@ -287,76 +300,6 @@
                 loadBtn.disabled = false;
                 loadBtn.textContent = '加载热力图';
             }
-        }
-
-        function generateMockPatternData(dimension, entityId, kpi, pattern) {
-            const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-            const hours = Array.from({length: 24}, (_, i) => i);
-            
-            const heatmapData = [];
-            let maxValue = 0;
-            let totalValue = 0;
-            let valueCount = 0;
-
-            // 生成热力图数据
-            days.forEach((day, dayIndex) => {
-                hours.forEach(hour => {
-                    // 模拟不同时段的数值变化
-                    let baseValue = 50;
-                    
-                    // 工作日模式
-                    if (dayIndex < 5) {
-                        if (hour >= 7 && hour <= 9) baseValue = 85; // 早高峰
-                        else if (hour >= 17 && hour <= 19) baseValue = 90; // 晚高峰
-                        else if (hour >= 10 && hour <= 16) baseValue = 70; // 白天
-                        else if (hour >= 20 && hour <= 22) baseValue = 60; // 晚上
-                        else baseValue = 30; // 深夜
-                    } else {
-                        // 周末模式
-                        if (hour >= 10 && hour <= 18) baseValue = 75; // 白天
-                        else if (hour >= 19 && hour <= 22) baseValue = 65; // 晚上
-                        else baseValue = 25; // 深夜
-                    }
-
-                    // 添加随机波动
-                    const variation = (Math.random() - 0.5) * 20;
-                    const value = Math.max(0, baseValue + variation);
-                    
-                    heatmapData.push([hour, dayIndex, Math.round(value * 100) / 100]);
-                    maxValue = Math.max(maxValue, value);
-                    totalValue += value;
-                    valueCount++;
-                });
-            });
-
-            // 生成时段分布数据
-            const hourlyData = hours.map(hour => {
-                const hourValues = heatmapData.filter(d => d[0] === hour).map(d => d[2]);
-                const avgValue = hourValues.reduce((sum, val) => sum + val, 0) / hourValues.length;
-                return Math.round(avgValue * 100) / 100;
-            });
-
-            // 计算摘要统计
-            const avgValue = totalValue / valueCount;
-            const peakHour = hours[hourlyData.indexOf(Math.max(...hourlyData))];
-            const peakDay = days[Math.floor(Math.random() * days.length)];
-            const variation = Math.round((Math.sqrt(heatmapData.reduce((sum, d) => sum + Math.pow(d[2] - avgValue, 2), 0) / valueCount) / avgValue) * 100);
-
-            return {
-                dimension,
-                entityId,
-                kpi,
-                pattern,
-                heatmapData,
-                hourlyData,
-                maxValue,
-                summary: {
-                    peakHour: peakHour + ':00',
-                    peakDay,
-                    avgValue: Math.round(avgValue * 100) / 100,
-                    variation: variation + '%'
-                }
-            };
         }
 
         function updateSummary(data) {

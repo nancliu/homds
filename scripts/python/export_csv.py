@@ -84,9 +84,6 @@ def main() -> None:
 
     output_dir = Path('output/08_deep_analysis/data')
     tables_to_export = [
-        'node_performance_analysis',
-        'facility_performance_analysis',
-        'network_performance_analysis',
         'critical_bottlenecks',
         'optimization_recommendations',
         'visualization_data',

@@ -7,6 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
     <script src="../js/chart-utils.js"></script>
+    <script src="../js/api-client.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -245,6 +246,9 @@
         const params = new URLSearchParams(window.location.search);
         const API_BASE = params.get('apiBase') || 'http://127.0.0.1:5000';
 
+        // 初始化图表工具
+        const homdsCharts = new HOMDSCharts();
+
         let driverData = null;
 
         // 页面加载完成后初始化
@@ -264,14 +268,25 @@
                 const entityId = document.getElementById('entity-input').value || 'G000551005000320010';
                 const kpi = document.getElementById('kpi-select').value;
 
-                // 模拟驱动因素数据
-                driverData = generateMockDriverData(dimension, entityId, kpi);
+                // 使用真实API获取驱动因素数据
+                const response = await apiClient.getTrendDriver({
+                    batch_id: '20250922_20250928',
+                    dimension: dimension,
+                    entity_id: entityId,
+                    pattern_type: 'workday'
+                });
 
-                // 更新统计信息
-                updateStats(driverData);
-
-                // 更新图表
-                updateCharts(driverData);
+                if (response.code === 0) {
+                    driverData = response.data;
+                    
+                    // 更新统计信息
+                    updateStats(driverData);
+                    
+                    // 更新图表
+                    updateCharts(driverData);
+                } else {
+                    throw new Error(response.message || '获取驱动因素数据失败');
+                }
 
                 // 更新驱动因素列表
                 updateDriverList(driverData);
@@ -285,79 +300,6 @@
             }
         }
 
-        function generateMockDriverData(dimension, entityId, kpi) {
-            const drivers = [
-                { name: '货车比例', category: '交通组成', impact: 0.35, confidence: 0.85 },
-                { name: '流量激增', category: '交通流量', impact: 0.28, confidence: 0.78 },
-                { name: '天气影响', category: '环境因素', impact: 0.18, confidence: 0.65 },
-                { name: '施工影响', category: '道路状况', impact: 0.12, confidence: 0.72 },
-                { name: '事件影响', category: '突发事件', impact: 0.07, confidence: 0.58 }
-            ];
-
-            // 生成旭日图数据
-            const sunburstData = {
-                name: '驱动因素',
-                children: [
-                    {
-                        name: '交通组成',
-                        children: [
-                            { name: '货车比例', value: 35 },
-                            { name: '客车比例', value: 15 }
-                        ]
-                    },
-                    {
-                        name: '交通流量',
-                        children: [
-                            { name: '流量激增', value: 28 },
-                            { name: '流量波动', value: 12 }
-                        ]
-                    },
-                    {
-                        name: '环境因素',
-                        children: [
-                            { name: '天气影响', value: 18 },
-                            { name: '季节影响', value: 8 }
-                        ]
-                    },
-                    {
-                        name: '道路状况',
-                        children: [
-                            { name: '施工影响', value: 12 },
-                            { name: '路面状况', value: 5 }
-                        ]
-                    },
-                    {
-                        name: '突发事件',
-                        children: [
-                            { name: '事件影响', value: 7 },
-                            { name: '事故影响', value: 3 }
-                        ]
-                    }
-                ]
-            };
-
-            // 生成饼图数据
-            const pieData = drivers.map(driver => ({
-                name: driver.name,
-                value: Math.round(driver.impact * 100)
-            }));
-
-            return {
-                dimension,
-                entityId,
-                kpi,
-                drivers,
-                sunburstData,
-                pieData,
-                stats: {
-                    totalDrivers: drivers.length,
-                    primaryDriver: drivers[0].name,
-                    impactScore: Math.round(drivers[0].impact * 100),
-                    confidence: Math.round(drivers[0].confidence * 100)
-                }
-            };
-        }
-
         function updateStats(data) {
             document.getElementById('total-drivers').textContent = data.stats.totalDrivers;
             document.getElementById('primary-driver').textContent = data.stats.primaryDriver;
@@ -367,7 +309,7 @@
 
         function updateCharts(data) {
             // 旭日图
-            homdsCharts.createDriverSunburst('sunburst-chart', { series: data.sunburstData });
+            homdsCharts.createDriverSunburst('sunburst-chart', { series: [data.sunburstData] });
 
             // 饼图
             const pieChartData = {

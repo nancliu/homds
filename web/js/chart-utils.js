@@ -21,10 +21,7 @@ class HOMDSCharts {
             return null;
         }
 
-        const chart = echarts.init(container, this.defaultTheme, {
-            renderer: 'canvas',
-            useDirtyRect: false
-        });
+        const chart = echarts.init(container, this.defaultTheme);
 
         // 响应式调整
         window.addEventListener('resize', () => {

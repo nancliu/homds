@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API集成测试 - HOMDS v0.8.0</title>
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <script src="../js/api-client.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+            padding: 20px;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .header h1 { font-size: 1.8em; margin-bottom: 10px; }
+        .header p { opacity: 0.9; }
+        .test-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .test-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .test-title {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+        }
+        .test-controls {
+            margin-bottom: 15px;
+        }
+        .test-controls input, .test-controls select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+        .test-btn {
+            background: #4f46e5;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            width: 100%;
+            font-size: 0.95em;
+        }
+        .test-btn:hover { background: #4338ca; }
+        .test-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .test-result {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.9em;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .test-result.success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .test-result.error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .test-result.loading {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+        .summary {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .summary h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        .stat-item {
+            padding: 15px;
+            border-radius: 6px;
+            background: #f8f9fa;
+        }
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #4f46e5;
+        }
+        .stat-label {
+            color: #666;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🧪 API集成测试</h1>
+        <p>HOMDS v0.8.0 前后端连接验证工具</p>
+    </div>
+
+    <div class="test-grid">
+        <!-- KPI仪表板测试 -->
+        <div class="test-card">
+            <div class="test-title">📊 KPI仪表板</div>
+            <div class="test-controls">
+                <select id="dashboard-dimension">
+                    <option value="gantry">门架</option>
+                    <option value="tollsquare_on">收费广场入口</option>
+                    <option value="tollsquare_off">收费广场出口</option>
+                    <option value="od">OD对</option>
+                </select>
+                <select id="dashboard-pattern">
+                    <option value="workday">工作日</option>
+                    <option value="weekend">周末</option>
+                    <option value="holiday_free">免费节假日</option>
+                    <option value="holiday_nofree">收费节假日</option>
+                </select>
+                <input type="number" id="dashboard-limit" value="10" placeholder="限制数量">
+            </div>
+            <button class="test-btn" onclick="testKPIDashboard()">测试仪表板</button>
+            <div id="dashboard-result" class="test-result" style="display: none;"></div>
+        </div>
+
+        <!-- KPI趋势测试 -->
+        <div class="test-card">
+            <div class="test-title">📈 KPI趋势</div>
+            <div class="test-controls">
+                <input type="text" id="trend-entity" value="G000551002000110010" placeholder="实体ID">
+                <select id="trend-dimension">
+                    <option value="gantry">门架</option>
+                    <option value="tollsquare_on">收费广场入口</option>
+                    <option value="tollsquare_off">收费广场出口</option>
+                    <option value="od">OD对</option>
+                </select>
+                <select id="trend-kpi">
+                    <option value="speed_mean">平均速度</option>
+                    <option value="flow_mean">平均流量</option>
+                    <option value="mtt_mean">平均行程时间</option>
+                    <option value="vc_ratio">流容比</option>
+                </select>
+            </div>
+            <button class="test-btn" onclick="testKPITrend()">测试趋势</button>
+            <div id="trend-result" class="test-result" style="display: none;"></div>
+        </div>
+
+        <!-- 批次对比测试 -->
+        <div class="test-card">
+            <div class="test-title">🔄 批次对比</div>
+            <div class="test-controls">
+                <input type="text" id="comparison-batches" value="20250922_20250928,20250915_20250921" placeholder="批次ID (逗号分隔)">
+                <select id="comparison-dimension">
+                    <option value="gantry">门架</option>
+                    <option value="tollsquare_on">收费广场入口</option>
+                    <option value="tollsquare_off">收费广场出口</option>
+                    <option value="od">OD对</option>
+                </select>
+                <input type="number" id="comparison-limit" value="5" placeholder="实体限制">
+            </div>
+            <button class="test-btn" onclick="testKPIComparison()">测试对比</button>
+            <div id="comparison-result" class="test-result" style="display: none;"></div>
+        </div>
+
+        <!-- 周模式测试 -->
+        <div class="test-card">
+            <div class="test-title">📅 周模式</div>
+            <div class="test-controls">
+                <input type="text" id="weekly-batch" placeholder="批次ID (可选)">
+                <select id="weekly-dimension">
+                    <option value="gantry">门架</option>
+                    <option value="tollsquare_on">收费广场入口</option>
+                    <option value="tollsquare_off">收费广场出口</option>
+                    <option value="od">OD对</option>
+                </select>
+                <input type="number" id="weekly-limit" value="5" placeholder="实体限制">
+            </div>
+            <button class="test-btn" onclick="testWeeklyPattern()">测试周模式</button>
+            <div id="weekly-result" class="test-result" style="display: none;"></div>
+        </div>
+
+        <!-- 数据质量测试 -->
+        <div class="test-card">
+            <div class="test-title">🔍 数据质量</div>
+            <div class="test-controls">
+                <input type="text" id="quality-batch" placeholder="批次ID (可选)">
+                <select id="quality-dimension">
+                    <option value="gantry">门架</option>
+                    <option value="tollsquare_on">收费广场入口</option>
+                    <option value="tollsquare_off">收费广场出口</option>
+                    <option value="od">OD对</option>
+                </select>
+            </div>
+            <button class="test-btn" onclick="testDataQuality()">测试数据质量</button>
+            <div id="quality-result" class="test-result" style="display: none;"></div>
+        </div>
+
+        <!-- 实体列表测试 -->
+        <div class="test-card">
+            <div class="test-title">📋 实体列表</div>
+            <div class="test-controls">
+                <select id="entities-dimension">
+                    <option value="gantry">门架</option>
+                    <option value="tollsquare_on">收费广场入口</option>
+                    <option value="tollsquare_off">收费广场出口</option>
+                    <option value="od">OD对</option>
+                </select>
+                <input type="number" id="entities-limit" value="10" placeholder="限制数量">
+            </div>
+            <button class="test-btn" onclick="testEntities()">测试实体列表</button>
+            <div id="entities-result" class="test-result" style="display: none;"></div>
+        </div>
+    </div>
+
+    <div class="summary">
+        <h3>📊 测试摘要</h3>
+        <div class="summary-stats">
+            <div class="stat-item">
+                <div class="stat-value" id="total-tests">0</div>
+                <div class="stat-label">总测试数</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="passed-tests">0</div>
+                <div class="stat-label">通过测试</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="failed-tests">0</div>
+                <div class="stat-label">失败测试</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="success-rate">0%</div>
+                <div class="stat-label">成功率</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let testResults = {};
+
+        function showResult(elementId, success, data, error) {
+            const element = document.getElementById(elementId);
+            element.style.display = 'block';
+            element.className = `test-result ${success ? 'success' : 'error'}`;
+            
+            if (success) {
+                element.textContent = JSON.stringify(data, null, 2);
+            } else {
+                element.textContent = `错误: ${error}`;
+            }
+        }
+
+        function showLoading(elementId) {
+            const element = document.getElementById(elementId);
+            element.style.display = 'block';
+            element.className = 'test-result loading';
+            element.textContent = '加载中...';
+        }
+
+        function updateSummary() {
+            const total = Object.keys(testResults).length;
+            const passed = Object.values(testResults).filter(r => r.success).length;
+            const failed = total - passed;
+            const rate = total > 0 ? Math.round((passed / total) * 100) : 0;
+
+            document.getElementById('total-tests').textContent = total;
+            document.getElementById('passed-tests').textContent = passed;
+            document.getElementById('failed-tests').textContent = failed;
+            document.getElementById('success-rate').textContent = rate + '%';
+        }
+
+        async function testKPIDashboard() {
+            const testId = 'dashboard';
+            showLoading('dashboard-result');
+            
+            try {
+                const params = {
+                    dimension: document.getElementById('dashboard-dimension').value,
+                    pattern_type: document.getElementById('dashboard-pattern').value,
+                    limit: parseInt(document.getElementById('dashboard-limit').value)
+                };
+                
+                const response = await apiClient.getKPIDashboard(params);
+                testResults[testId] = { success: true, data: response };
+                showResult('dashboard-result', true, response);
+            } catch (error) {
+                testResults[testId] = { success: false, error: error.message };
+                showResult('dashboard-result', false, null, error.message);
+            }
+            
+            updateSummary();
+        }
+
+        async function testKPITrend() {
+            const testId = 'trend';
+            showLoading('trend-result');
+            
+            try {
+                const params = {
+                    entity_id: document.getElementById('trend-entity').value,
+                    dimension: document.getElementById('trend-dimension').value,
+                    kpi_name: document.getElementById('trend-kpi').value,
+                    limit: 10
+                };
+                
+                const response = await apiClient.getKPITrend(params);
+                testResults[testId] = { success: true, data: response };
+                showResult('trend-result', true, response);
+            } catch (error) {
+                testResults[testId] = { success: false, error: error.message };
+                showResult('trend-result', false, null, error.message);
+            }
+            
+            updateSummary();
+        }
+
+        async function testKPIComparison() {
+            const testId = 'comparison';
+            showLoading('comparison-result');
+            
+            try {
+                const params = {
+                    batch_ids: document.getElementById('comparison-batches').value,
+                    dimension: document.getElementById('comparison-dimension').value,
+                    entity_limit: parseInt(document.getElementById('comparison-limit').value)
+                };
+                
+                const response = await apiClient.getKPIComparison(params);
+                testResults[testId] = { success: true, data: response };
+                showResult('comparison-result', true, response);
+            } catch (error) {
+                testResults[testId] = { success: false, error: error.message };
+                showResult('comparison-result', false, null, error.message);
+            }
+            
+            updateSummary();
+        }
+
+        async function testWeeklyPattern() {
+            const testId = 'weekly';
+            showLoading('weekly-result');
+            
+            try {
+                const params = {
+                    dimension: document.getElementById('weekly-dimension').value,
+                    entity_limit: parseInt(document.getElementById('weekly-limit').value)
+                };
+                
+                const batchId = document.getElementById('weekly-batch').value;
+                if (batchId) {
+                    params.batch_id = batchId;
+                }
+                
+                const response = await apiClient.getWeeklyPattern(params);
+                testResults[testId] = { success: true, data: response };
+                showResult('weekly-result', true, response);
+            } catch (error) {
+                testResults[testId] = { success: false, error: error.message };
+                showResult('weekly-result', false, null, error.message);
+            }
+            
+            updateSummary();
+        }
+
+        async function testDataQuality() {
+            const testId = 'quality';
+            showLoading('quality-result');
+            
+            try {
+                const params = {
+                    dimension: document.getElementById('quality-dimension').value
+                };
+                
+                const batchId = document.getElementById('quality-batch').value;
+                if (batchId) {
+                    params.batch_id = batchId;
+                }
+                
+                const response = await apiClient.getDataQuality(params);
+                testResults[testId] = { success: true, data: response };
+                showResult('quality-result', true, response);
+            } catch (error) {
+                testResults[testId] = { success: false, error: error.message };
+                showResult('quality-result', false, null, error.message);
+            }
+            
+            updateSummary();
+        }
+
+        async function testEntities() {
+            const testId = 'entities';
+            showLoading('entities-result');
+            
+            try {
+                const params = {
+                    dimension: document.getElementById('entities-dimension').value,
+                    limit: parseInt(document.getElementById('entities-limit').value)
+                };
+                
+                const response = await apiClient.getEntities(params);
+                testResults[testId] = { success: true, data: response };
+                showResult('entities-result', true, response);
+            } catch (error) {
+                testResults[testId] = { success: false, error: error.message };
+                showResult('entities-result', false, null, error.message);
+            }
+            
+            updateSummary();
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            updateSummary();
+        });
+    </script>
+</body>
+</html>
+

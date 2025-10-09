@@ -32,7 +32,7 @@ def create_app(config_name='default'):
     # 配置CORS
     CORS(app, resources={
         r"/api/*": {
-            "origins": app.config['CORS_ORIGINS'],            
+            "origins": "*",            
             "methods": ["GET", "POST", "PUT", "PATCH", "DELETE"],
             "allow_headers": ["Content-Type"]
         }
@@ -67,11 +67,10 @@ def create_app(config_name='default'):
             'version': '1.0.0',
             'endpoints': {
                 'overview': '/api/overview',
-                'nodes': '/api/nodes',
-                'facilities': '/api/facilities',
-                'network': '/api/network',
                 'risk': '/api/risk',
-                'recommendations': '/api/recommendations'
+                'recommendations': '/api/recommendations',
+                'trend': '/api/trend',
+                'kpi': '/api/kpi'
             }
         })
 
@@ -95,11 +94,11 @@ def create_app(config_name='default'):
     logger.info(f"Flask应用创建成功 (配置: {config_name})")
     return app
 
-if __name__ == '__main__':
-    # 获取配置环境
-    env = os.getenv('FLASK_ENV', 'development')
-    app = create_app(env)
+# 创建默认应用实例
+env = os.getenv('FLASK_ENV', 'development')
+app = create_app(env)
 
+if __name__ == '__main__':
     # 运行应用
     port = int(os.getenv('PORT', 5000))
     app.run(

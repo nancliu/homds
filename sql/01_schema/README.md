@@ -24,7 +24,7 @@
    - 创建示范段层基准表（v0.7.0）
    - 表：`baseline_demonstration_hourly/daily/weekly`
 
-5. **05_create_multidim_aggregation_functions.sql** ✅ **已执行**
+5. **05_create_multidim_aggregation_functions.sql** ❌ **已删除**（不再使用）
    - 创建多维度聚合函数（v0.7.0）
    - 函数：`aggregate_section_baseline()`, `aggregate_route_baseline()`, `aggregate_demonstration_baseline()`
 

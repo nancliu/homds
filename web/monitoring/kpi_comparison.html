@@ -7,6 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
     <script src="../js/chart-utils.js"></script>
+    <script src="../js/api-client.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -210,10 +211,9 @@
                     <th>批次</th>
                     <th>平均速度</th>
                     <th>平均流量</th>
-                    <th>行程时间</th>
-                    <th>容量利用率</th>
-                    <th>货车比例</th>
-                    <th>异常数量</th>
+                    <th>拥堵小时</th>
+                    <th>速度标准差</th>
+                    <th>峰值分散度</th>
                 </tr>
             </thead>
             <tbody id="table-body">
@@ -294,14 +294,29 @@
                 const dimension = document.getElementById('dimension-select').value;
                 const metric = document.getElementById('metric-select').value;
 
-                // 模拟对比数据
-                comparisonData = generateMockComparisonData(dimension, metric, selectedBatches);
+                if (selectedBatches.length === 0) {
+                    throw new Error('请选择至少一个批次进行对比');
+                }
 
-                // 更新图表
-                updateCharts(comparisonData);
+                // 使用真实API获取对比数据
+                const response = await apiClient.getKPIComparison({
+                    batch_ids: selectedBatches.join(','),
+                    dimension: dimension,
+                    pattern_type: 'workday',
+                    limit: 50
+                });
 
-                // 更新表格
-                updateTable(comparisonData);
+                if (response.code === 0) {
+                    comparisonData = response.data;
+                    
+                    // 更新图表
+                    updateCharts(comparisonData);
+                    
+                    // 更新表格
+                    updateTable(comparisonData);
+                } else {
+                    throw new Error(response.message || '获取对比数据失败');
+                }
 
             } catch (error) {
                 console.error('加载对比数据失败:', error);
@@ -312,43 +327,12 @@
             }
         }
 
-        function generateMockComparisonData(dimension, metric, batches) {
-            const indicators = [
-                { name: '平均速度', max: 120 },
-                { name: '平均流量', max: 2000 },
-                { name: '行程时间', max: 60 },
-                { name: '容量利用率', max: 100 },
-                { name: '货车比例', max: 50 }
-            ];
-
-            const series = batches.map((batch, index) => {
-                const values = indicators.map(indicator => {
-                    const baseValue = indicator.max * 0.6;
-                    const variation = (Math.random() - 0.5) * 0.4;
-                    return Math.round((baseValue + variation * baseValue) * 100) / 100;
-                });
-
-                return {
-                    name: batch,
-                    value: values,
-                    itemStyle: {
-                        color: `hsl(${index * 60}, 70%, 50%)`
-                    }
-                };
-            });
-
-            return {
-                dimension,
-                metric,
-                indicators,
-                series,
-                batches
-            };
-        }
-
         function updateCharts(data) {
+            // 转换API数据为图表格式
+            const chartData = convertAPIDataToChartFormat(data);
+            
             // 雷达图
-            homdsCharts.createComparisonRadar('radar-chart', data);
+            homdsCharts.createComparisonRadar('radar-chart', chartData);
 
             // 柱状图
             const barChart = homdsCharts.initChart('bar-chart');
@@ -363,17 +347,17 @@
                         axisPointer: { type: 'shadow' }
                     },
                     legend: {
-                        data: data.batches,
+                        data: chartData.batches,
                         top: 30
                     },
                     xAxis: {
                         type: 'category',
-                        data: data.indicators.map(ind => ind.name)
+                        data: chartData.indicators.map(ind => ind.name)
                     },
                     yAxis: {
                         type: 'value'
                     },
-                    series: data.series.map(s => ({
+                    series: chartData.series.map(s => ({
                         name: s.name,
                         type: 'bar',
                         data: s.value,
@@ -384,20 +368,66 @@
             }
         }
 
+        function convertAPIDataToChartFormat(apiData) {
+            const indicators = [
+                { name: '平均速度', field: 'speed_mean', max: 120 },
+                { name: '平均流量', field: 'flow_mean', max: 2000 },
+                { name: '拥堵小时', field: 'congestion_hours', max: 24 },
+                { name: '速度标准差', field: 'speed_std', max: 30 },
+                { name: '峰值分散度', field: 'peak_dispersion', max: 1 }
+            ];
+
+            const batches = apiData.batch_ids || [];
+            const series = batches.map((batchId, index) => {
+                const batchData = apiData.comparison_data.find(item => item.batch_id === batchId);
+                if (!batchData) return null;
+
+                // 计算每个指标的批次平均值
+                const values = indicators.map(indicator => {
+                    const validValues = batchData.data
+                        .map(item => parseFloat(item[indicator.field]))
+                        .filter(val => !isNaN(val));
+                    
+                    if (validValues.length === 0) return 0;
+                    
+                    const avg = validValues.reduce((sum, val) => sum + val, 0) / validValues.length;
+                    return Math.round(avg * 100) / 100;
+                });
+
+                return {
+                    name: batchId,
+                    value: values,
+                    itemStyle: {
+                        color: `hsl(${index * 60}, 70%, 50%)`
+                    }
+                };
+            }).filter(Boolean);
+
+            return {
+                dimension: apiData.dimension,
+                metric: 'comparison',
+                indicators,
+                series,
+                batches
+            };
+        }
+
         function updateTable(data) {
             const tbody = document.getElementById('table-body');
             tbody.innerHTML = '';
 
-            data.series.forEach(series => {
+            // 转换API数据为表格格式
+            const chartData = convertAPIDataToChartFormat(data);
+
+            chartData.series.forEach(series => {
                 const row = document.createElement('tr');
                 row.innerHTML = `
                     <td>${series.name}</td>
                     <td>${series.value[0].toFixed(2)} km/h</td>
                     <td>${series.value[1].toFixed(0)} veh/h</td>
-                    <td>${series.value[2].toFixed(2)} min</td>
-                    <td>${series.value[3].toFixed(1)}%</td>
-                    <td>${series.value[4].toFixed(1)}%</td>
-                    <td>${Math.floor(Math.random() * 20) + 5}</td>
+                    <td>${series.value[2].toFixed(2)} h</td>
+                    <td>${series.value[3].toFixed(2)} km/h</td>
+                    <td>${series.value[4].toFixed(3)}</td>
                 `;
                 tbody.appendChild(row);
             });

@@ -7,6 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
     <script src="../js/chart-utils.js"></script>
+    <script src="../js/api-client.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -259,17 +260,27 @@
                 const dimension = document.getElementById('dimension-select').value;
                 const timeRange = document.getElementById('time-range').value;
 
-                // 模拟数据质量数据
-                qualityData = generateMockQualityData(dimension, timeRange);
+                // 使用真实API获取数据质量数据
+                const response = await apiClient.getKPIDataQuality({
+                    dimension: dimension,
+                    time_range: timeRange,
+                    limit: 30
+                });
 
-                // 更新质量概览
-                updateQualityOverview(qualityData);
-
-                // 更新图表
-                updateCharts(qualityData);
-
-                // 更新详细指标
-                updateQualityMetrics(qualityData);
+                if (response.code === 0) {
+                    qualityData = response.data;
+                    
+                    // 更新质量概览
+                    updateQualityOverview(qualityData);
+                    
+                    // 更新图表
+                    updateCharts(qualityData);
+                    
+                    // 更新详细指标
+                    updateQualityMetrics(qualityData);
+                } else {
+                    throw new Error(response.message || '获取数据质量数据失败');
+                }
 
             } catch (error) {
                 console.error('加载质量数据失败:', error);
@@ -278,51 +289,6 @@
                 loadBtn.disabled = false;
                 loadBtn.textContent = '加载质量报告';
             }
-        }
-
-        function generateMockQualityData(dimension, timeRange) {
-            const days = parseInt(timeRange);
-            const trendData = [];
-            const metrics = [
-                { name: '数据完整性', value: 88, status: 'good', description: '缺失数据比例' },
-                { name: '数据准确性', value: 95, status: 'excellent', description: '错误数据比例' },
-                { name: '数据一致性', value: 85, status: 'good', description: '不一致数据比例' },
-                { name: '数据时效性', value: 92, status: 'excellent', description: '延迟数据比例' },
-                { name: '数据有效性', value: 90, status: 'excellent', description: '无效数据比例' },
-                { name: '数据唯一性', value: 87, status: 'good', description: '重复数据比例' }
-            ];
-
-            // 生成趋势数据
-            for (let i = 0; i < days; i++) {
-                const date = new Date();
-                date.setDate(date.getDate() - (days - i - 1));
-                const dateStr = date.toISOString().split('T')[0];
-                
-                const baseScore = 90;
-                const variation = (Math.random() - 0.5) * 10;
-                const score = Math.max(0, Math.min(100, baseScore + variation));
-                
-                trendData.push({
-                    date: dateStr,
-                    score: Math.round(score * 100) / 100
-                });
-            }
-
-            const overallScore = Math.round(trendData.reduce((sum, d) => sum + d.score, 0) / trendData.length);
-            const completeness = Math.round(overallScore - 4 + Math.random() * 8);
-            const accuracy = Math.round(overallScore + 3 + Math.random() * 4);
-            const consistency = Math.round(overallScore - 7 + Math.random() * 6);
-
-            return {
-                dimension,
-                timeRange,
-                overallScore,
-                completeness,
-                accuracy,
-                consistency,
-                trendData,
-                metrics
-            };
         }
 
         function updateQualityOverview(data) {
@@ -353,14 +319,14 @@
             };
             homdsCharts.createTrendChart('quality-trend', trendChartData);
 
-            // 质量分布
+            // 质量分布 - 基于实际数据
             const distributionData = {
                 categories: ['优秀', '良好', '一般', '较差'],
                 series: [
-                    { value: 45, name: '优秀' },
-                    { value: 35, name: '良好' },
-                    { value: 15, name: '一般' },
-                    { value: 5, name: '较差' }
+                    { value: data.quality_stats?.grade_a_count || 0, name: '优秀' },
+                    { value: data.quality_stats?.grade_b_count || 0, name: '良好' },
+                    { value: data.quality_stats?.grade_c_count || 0, name: '一般' },
+                    { value: data.quality_stats?.grade_d_count || 0, name: '较差' }
                 ]
             };
             homdsCharts.createKPIDashboard('quality-distribution', distributionData);

@@ -20,7 +20,7 @@ class Config:
     DATABASE_URI = f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 
     # CORS配置
-    CORS_ORIGINS = ['http://localhost:5000', 'http://127.0.0.1:5000', 'http://127.0.0.1:5500', 'http://localhost:5500', 'file://']
+    CORS_ORIGINS = ['http://localhost:5000', 'http://127.0.0.1:5000', 'http://127.0.0.1:5500', 'http://localhost:5500', 'http://127.0.0.1:8080', 'http://localhost:8080', 'file://']
 
     # API配置
     API_PREFIX = '/api'
