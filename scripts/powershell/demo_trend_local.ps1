@@ -13,8 +13,8 @@ Set-Location $projectRoot
 $env:FLASK_ENV = 'development'
 $env:PORT = "$ApiPort"
 
-# 后台启动API（Uvicorn，新窗口）
-$apiCmd = "uvicorn api.asgi:asgi_app --host 0.0.0.0 --port $ApiPort"
+# 后台启动API（Uvicorn，新窗口，支持热重载）
+$apiCmd = "uvicorn api.asgi:asgi_app --host 0.0.0.0 --port $ApiPort --reload"
 Start-Process -FilePath powershell.exe -ArgumentList "-NoProfile","-Command",$apiCmd | Out-Null
 
 # 等待API健康检查

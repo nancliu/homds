@@ -112,6 +112,13 @@ class APITester:
             'kpi_name': 'speed_mean'
         })
 
+    def test_kpi_overview(self) -> Dict[Any, Any]:
+        """测试KPI总览端点"""
+        print("🔍 测试KPI总览端点...")
+        return self.test_endpoint('/api/kpi/overview', 'GET', {
+            'pattern_type': 'workday'
+        })
+
     def run_all_tests(self) -> Dict[str, Dict[Any, Any]]:
         """运行所有测试"""
         print("🚀 开始API端点测试...")
@@ -125,7 +132,8 @@ class APITester:
             'data_quality': self.test_data_quality,
             'entities': self.test_entities,
             'trend_detection': self.test_trend_detection,
-            'driver_analysis': self.test_driver_analysis
+            'driver_analysis': self.test_driver_analysis,
+            'kpi_overview': self.test_kpi_overview
         }
         
         results = {}

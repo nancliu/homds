@@ -71,7 +71,8 @@ if ($StartServer) {
         $serverJob = Start-Job -ScriptBlock {
             param($ApiUrl)
             Set-Location $PSScriptRoot
-            python -m api.app
+            # 使用uvicorn启动ASGI应用
+            uvicorn api.asgi:asgi_app --host 127.0.0.1 --port 5000 --reload
         } -ArgumentList $ApiUrl
         
         # 等待服务器启动

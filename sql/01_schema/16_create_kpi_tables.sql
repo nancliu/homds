@@ -7,7 +7,7 @@ CREATE SCHEMA IF NOT EXISTS highway;
 -- 1) 批次KPI汇总（核心）
 CREATE TABLE IF NOT EXISTS highway.batch_kpi_summary (
     batch_id VARCHAR(20) NOT NULL,
-    dimension VARCHAR(20) NOT NULL,      -- 'gantry' | 'tollsquare_entry' | 'tollsquare_exit' | 'od'
+    dimension VARCHAR(20) NOT NULL,      -- 'gantry' | 'tollsquare_on' | 'tollsquare_off' | 'od'
     entity_id VARCHAR(100) NOT NULL,
     pattern_type VARCHAR(20) NOT NULL,   -- 'workday' | 'weekend' | 'holiday_free' | 'holiday_nofree'
 

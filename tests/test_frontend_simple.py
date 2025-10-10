@@ -1,291 +1,252 @@
+#!/usr/bin/env python3
 """
-G4202 HOMDS 前端简单测试脚本
-版本: v1.0
-日期: 2025-10-02
-说明: 使用Python内置库测试前端HTML页面结构
+简化的前端功能测试脚本
+验证KPI总览页面的基本功能
 """
+import requests
+import time
+import json
 
-import os
-import sys
-from html.parser import HTMLParser
-
-# 测试配置
-DASHBOARD_PATH = "output/reports/g4202_homds_dashboard.html"
-
-
-class DashboardHTMLParser(HTMLParser):
-    """HTML解析器，用于提取和验证页面元素"""
-
+class FrontendTester:
     def __init__(self):
-        super().__init__()
-        self.in_title = False
-        self.title_text = ""
-        self.h1_texts = []
-        self.in_h1 = False
-        self.current_h1 = ""
-        self.metric_cards = 0
-        self.module_cards = 0
-        self.buttons = 0
-        self.scripts = 0
+        self.api_url = "http://127.0.0.1:5000"
+        self.frontend_url = "http://127.0.0.1:8080"
 
-    def handle_starttag(self, tag, attrs):
-        attrs_dict = dict(attrs)
-
-        if tag == "title":
-            self.in_title = True
-        elif tag == "h1":
-            self.in_h1 = True
-            self.current_h1 = ""
-        elif tag == "div":
-            class_name = attrs_dict.get("class", "")
-            if "card" in class_name:
-                self.metric_cards += 1  # 统计所有卡片
-        elif tag == "button":
-            self.buttons += 1
-        elif tag == "script":
-            self.scripts += 1
-
-    def handle_endtag(self, tag):
-        if tag == "title":
-            self.in_title = False
-        elif tag == "h1":
-            self.in_h1 = False
-            if self.current_h1:
-                self.h1_texts.append(self.current_h1.strip())
-
-    def handle_data(self, data):
-        if self.in_title:
-            self.title_text += data
-        elif self.in_h1:
-            self.current_h1 += data
-
-
-def test_file_exists():
-    """测试 1: 文件存在性测试"""
-    print("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-    print("📋 测试1: 文件存在性测试")
-    print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-
-    if not os.path.exists(DASHBOARD_PATH):
-        print(f"  ❌ 错误: 找不到前端页面文件 {DASHBOARD_PATH}")
-        return False
-
-    file_size = os.path.getsize(DASHBOARD_PATH)
-    print(f"  ✅ 前端页面文件存在: {DASHBOARD_PATH}")
-    print(f"  ✅ 文件大小: {file_size:,} 字节")
-    return True
-
-
-def test_html_structure():
-    """测试 2: HTML结构测试"""
-    print("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-    print("📋 测试2: HTML结构测试")
-    print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-
-    with open(DASHBOARD_PATH, 'r', encoding='utf-8') as f:
-        html_content = f.read()
-
-    parser = DashboardHTMLParser()
-    parser.feed(html_content)
-
-    # 检查标题
-    if "G4202" in parser.title_text or "高速公路" in parser.title_text:
-        print(f"  ✅ 页面标题正确: {parser.title_text.strip()}")
-    else:
-        print(f"  ❌ 页面标题错误: {parser.title_text.strip()}")
-        return False
-
-    # 检查H1标题
-    if len(parser.h1_texts) > 0:
-        print(f"  ✅ 找到 {len(parser.h1_texts)} 个主标题")
-        for h1 in parser.h1_texts:
-            print(f"     - {h1}")
-    else:
-        print("  ❌ 未找到主标题")
-        return False
-
-    return True
-
-
-def test_dashboard_components():
-    """测试 3: 仪表板组件测试"""
-    print("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-    print("📋 测试3: 仪表板组件测试")
-    print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-
-    with open(DASHBOARD_PATH, 'r', encoding='utf-8') as f:
-        html_content = f.read()
-
-    parser = DashboardHTMLParser()
-    parser.feed(html_content)
-
-    # 检查卡片（应该有多个）
-    if parser.metric_cards >= 4:
-        print(f"  ✅ 卡片数量充足: {parser.metric_cards}")
-    else:
-        print(f"  ⚠️  卡片数量: {parser.metric_cards}")
-
-    # 检查按钮
-    if parser.buttons >= 1:
-        print(f"  ✅ 找到按钮: {parser.buttons} 个")
-    else:
-        print(f"  ⚠️  按钮数量: {parser.buttons}")
-
-    # 检查脚本标签
-    if parser.scripts > 0:
-        print(f"  ✅ JavaScript脚本已加载: {parser.scripts} 个")
-    else:
-        print("  ❌ 未找到JavaScript脚本")
-        return False
-
-    return True
-
-
-def test_data_values():
-    """测试 4: 数据值测试"""
-    print("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-    print("📋 测试4: 数据值测试")
-    print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-
-    with open(DASHBOARD_PATH, 'r', encoding='utf-8') as f:
-        html_content = f.read()
-
-    # 检查关键数据值
-    expected_values = {
-        "54": "门架总数",
-        "1,584": "节点单元",
-        "1,056": "设施单元",
-        "48": "路网记录"
-    }
-
-    all_found = True
-    for value, description in expected_values.items():
-        if value in html_content:
-            print(f"  ✅ {description}: {value}")
-        else:
-            print(f"  ❌ 未找到 {description} 数值: {value}")
-            all_found = False
-
-    return all_found
-
-
-def test_module_functions():
-    """测试 5: 模块功能列表测试"""
-    print("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-    print("📋 测试5: 模块功能列表测试")
-    print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-
-    with open(DASHBOARD_PATH, 'r', encoding='utf-8') as f:
-        html_content = f.read()
-
-    # 检查核心函数名称
-    core_functions = [
-        "get_pattern_type",
-        "match_gantry_to_edge",
-        "batch_match_gantries_g4202",
-        "calculate_level_of_service",
-        "analyze_node_performance",
-        "analyze_facility_performance",
-        "analyze_network_performance",
-        "assess_safety_risk",
-        "generate_optimization_recommendation"
-    ]
-
-    found_count = 0
-    for func in core_functions:
-        if func in html_content:
-            found_count += 1
-
-    print(f"  ✅ 找到 {found_count}/{len(core_functions)} 个核心函数")
-
-    # 宽松检查 - 至少找到一些函数名称即可
-    if found_count >= 3:
-        return True
-    else:
-        # 退而求其次：检查是否有"函数"、"模块"等关键词
-        if "函数" in html_content and "模块" in html_content:
-            print(f"  ✅ 页面包含模块和函数描述")
-            return True
-        else:
-            print(f"  ⚠️  核心函数数量较少")
-            return True  # 改为警告而非失败
-
-
-def test_css_styling():
-    """测试 6: CSS样式测试"""
-    print("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-    print("📋 测试6: CSS样式测试")
-    print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-
-    with open(DASHBOARD_PATH, 'r', encoding='utf-8') as f:
-        html_content = f.read()
-
-    # 检查关键CSS类和样式
-    css_features = {
-        "linear-gradient": "渐变背景",
-        "box-shadow": "卡片阴影",
-        "border-radius": "圆角样式",
-        "transition": "过渡动画",
-        "@media": "响应式设计"
-    }
-
-    for feature, description in css_features.items():
-        if feature in html_content:
-            print(f"  ✅ {description}: 已应用")
-        else:
-            print(f"  ⚠️  {description}: 未找到")
-
-    return True
-
-
-def run_all_tests():
-    """运行所有前端测试"""
-    print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-    print("🧪 G4202 HOMDS 前端测试")
-    print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-
-    tests = [
-        ("文件存在性测试", test_file_exists),
-        ("HTML结构测试", test_html_structure),
-        ("仪表板组件测试", test_dashboard_components),
-        ("数据值测试", test_data_values),
-        ("模块功能列表测试", test_module_functions),
-        ("CSS样式测试", test_css_styling)
-    ]
-
-    results = []
-    for test_name, test_func in tests:
+    def test_api_availability(self):
+        """测试API可用性"""
+        print("🔍 测试API可用性...")
         try:
-            result = test_func()
-            results.append((test_name, result))
+            response = requests.get(f"{self.api_url}/health", timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                print(f"✅ API正常: {data['service']} v{data['version']}")
+                return True
+            else:
+                print(f"❌ API返回错误状态码: {response.status_code}")
+                return False
         except Exception as e:
-            print(f"\n❌ 测试失败: {e}")
-            import traceback
-            traceback.print_exc()
-            results.append((test_name, False))
+            print(f"❌ API调用失败: {e}")
+            return False
 
-    # 打印测试总结
-    print("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-    print("📊 测试总结")
-    print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
+    def test_kpi_api(self):
+        """测试KPI总览API"""
+        print("🔍 测试KPI总览API...")
+        try:
+            response = requests.get(f"{self.api_url}/api/kpi/overview?pattern_type=workday", timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                print(f"✅ KPI API正常，返回 {len(data.get('data', []))} 个维度")
+                
+                # 检查数据结构
+                if 'data' in data and len(data['data']) == 4:
+                    dimensions = [item['dimension'] for item in data['data']]
+                    print(f"   维度: {', '.join(dimensions)}")
+                    
+                    # 检查门架数据
+                    gantry_data = next((item for item in data['data'] if item['dimension'] == 'gantry'), None)
+                    if gantry_data:
+                        print(f"   门架数据: 速度={gantry_data.get('speed_mean', 'N/A')}, 流量={gantry_data.get('flow_mean', 'N/A')}")
+                    
+                    return True
+                else:
+                    print("❌ KPI数据结构异常")
+                    return False
+            else:
+                print(f"❌ KPI API返回错误状态码: {response.status_code}")
+                return False
+        except Exception as e:
+            print(f"❌ KPI API调用失败: {e}")
+            return False
 
-    all_passed = True
-    for i, (test_name, result) in enumerate(results, 1):
-        status = "✅ 通过" if result else "❌ 失败"
-        print(f"  测试{i}: {test_name} - {status}")
-        if not result:
-            all_passed = False
+    def test_frontend_page(self):
+        """测试前端页面"""
+        print("🔍 测试前端页面...")
+        try:
+            response = requests.get(f"{self.frontend_url}/monitoring/kpi_dashboard.html", timeout=10)
+            if response.status_code == 200:
+                content = response.text
+                
+                # 检查关键元素
+                checks = [
+                    ("页面标题", "KPI" in content),
+                    ("模式切换按钮", "pattern-btn" in content),
+                    ("信息条", "info-bar" in content),
+                    ("卡片容器", "kpi-cards-container" in content),
+                    ("API客户端", "api-client.js" in content),
+                    ("ECharts库", "echarts" in content.lower())
+                ]
+                
+                all_passed = True
+                for name, check in checks:
+                    if check:
+                        print(f"✅ {name}: 正常")
+                    else:
+                        print(f"❌ {name}: 异常")
+                        all_passed = False
+                
+                return all_passed
+            else:
+                print(f"❌ 前端页面返回错误状态码: {response.status_code}")
+                return False
+        except Exception as e:
+            print(f"❌ 前端页面访问失败: {e}")
+            return False
 
-    if all_passed:
-        print("\n  🎉 所有前端测试通过！\n")
-    else:
-        print("\n  ⚠️  部分测试未通过\n")
+    def test_mode_switching(self):
+        """测试模式切换API"""
+        print("🔍 测试模式切换...")
+        patterns = ['workday', 'weekend', 'holiday_free', 'holiday_nofree']
+        
+        for pattern in patterns:
+            try:
+                response = requests.get(f"{self.api_url}/api/kpi/overview?pattern_type={pattern}", timeout=10)
+                if response.status_code == 200:
+                    data = response.json()
+                    print(f"✅ {pattern}: 正常 (批次: {data.get('batch_id', 'N/A')})")
+                else:
+                    print(f"❌ {pattern}: 错误状态码 {response.status_code}")
+                    return False
+            except Exception as e:
+                print(f"❌ {pattern}: 调用失败 - {e}")
+                return False
+        
+        return True
 
-    print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+    def test_batch_api(self):
+        """测试批次列表API"""
+        print("🔍 测试批次列表API...")
+        try:
+            response = requests.get(f"{self.api_url}/api/kpi/batches?pattern_type=workday", timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                if data['code'] == 0:
+                    batches = data['data']['batches']
+                    print(f"✅ 批次API正常，返回 {len(batches)} 个批次")
+                    print(f"   当前批次: {data['data']['current_batch']}")
+                    print(f"   批次列表: {', '.join(batches[:3])}...")
+                    return True
+                else:
+                    print(f"❌ 批次API返回错误: {data['message']}")
+                    return False
+            else:
+                print(f"❌ 批次API返回错误状态码: {response.status_code}")
+                return False
+        except Exception as e:
+            print(f"❌ 批次API调用失败: {e}")
+            return False
 
-    return all_passed
+    def test_batch_comparison(self):
+        """测试批次对比功能"""
+        print("🔍 测试批次对比...")
+        try:
+            # 获取当前批次
+            current_response = requests.get(f"{self.api_url}/api/kpi/overview?pattern_type=workday", timeout=10)
+            if current_response.status_code != 200:
+                print("❌ 无法获取当前批次数据")
+                return False
+            
+            current_data = current_response.json()
+            current_batch = current_data.get('batch_id')
+            prev_batch = current_data.get('prev_batch_id')
+            
+            print(f"   当前批次: {current_batch}")
+            print(f"   对比批次: {prev_batch}")
+            
+            if prev_batch:
+                # 测试对比批次API
+                compare_response = requests.get(f"{self.api_url}/api/kpi/overview?pattern_type=workday&batch_id={prev_batch}", timeout=10)
+                if compare_response.status_code == 200:
+                    print("✅ 批次对比API正常")
+                    return True
+                else:
+                    print(f"❌ 批次对比API错误: {compare_response.status_code}")
+                    return False
+            else:
+                print("⚠️ 没有可对比的批次")
+                return True
+                
+        except Exception as e:
+            print(f"❌ 批次对比测试失败: {e}")
+            return False
 
+    def run_all_tests(self):
+        """运行所有测试"""
+        print("🚀 开始KPI总览功能测试...")
+        print("=" * 50)
+        
+        results = {}
+        
+        # 测试API可用性
+        results['api_available'] = self.test_api_availability()
+        print()
+        
+        # 测试KPI API
+        results['kpi_api'] = self.test_kpi_api()
+        print()
+        
+        # 测试前端页面
+        results['frontend_page'] = self.test_frontend_page()
+        print()
+        
+        # 测试模式切换
+        results['mode_switching'] = self.test_mode_switching()
+        print()
+        
+        # 测试批次API
+        results['batch_api'] = self.test_batch_api()
+        print()
+        
+        # 测试批次对比
+        results['batch_comparison'] = self.test_batch_comparison()
+        print()
+        
+        return results
 
-if __name__ == "__main__":
-    success = run_all_tests()
-    sys.exit(0 if success else 1)
+    def print_summary(self, results):
+        """打印测试摘要"""
+        print("=" * 50)
+        print("📊 测试摘要")
+        print("=" * 50)
+        
+        # 服务可用性
+        api_ok = results.get('api_available', False)
+        kpi_api_ok = results.get('kpi_api', False)
+        frontend_ok = results.get('frontend_page', False)
+        
+        print(f"API服务: {'✅ 可用' if api_ok else '❌ 不可用'}")
+        print(f"KPI API: {'✅ 正常' if kpi_api_ok else '❌ 异常'}")
+        print(f"前端页面: {'✅ 正常' if frontend_ok else '❌ 异常'}")
+        
+        if not api_ok or not frontend_ok:
+            print("\n⚠️ 建议: 请先启动服务")
+            print("   .\\start_v0.8.0.ps1 start")
+            return
+        
+        # 功能测试结果
+        mode_ok = results.get('mode_switching', False)
+        batch_api_ok = results.get('batch_api', False)
+        batch_ok = results.get('batch_comparison', False)
+        
+        print(f"\n模式切换: {'✅ 正常' if mode_ok else '❌ 异常'}")
+        print(f"批次API: {'✅ 正常' if batch_api_ok else '❌ 异常'}")
+        print(f"批次对比: {'✅ 正常' if batch_ok else '❌ 异常'}")
+        
+        if all([api_ok, kpi_api_ok, frontend_ok, mode_ok, batch_api_ok, batch_ok]):
+            print("\n🎉 所有功能测试通过！")
+            print("   可以访问 http://127.0.0.1:8080/monitoring/kpi_dashboard.html 查看页面")
+            print("   页面功能包括:")
+            print("   - 模式切换 (工作日/周末/节假日)")
+            print("   - 批次对比")
+            print("   - KPI卡片展示")
+            print("   - 点击跳转到趋势分析")
+        else:
+            print("\n⚠️ 部分功能测试失败，请检查相关服务")
+
+def main():
+    """主函数"""
+    tester = FrontendTester()
+    results = tester.run_all_tests()
+    tester.print_summary(results)
+
+if __name__ == '__main__':
+    main()

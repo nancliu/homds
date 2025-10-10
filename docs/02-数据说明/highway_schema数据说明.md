@@ -3,7 +3,7 @@
 **版本**: v1.0
 **更新日期**: 2025-10-03
 **数据批次**: 20250616_20250713
-**数据状态**: 生产就绪 ✅
+**数据状态**: 生产就绪 ✅（已作废，维度所对应的检测数据不足，只能再仿真层面分析）
 
 ---
 
@@ -33,6 +33,7 @@
 Highway schema 是 HOMDS 系统的**核心分析工作区**，存储多尺度交通基准数据。数据来源于真实收费站流量（zngs schema）和仿真路网（dim schema），通过聚合计算生成小时级别的统计基准。
 
 **核心特性**：
+
 - ✅ **多尺度分析**：门架 → 节点 → 路段 → 设施 → 路网五级空间聚合
 - ✅ **多模式支持**：工作日/周末/节假日（免费/不免费）四种模式
 - ✅ **小时级粒度**：24小时 × 4模式 = 96个时间片/天
@@ -52,25 +53,26 @@ Highway schema 是 HOMDS 系统的**核心分析工作区**，存储多尺度交
 
 **关键字段**：
 
-| 字段名 | 类型 | 说明 | 示例 |
-|--------|------|------|------|
-| `gantry_id` | varchar(50) | 门架ID（与dim.all_gantry_84一致） | `G420200100010` |
-| `pattern_type` | varchar(20) | 模式类型 | `workday`, `weekend`, `holiday_free`, `holiday_nofree` |
-| `hour` | integer | 小时（0-23） | `8` |
-| `mean_flow` | numeric(10,2) | 平均流量（辆/小时） | `1256.50` |
-| `median_flow` | numeric(10,2) | 中位数流量（P50） | `1180.00` |
-| `p75_flow` | numeric(10,2) | 75分位数流量 | `1420.00` |
-| `p85_flow` | numeric(10,2) | 85分位数流量 | `1580.00` |
-| `p95_flow` | numeric(10,2) | 95分位数流量（由P85×1.1估算） | `1738.00` |
-| `stddev_flow` | numeric(10,2) | 流量标准差 | `320.50` |
-| `truck_ratio` | numeric(6,4) | 货车占比（0-1） | `0.2350` |
-| `avg_speed` | numeric(10,2) | 平均速度（km/h） | `85.30` |
-| `free_flow_speed` | numeric(10,2) | 自由流速度（km/h） | `100.00` |
-| `estimated_capacity` | numeric(10,2) | 估算容量（veh/h，P85÷0.85） | `1858.82` |
-| `sample_count` | integer | 样本数量（0表示补充数据） | `28` |
-| `baseline_batch_id` | varchar(50) | 批次ID | `20250616_20250713` |
+| 字段名                 | 类型          | 说明                              | 示例                                                           |
+| ---------------------- | ------------- | --------------------------------- | -------------------------------------------------------------- |
+| `gantry_id`          | varchar(50)   | 门架ID（与dim.all_gantry_84一致） | `G420200100010`                                              |
+| `pattern_type`       | varchar(20)   | 模式类型                          | `workday`, `weekend`, `holiday_free`, `holiday_nofree` |
+| `hour`               | integer       | 小时（0-23）                      | `8`                                                          |
+| `mean_flow`          | numeric(10,2) | 平均流量（辆/小时）               | `1256.50`                                                    |
+| `median_flow`        | numeric(10,2) | 中位数流量（P50）                 | `1180.00`                                                    |
+| `p75_flow`           | numeric(10,2) | 75分位数流量                      | `1420.00`                                                    |
+| `p85_flow`           | numeric(10,2) | 85分位数流量                      | `1580.00`                                                    |
+| `p95_flow`           | numeric(10,2) | 95分位数流量（由P85×1.1估算）    | `1738.00`                                                    |
+| `stddev_flow`        | numeric(10,2) | 流量标准差                        | `320.50`                                                     |
+| `truck_ratio`        | numeric(6,4)  | 货车占比（0-1）                   | `0.2350`                                                     |
+| `avg_speed`          | numeric(10,2) | 平均速度（km/h）                  | `85.30`                                                      |
+| `free_flow_speed`    | numeric(10,2) | 自由流速度（km/h）                | `100.00`                                                     |
+| `estimated_capacity` | numeric(10,2) | 估算容量（veh/h，P85÷0.85）      | `1858.82`                                                    |
+| `sample_count`       | integer       | 样本数量（0表示补充数据）         | `28`                                                         |
+| `baseline_batch_id`  | varchar(50)   | 批次ID                            | `20250616_20250713`                                          |
 
 **车型分布字段**：
+
 - `passenger_small`：小型客车流量
 - `passenger_large`：大型客车流量
 - `truck_small`：小型货车流量
@@ -79,12 +81,14 @@ Highway schema 是 HOMDS 系统的**核心分析工作区**，存储多尺度交
 - `special_large`：大型专用车流量
 
 **索引**：
+
 - PRIMARY KEY: `(gantry_id, pattern_type, hour)`
 - `idx_baseline_gantry_batch`: 快速按批次查询
 - `idx_baseline_gantry_pattern`: 快速按模式查询
 - `idx_baseline_gantry_updated`: 支持增量同步
 
 **数据规模**：
+
 - 总记录数：16,344条
 - 唯一门架数：228个
 - 模式类型：3种（workday、weekend、holiday_free）
@@ -100,26 +104,27 @@ Highway schema 是 HOMDS 系统的**核心分析工作区**，存储多尺度交
 
 **关键字段**：
 
-| 字段名 | 类型 | 说明 | 示例 |
-|--------|------|------|------|
-| `unit_id` | varchar(100) | 节点单元ID | `node_j123456` |
-| `unit_name` | varchar(255) | 节点名称 | `绕城高速-三环互通` |
-| `junction_id` | varchar(100) | 仿真路网junction ID | `j123456` |
-| `node_type` | varchar(50) | 节点类型 | `diverging`, `merging`, `normal`, `entrance`, `exit`, `lane_increase`, `lane_decrease` |
-| `route_code` | varchar(20) | 路线编码 | `G4202` |
-| `section_code` | varchar(50) | 路段编码 | `G4202-S01` |
-| `demonstration_id` | integer | 示范段ID | `1` |
-| `stake_number` | numeric(10,3) | 桩号（公里） | `K35+500` |
-| `in_edge_count` | integer | 入边数量 | `2` |
-| `out_edge_count` | integer | 出边数量 | `3` |
-| `total_in_lanes` | integer | 入口总车道数 | `6` |
-| `total_out_lanes` | integer | 出口总车道数 | `9` |
-| `edge_count` | integer | 关联路段数 | `5` |
-| `gantry_count` | integer | 关联门架数 | `3` |
-| `mean_flow` | numeric(10,2) | 平均流量 | `2345.60` |
-| `p85_flow` | numeric(10,2) | 85分位数流量 | `2890.00` |
+| 字段名               | 类型          | 说明                | 示例                                                                                                 |
+| -------------------- | ------------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `unit_id`          | varchar(100)  | 节点单元ID          | `node_j123456`                                                                                     |
+| `unit_name`        | varchar(255)  | 节点名称            | `绕城高速-三环互通`                                                                                |
+| `junction_id`      | varchar(100)  | 仿真路网junction ID | `j123456`                                                                                          |
+| `node_type`        | varchar(50)   | 节点类型            | `diverging`, `merging`, `normal`, `entrance`, `exit`, `lane_increase`, `lane_decrease` |
+| `route_code`       | varchar(20)   | 路线编码            | `G4202`                                                                                            |
+| `section_code`     | varchar(50)   | 路段编码            | `G4202-S01`                                                                                        |
+| `demonstration_id` | integer       | 示范段ID            | `1`                                                                                                |
+| `stake_number`     | numeric(10,3) | 桩号（公里）        | `K35+500`                                                                                          |
+| `in_edge_count`    | integer       | 入边数量            | `2`                                                                                                |
+| `out_edge_count`   | integer       | 出边数量            | `3`                                                                                                |
+| `total_in_lanes`   | integer       | 入口总车道数        | `6`                                                                                                |
+| `total_out_lanes`  | integer       | 出口总车道数        | `9`                                                                                                |
+| `edge_count`       | integer       | 关联路段数          | `5`                                                                                                |
+| `gantry_count`     | integer       | 关联门架数          | `3`                                                                                                |
+| `mean_flow`        | numeric(10,2) | 平均流量            | `2345.60`                                                                                          |
+| `p85_flow`         | numeric(10,2) | 85分位数流量        | `2890.00`                                                                                          |
 
 **节点类型说明**：
+
 - `normal`：普通节点
 - `diverging`：分流点（出边数 > 入边数）
 - `merging`：汇流点（入边数 > 出边数）
@@ -129,6 +134,7 @@ Highway schema 是 HOMDS 系统的**核心分析工作区**，存储多尺度交
 - `lane_decrease`：车道减少节点
 
 **数据规模**：
+
 - 总记录数：49,668条
 - 唯一节点数：690个
 - 节点类型：7种
@@ -143,21 +149,22 @@ Highway schema 是 HOMDS 系统的**核心分析工作区**，存储多尺度交
 
 **关键字段**：
 
-| 字段名 | 类型 | 说明 | 示例 |
-|--------|------|------|------|
-| `edge_id` | varchar(100) | 路段ID | `edge_e789012` |
-| `from_junction` | varchar(100) | 起点junction ID | `j123456` |
-| `to_junction` | varchar(100) | 终点junction ID | `j123457` |
-| `route_code` | varchar(20) | 路线编码 | `G4202` |
-| `edge_length` | numeric(10,2) | 路段长度（米） | `1250.50` |
-| `start_stake` | numeric(10,3) | 起点桩号 | `K35.500` |
-| `end_stake` | numeric(10,3) | 终点桩号 | `K36.750` |
-| `gantry_count` | integer | 路段包含门架数 | `2` |
-| `gantry_ids` | text[] | 门架ID数组 | `{G420200100010, G420200100020}` |
-| `avg_speed` | numeric(6,2) | 平均速度（km/h） | `82.50` |
-| `free_flow_speed` | numeric(6,2) | 自由流速度 | `100.00` |
+| 字段名              | 类型          | 说明             | 示例                               |
+| ------------------- | ------------- | ---------------- | ---------------------------------- |
+| `edge_id`         | varchar(100)  | 路段ID           | `edge_e789012`                   |
+| `from_junction`   | varchar(100)  | 起点junction ID  | `j123456`                        |
+| `to_junction`     | varchar(100)  | 终点junction ID  | `j123457`                        |
+| `route_code`      | varchar(20)   | 路线编码         | `G4202`                          |
+| `edge_length`     | numeric(10,2) | 路段长度（米）   | `1250.50`                        |
+| `start_stake`     | numeric(10,3) | 起点桩号         | `K35.500`                        |
+| `end_stake`       | numeric(10,3) | 终点桩号         | `K36.750`                        |
+| `gantry_count`    | integer       | 路段包含门架数   | `2`                              |
+| `gantry_ids`      | text[]        | 门架ID数组       | `{G420200100010, G420200100020}` |
+| `avg_speed`       | numeric(6,2)  | 平均速度（km/h） | `82.50`                          |
+| `free_flow_speed` | numeric(6,2)  | 自由流速度       | `100.00`                         |
 
 **用途示例**：
+
 ```sql
 -- 查找拥堵路段（速度 < 60km/h）
 SELECT edge_id, route_code, avg_speed, mean_flow, p85_flow
@@ -178,14 +185,15 @@ ORDER BY avg_speed;
 
 **关键字段**：
 
-| 字段名 | 类型 | 说明 | 示例 |
-|--------|------|------|------|
-| `facility_id` | varchar(50) | 设施ID | `facility_f001` |
-| `facility_type` | varchar(20) | 设施类型 | `interchange`, `service_area`, `toll_station` |
-| `gantry_count` | integer | 设施包含门架数 | `4` |
-| `estimated_capacity` | numeric(10,2) | 估算容量 | `5600.00` |
+| 字段名                 | 类型          | 说明           | 示例                                                |
+| ---------------------- | ------------- | -------------- | --------------------------------------------------- |
+| `facility_id`        | varchar(50)   | 设施ID         | `facility_f001`                                   |
+| `facility_type`      | varchar(20)   | 设施类型       | `interchange`, `service_area`, `toll_station` |
+| `gantry_count`       | integer       | 设施包含门架数 | `4`                                               |
+| `estimated_capacity` | numeric(10,2) | 估算容量       | `5600.00`                                         |
 
 **设施类型**：
+
 - `interchange`：互通立交
 - `service_area`：服务区
 - `toll_station`：收费站
@@ -201,16 +209,17 @@ ORDER BY avg_speed;
 
 **关键字段**：
 
-| 字段名 | 类型 | 说明 | 示例 |
-|--------|------|------|------|
-| `network_id` | varchar(50) | 路网ID | `G4202_NETWORK` |
-| `network_name` | varchar(100) | 路网名称 | `成都绕城高速全线` |
-| `avg_capacity_utilization` | numeric(6,4) | 平均容量利用率 | `0.6523` |
-| `total_estimated_capacity` | numeric(10,2) | 总估算容量 | `125000.00` |
-| `facility_count` | integer | 设施数量 | `12` |
-| `gantry_count` | integer | 门架数量 | `84` |
+| 字段名                       | 类型          | 说明           | 示例                 |
+| ---------------------------- | ------------- | -------------- | -------------------- |
+| `network_id`               | varchar(50)   | 路网ID         | `G4202_NETWORK`    |
+| `network_name`             | varchar(100)  | 路网名称       | `成都绕城高速全线` |
+| `avg_capacity_utilization` | numeric(6,4)  | 平均容量利用率 | `0.6523`           |
+| `total_estimated_capacity` | numeric(10,2) | 总估算容量     | `125000.00`        |
+| `facility_count`           | integer       | 设施数量       | `12`               |
+| `gantry_count`             | integer       | 门架数量       | `84`               |
 
 **用途示例**：
+
 ```sql
 -- 查看全天容量利用率变化
 SELECT hour,
@@ -230,6 +239,7 @@ ORDER BY hour;
 **用途**：收费站入口/出口流量基准，来源于真实收费数据。
 
 **表名**：
+
 - `baseline_tollsquare_entry_hourly`：入口流量
 - `baseline_tollsquare_exit_hourly`：出口流量
 
@@ -237,21 +247,23 @@ ORDER BY hour;
 
 **关键字段**：
 
-| 字段名 | 类型 | 说明 | 示例 |
-|--------|------|------|------|
-| `square_code` | varchar(50) | 收费广场编码 | `51044001` |
-| `pattern_type` | varchar(20) | 模式类型 | `workday` |
-| `hour` | integer | 小时 | `8` |
-| `mean_flow` | numeric(10,2) | 平均流量 | `1850.50` |
-| `p95_flow` | numeric(10,2) | 95分位数流量 | `2456.00` |
-| `sample_count` | integer | 样本数（0=补充数据） | `28` |
+| 字段名           | 类型          | 说明                 | 示例         |
+| ---------------- | ------------- | -------------------- | ------------ |
+| `square_code`  | varchar(50)   | 收费广场编码         | `51044001` |
+| `pattern_type` | varchar(20)   | 模式类型             | `workday`  |
+| `hour`         | integer       | 小时                 | `8`        |
+| `mean_flow`    | numeric(10,2) | 平均流量             | `1850.50`  |
+| `p95_flow`     | numeric(10,2) | 95分位数流量         | `2456.00`  |
+| `sample_count` | integer       | 样本数（0=补充数据） | `28`       |
 
 **数据规模**：
+
 - 入口表：6,855条记录
 - 出口表：6,746条记录
 - 覆盖模式：workday, weekend, holiday_free
 
 **重要说明**：
+
 - `sample_count = 0` 表示由 `supplement_holiday_free_baseline()` 函数补充的数据
 - `holiday_free` 模式部分数据通过 workday 模式插值生成
 
@@ -265,34 +277,38 @@ ORDER BY hour;
 
 **关键字段**：
 
-| 字段名 | 类型 | 说明 | 示例 |
-|--------|------|------|------|
-| `origin_id` | varchar(100) | 起点ID（门架或收费广场） | `G420200100010` |
-| `destination_id` | varchar(100) | 终点ID | `G420200100050` |
-| `od_type_combination` | varchar(30) | OD类型组合 | `gantry-gantry`, `tollsquare-tollsquare` |
-| `origin_type` | varchar(20) | 起点类型 | `gantry`, `tollsquare` |
-| `destination_type` | varchar(20) | 终点类型 | `gantry`, `tollsquare` |
-| `mean_flow` | numeric(10,2) | 平均流量 | `356.80` |
-| `avg_travel_time` | numeric(10,2) | 平均出行时间（秒） | `1850.50` |
-| `od_rank` | integer | OD流量排名（1-500） | `15` |
-| `avg_flow_rank` | numeric(10,2) | 平均流量排名值 | `356.80` |
+| 字段名                  | 类型          | 说明                     | 示例                                         |
+| ----------------------- | ------------- | ------------------------ | -------------------------------------------- |
+| `origin_id`           | varchar(100)  | 起点ID（门架或收费广场） | `G420200100010`                            |
+| `destination_id`      | varchar(100)  | 终点ID                   | `G420200100050`                            |
+| `od_type_combination` | varchar(30)   | OD类型组合               | `gantry-gantry`, `tollsquare-tollsquare` |
+| `origin_type`         | varchar(20)   | 起点类型                 | `gantry`, `tollsquare`                   |
+| `destination_type`    | varchar(20)   | 终点类型                 | `gantry`, `tollsquare`                   |
+| `mean_flow`           | numeric(10,2) | 平均流量                 | `356.80`                                   |
+| `avg_travel_time`     | numeric(10,2) | 平均出行时间（秒）       | `1850.50`                                  |
+| `od_rank`             | integer       | OD流量排名（1-500）      | `15`                                       |
+| `avg_flow_rank`       | numeric(10,2) | 平均流量排名值           | `356.80`                                   |
 
 **OD类型**：
+
 - `gantry-gantry`：门架到门架（1,445对 workday，1,445对 weekend）
 - `tollsquare-tollsquare`：收费广场到收费广场（952对）
 
 **数据规模**：
+
 - 总记录数：114,022条
 - 唯一起点数：232个
 - 唯一终点数：226个
 - 覆盖模式：workday, weekend（暂无holiday_free）
 
 **数据覆盖率**：
+
 - **当前版本（v3.1）**：20.37% OD基准覆盖率
   - Top-500 gantry-gantry OD对：覆盖 35.13% 流量
   - Top-500 tollsquare-tollsquare OD对：覆盖 65.24% 流量
 
 **用途示例**：
+
 ```sql
 -- 查找早高峰Top10拥堵OD对（出行时间最长）
 SELECT origin_id, destination_id,
@@ -316,34 +332,37 @@ LIMIT 10;
 
 **关键字段**：
 
-| 字段名 | 类型 | 说明 | 示例 |
-|--------|------|------|------|
-| `dim_route_code` | varchar(20) | DIM schema路线编码 | `G4202` |
-| `baseline_code_prefix` | varchar(10) | Baseline数据前缀 | `G4201` |
-| `mapping_type` | varchar(20) | 映射类型 | `exact`, `alias`, `legacy`, `unknown` |
-| `notes` | text | 备注说明 | `成都绕城高速 - 可能的主编码` |
-| `verified` | boolean | 是否验证 | `true` |
+| 字段名                   | 类型        | 说明               | 示例                                          |
+| ------------------------ | ----------- | ------------------ | --------------------------------------------- |
+| `dim_route_code`       | varchar(20) | DIM schema路线编码 | `G4202`                                     |
+| `baseline_code_prefix` | varchar(10) | Baseline数据前缀   | `G4201`                                     |
+| `mapping_type`         | varchar(20) | 映射类型           | `exact`, `alias`, `legacy`, `unknown` |
+| `notes`                | text        | 备注说明           | `成都绕城高速 - 可能的主编码`               |
+| `verified`             | boolean     | 是否验证           | `true`                                      |
 
 **映射类型说明**：
+
 - `exact`：完全匹配（如G5 → G0005）
 - `alias`：别名映射（如G4202 → G4201）
 - `legacy`：历史遗留编码
 - `unknown`：待确认映射
 
 **当前映射**：
-| DIM编码 | Baseline前缀 | 说明 |
-|---------|-------------|------|
-| G5 | G0005 | 京昆高速 |
-| G42 | G0042 | 沪蓉高速 |
-| G76 | G0076 | 厦蓉高速 |
-| G4202 | G4201 | 成都绕城高速（主编码） |
-| G4215 | G4215 | 蓉遵高速 |
-| G5013 | G5013 | 渝蓉高速 |
-| SA2 | S4202 | 成都第二绕城高速 |
-| S4 | S0004 | 省道4 |
-| S81 | S0081 | 德会高速 |
+
+| DIM编码 | Baseline前缀 | 说明                   |
+| ------- | ------------ | ---------------------- |
+| G5      | G0005        | 京昆高速               |
+| G42     | G0042        | 沪蓉高速               |
+| G76     | G0076        | 厦蓉高速               |
+| G4202   | G4201        | 成都绕城高速（主编码） |
+| G4215   | G4215        | 蓉遵高速               |
+| G5013   | G5013        | 渝蓉高速               |
+| SA2     | S4202        | 成都第二绕城高速       |
+| S4      | S0004        | 省道4                  |
+| S81     | S0081        | 德会高速               |
 
 **使用函数**：
+
 ```sql
 -- 根据DIM编码获取Baseline前缀
 SELECT highway.get_baseline_prefixes('G4202');
@@ -364,24 +383,25 @@ SELECT highway.get_dim_route_code('G4201');
 
 **关键字段**：
 
-| 字段名 | 类型 | 说明 | 示例 |
-|--------|------|------|------|
-| `baseline_batch_id` | varchar(50) | 批次ID | `20250616_20250713` |
-| `baseline_start_time` | timestamp | 基准数据起始时间 | `2025-06-16 00:00:00` |
-| `baseline_end_time` | timestamp | 基准数据结束时间 | `2025-07-13 23:59:59` |
-| `highway_process_time` | timestamp | Highway处理时间 | `2025-10-02 21:46:12` |
-| `highway_process_status` | varchar(20) | 处理状态 | `completed`, `processing`, `failed` |
-| `gantry_records` | integer | 门架记录数 | `10,895` |
-| `tollsquare_entry_records` | integer | 收费广场入口记录数 | `6,855` |
-| `tollsquare_exit_records` | integer | 收费广场出口记录数 | `6,746` |
-| `od_records` | integer | OD记录数 | `114,022` |
-| `od_pairs` | integer | OD对数 | `2,400` |
-| `total_records` | integer | 总记录数 | `143,414` |
-| `data_quality_score` | numeric(5,2) | 数据质量分数（0-100） | `75.00` |
-| `missing_holiday_free_count` | integer | 缺失holiday_free数据数 | `0` |
-| `is_latest_batch` | boolean | 是否最新批次 | `true` |
+| 字段名                         | 类型         | 说明                   | 示例                                      |
+| ------------------------------ | ------------ | ---------------------- | ----------------------------------------- |
+| `baseline_batch_id`          | varchar(50)  | 批次ID                 | `20250616_20250713`                     |
+| `baseline_start_time`        | timestamp    | 基准数据起始时间       | `2025-06-16 00:00:00`                   |
+| `baseline_end_time`          | timestamp    | 基准数据结束时间       | `2025-07-13 23:59:59`                   |
+| `highway_process_time`       | timestamp    | Highway处理时间        | `2025-10-02 21:46:12`                   |
+| `highway_process_status`     | varchar(20)  | 处理状态               | `completed`, `processing`, `failed` |
+| `gantry_records`             | integer      | 门架记录数             | `10,895`                                |
+| `tollsquare_entry_records`   | integer      | 收费广场入口记录数     | `6,855`                                 |
+| `tollsquare_exit_records`    | integer      | 收费广场出口记录数     | `6,746`                                 |
+| `od_records`                 | integer      | OD记录数               | `114,022`                               |
+| `od_pairs`                   | integer      | OD对数                 | `2,400`                                 |
+| `total_records`              | integer      | 总记录数               | `143,414`                               |
+| `data_quality_score`         | numeric(5,2) | 数据质量分数（0-100）  | `75.00`                                 |
+| `missing_holiday_free_count` | integer      | 缺失holiday_free数据数 | `0`                                     |
+| `is_latest_batch`            | boolean      | 是否最新批次           | `true`                                  |
 
 **当前批次状态**：
+
 ```
 批次ID: 20250616_20250713
 数据时间范围: 2025-06-16 ~ 2025-07-13 (28天)
@@ -406,6 +426,7 @@ highway.get_baseline_hourly_simple(
 ```
 
 **示例**：
+
 ```sql
 -- 查询某门架工作日早8点基准
 SELECT * FROM highway.get_baseline_hourly_simple(
@@ -416,6 +437,7 @@ SELECT * FROM highway.get_baseline_hourly_simple(
 ```
 
 **返回字段**：
+
 - `mean_flow`, `median_flow`, `p85_flow`, `p95_flow`
 - `stddev_flow`, `truck_ratio`, `sample_count`
 - `baseline_batch_id`
@@ -435,6 +457,7 @@ highway.get_od_baseline(
 ```
 
 **示例**：
+
 ```sql
 -- 查询特定OD对的基准
 SELECT * FROM highway.get_od_baseline(
@@ -446,6 +469,7 @@ SELECT * FROM highway.get_od_baseline(
 ```
 
 **返回字段**：
+
 - `mean_flow`, `median_flow`, `p85_flow`, `p95_flow`
 - `avg_travel_time`（秒）
 - `truck_ratio`, `od_rank`, `sample_count`
@@ -463,12 +487,14 @@ highway.get_top_od_pairs(
 ```
 
 **示例**：
+
 ```sql
 -- 获取Top-50 OD对
 SELECT * FROM highway.get_top_od_pairs(50, 'workday');
 ```
 
 **返回字段**：
+
 - `od_rank`, `origin_id`, `destination_id`
 - `od_type_combination`, `avg_flow`, `avg_travel_time`
 - `pattern_type`
@@ -488,6 +514,7 @@ highway.get_tollsquare_baseline(
 ```
 
 **示例**：
+
 ```sql
 -- 查询收费广场入口基准
 SELECT * FROM highway.get_tollsquare_baseline(
@@ -508,6 +535,7 @@ highway.get_pattern_type_v2(p_date date) RETURNS varchar
 ```
 
 **示例**：
+
 ```sql
 -- 判定2025年10月1日的模式
 SELECT highway.get_pattern_type_v2('2025-10-01');
@@ -519,6 +547,7 @@ SELECT highway.get_pattern_type_v2('2025-10-08');
 ```
 
 **返回值**：
+
 - `workday`：工作日（含调休）
 - `weekend`：周末
 - `holiday_free`：法定节假日（免费）
@@ -535,6 +564,7 @@ SELECT * FROM highway.v_baseline_summary;
 ```
 
 **返回字段**：
+
 - `baseline_batch_id`：批次ID
 - `baseline_start_time` / `baseline_end_time`：时间范围
 - `gantry_records`, `tollsquare_entry_records`, `od_records`：各表记录数
@@ -551,6 +581,7 @@ SELECT * FROM highway.v_od_summary;
 ```
 
 **返回字段**：
+
 - `od_type_combination`：OD类型
 - `pattern_type`：模式类型
 - `unique_od_pairs`：唯一OD对数
@@ -560,6 +591,7 @@ SELECT * FROM highway.v_od_summary;
 - `best_rank`, `worst_rank`：排名范围
 
 **示例输出**：
+
 ```
 od_type_combination  | pattern_type | unique_od_pairs | avg_flow | avg_travel_time_sec
 ---------------------+--------------+-----------------+----------+--------------------
@@ -576,6 +608,7 @@ SELECT * FROM highway.v_route_code_mapping_summary;
 ```
 
 **返回字段**：
+
 - `dim_route_code`：DIM编码
 - `baseline_prefixes`：Baseline前缀数组
 - `prefix_count`：前缀数量
@@ -599,40 +632,40 @@ SELECT * FROM highway.v_gantry_edge_mapping;
 
 ### 5.1 总体规模
 
-| 指标 | 数值 |
-|------|------|
-| 总记录数 | 143,414条 |
-| 门架基准记录 | 16,344条 |
-| 节点基准记录 | 49,668条 |
-| 路段基准记录 | 14,832条 |
-| OD基准记录 | 114,022条 |
-| 收费广场记录 | 13,601条 |
-| 数据批次 | 1个（20250616_20250713） |
+| 指标         | 数值                     |
+| ------------ | ------------------------ |
+| 总记录数     | 143,414条                |
+| 门架基准记录 | 16,344条                 |
+| 节点基准记录 | 49,668条                 |
+| 路段基准记录 | 14,832条                 |
+| OD基准记录   | 114,022条                |
+| 收费广场记录 | 13,601条                 |
+| 数据批次     | 1个（20250616_20250713） |
 
 ### 5.2 空间覆盖
 
-| 类型 | 数量 |
-|------|------|
-| 唯一门架数 | 228个 |
-| 唯一节点数 | 690个 |
+| 类型              | 数量    |
+| ----------------- | ------- |
+| 唯一门架数        | 228个   |
+| 唯一节点数        | 690个   |
 | OD对数（Top-500） | 2,400对 |
-| 收费广场数 | 约80个 |
+| 收费广场数        | 约80个  |
 
 ### 5.3 时间覆盖
 
-| 维度 | 覆盖范围 |
-|------|----------|
-| 模式类型 | 3种（workday, weekend, holiday_free） |
-| 小时粒度 | 0-23小时（24个时间片） |
-| 基准时间范围 | 2025-06-16 ~ 2025-07-13（28天） |
+| 维度         | 覆盖范围                              |
+| ------------ | ------------------------------------- |
+| 模式类型     | 3种（workday, weekend, holiday_free） |
+| 小时粒度     | 0-23小时（24个时间片）                |
+| 基准时间范围 | 2025-06-16 ~ 2025-07-13（28天）       |
 
 ### 5.4 数据质量
 
-| 指标 | 状态 |
-|------|------|
-| 数据质量分数 | 75.00/100 |
+| 指标               | 状态                    |
+| ------------------ | ----------------------- |
+| 数据质量分数       | 75.00/100               |
 | holiday_free缺失数 | 0（已通过补充函数填充） |
-| 批次状态 | completed ✅ |
+| 批次状态           | completed ✅            |
 
 ---
 
@@ -846,19 +879,20 @@ ORDER BY od_type_combination, pattern_type;
 ### 8.1 数据使用规范
 
 1. **批次管理**
+
    - 始终通过 `baseline_batch_id` 追溯数据版本
    - 使用 `v_baseline_summary.is_latest_batch` 确认是否最新数据
-
 2. **模式选择**
+
    - 使用 `highway.get_pattern_type_v2(date)` 自动判定模式
    - 调休日归类为 `workday`，不要误用 `weekend`
-
 3. **流量分位数**
+
    - `p85_flow`：接近峰值，适合容量估算
    - `p95_flow`：极端峰值，由 `p85 × 1.1` 估算
    - `median_flow`：中位数，抗异常值干扰
-
 4. **容量估算**
+
    - `estimated_capacity = p85_flow / 0.85`
    - 基于HCM理论（Highway Capacity Manual）
    - 仅供参考，非设计容量
@@ -866,29 +900,31 @@ ORDER BY od_type_combination, pattern_type;
 ### 8.2 数据局限性
 
 1. **OD基准覆盖不全**
+
    - 当前仅覆盖 Top-500 OD对（约20.37%覆盖率）
    - 缺失 `holiday_free` 模式OD数据
    - 长尾OD对需单独查询源数据
-
 2. **holiday_free补充数据**
+
    - 部分 `holiday_free` 数据由 `workday` 插值生成
    - `sample_count = 0` 表示补充数据，可信度较低
-
 3. **时间范围限制**
+
    - 当前批次仅覆盖28天（2025-06-16 ~ 2025-07-13）
    - 季节性变化需跨批次分析
 
 ### 8.3 性能优化建议
 
 1. **使用索引字段查询**
+
    - 优先使用 `gantry_id`, `pattern_type`, `hour` 组合
    - OD查询优先使用 `od_rank` 过滤
-
 2. **使用查询函数**
+
    - `get_baseline_hourly_simple()` 已优化索引
    - `get_top_od_pairs()` 已缓存热点数据
-
 3. **避免全表扫描**
+
    - 大批量查询使用 `baseline_batch_id` 分区
    - 时间范围查询使用 `hour BETWEEN` 而非 `hour IN`
 
@@ -897,6 +933,7 @@ ORDER BY od_type_combination, pattern_type;
 ## 9. 更新日志
 
 ### v1.0 (2025-10-03)
+
 - ✅ 初始版本发布
 - ✅ 覆盖10张核心表
 - ✅ 20个查询函数
@@ -928,31 +965,32 @@ ORDER BY od_type_combination, pattern_type;
 
 ### 11.1 表状态矩阵（核心 + 辅助）
 
-| 表名 | 估算行数 | 状态 | 说明 |
-|------|---------:|------|------|
-| `batch_kpi_summary` | 182,922 | 保留（核心） | v0.8.0 核心批次KPI结果表，4维度×4模式；统一KPI入口 |
-| `weekly_pattern_kpi` | 100,526 | 保留（核心） | 周模式KPI（Mon~Sun），支撑周模式系数等派生指标 |
-| `truck_impact_analysis` | 182,922 | 保留（核心） | 货车影响量化（协方差、贡献度等） |
-| `historical_baseline` | N/A | 保留（核心） | 3个月滚动基线与阈值（μ±2σ），趋势检测输入 |
-| `kpi_trend_alert` | N/A | 保留（核心） | 趋势预警记录，含偏离σ与告警等级 |
-| `route_code_mapping` | N/A | 保留（基础） | 路线编码映射（DIM→Baseline），生产依赖 |
-| `baseline_metadata` | 13 | 保留（基础） | 批次元数据与规模统计，视图 `v_baseline_summary` 的基础 |
-| `kpi_od_summary` | - | 已删除 | 统一到 `batch_kpi_summary`（OD维度KPI从该表查询） |
-| `kpi_tollsquare_summary` | - | 已删除 | 统一到 `batch_kpi_summary`（收费广场维度KPI从该表查询） |
-| `anomaly_summary` | 22,974 | 建议保留（辅助） | 异常小时聚合的中间结果，供热点视图 `v_anomaly_hotspots` 使用 |
-| `batch_baseline_overview` | 14 | 保留（辅助） | 批次级Baseline概览统计（轻量） |
-| `batch_dwd_overview` | 112 | 保留（辅助） | 批次级DWD输入概览（监控） |
-| `batch_trends` | N/A | 建议废弃/迁移 | 与趋势预警功能重叠，统一迁移到 `kpi_trend_alert`/相关函数 |
-| `batch_quality_score` | N/A | 建议废弃/迁移 | 质量评分建议迁移到方案内的 `baseline_quality_report`（本库未见，计划新增） |
-| `batch_quality_summary` | N/A | 建议废弃/迁移 | 同上，迁移到质量报告表/视图体系 |
-| `batch_analysis_gantry` | N/A | 建议归档 | 临时/分析产物，后续以视图/物化视图替代 |
-| `batch_analysis_od` | N/A | 建议归档 | 同上 |
-| `batch_analysis_tollsquare_on` | N/A | 建议归档 | 同上 |
-| `batch_analysis_tollsquare_off` | N/A | 建议归档 | 同上 |
-| `entity_distance` | N/A | 保留（辅助） | 实体间距离缓存（若存在），供速度/时耗换算 |
-| `od_route_distance` | 3,000 | 保留（辅助） | OD距离（SUMO/时间法混合），被 `v_od_distance_hybrid` 使用 |
+| 表名                              | 估算行数 | 状态             | 说明                                                                         |
+| --------------------------------- | -------: | ---------------- | ---------------------------------------------------------------------------- |
+| `batch_kpi_summary`             |  182,922 | 保留（核心）     | v0.8.0 核心批次KPI结果表，4维度×4模式；统一KPI入口                          |
+| `weekly_pattern_kpi`            |  100,526 | 保留（核心）     | 周模式KPI（Mon~Sun），支撑周模式系数等派生指标                               |
+| `truck_impact_analysis`         |  182,922 | 保留（核心）     | 货车影响量化（协方差、贡献度等）                                             |
+| `historical_baseline`           |      N/A | 保留（核心）     | 3个月滚动基线与阈值（μ±2σ），趋势检测输入                                 |
+| `kpi_trend_alert`               |      N/A | 保留（核心）     | 趋势预警记录，含偏离σ与告警等级                                             |
+| `route_code_mapping`            |      N/A | 保留（基础）     | 路线编码映射（DIM→Baseline），生产依赖                                      |
+| `baseline_metadata`             |       13 | 保留（基础）     | 批次元数据与规模统计，视图 `v_baseline_summary` 的基础                     |
+| `kpi_od_summary`                |        - | 已删除           | 统一到 `batch_kpi_summary`（OD维度KPI从该表查询）                          |
+| `kpi_tollsquare_summary`        |        - | 已删除           | 统一到 `batch_kpi_summary`（收费广场维度KPI从该表查询）                    |
+| `anomaly_summary`               |   22,974 | 建议保留（辅助） | 异常小时聚合的中间结果，供热点视图 `v_anomaly_hotspots` 使用               |
+| `batch_baseline_overview`       |       14 | 保留（辅助）     | 批次级Baseline概览统计（轻量）                                               |
+| `batch_dwd_overview`            |      112 | 保留（辅助）     | 批次级DWD输入概览（监控）                                                    |
+| `batch_trends`                  |      N/A | 建议废弃/迁移    | 与趋势预警功能重叠，统一迁移到 `kpi_trend_alert`/相关函数                  |
+| `batch_quality_score`           |      N/A | 建议废弃/迁移    | 质量评分建议迁移到方案内的 `baseline_quality_report`（本库未见，计划新增） |
+| `batch_quality_summary`         |      N/A | 建议废弃/迁移    | 同上，迁移到质量报告表/视图体系                                              |
+| `batch_analysis_gantry`         |      N/A | 建议归档         | 临时/分析产物，后续以视图/物化视图替代                                       |
+| `batch_analysis_od`             |      N/A | 建议归档         | 同上                                                                         |
+| `batch_analysis_tollsquare_on`  |      N/A | 建议归档         | 同上                                                                         |
+| `batch_analysis_tollsquare_off` |      N/A | 建议归档         | 同上                                                                         |
+| `entity_distance`               |      N/A | 保留（辅助）     | 实体间距离缓存（若存在），供速度/时耗换算                                    |
+| `od_route_distance`             |    3,000 | 保留（辅助）     | OD距离（SUMO/时间法混合），被 `v_od_distance_hybrid` 使用                  |
 
 说明：
+
 - N/A 表示系统估算行数不可用或目前为空表；不影响结构与状态判断。
 - “建议合并/过渡”：建议将字段与口径对齐 `batch_kpi_summary`，中期改造为视图或物化视图。
 - “建议废弃/迁移/归档”：不立即删除，先冻结写入并由新表/函数/视图替代，确保查询链路平滑切换。

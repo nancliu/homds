@@ -10,13 +10,13 @@ Write-Host "=== HOMDS v0.8.0 Phase 3 前端可视化演示 ===" -ForegroundColor
 $projectRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $projectRoot
 
-Write-Host "[1/3] 启动 Flask API..." -ForegroundColor Yellow
+Write-Host "[1/3] 启动 ASGI API (uvicorn)..." -ForegroundColor Yellow
 
 $env:FLASK_ENV = 'development'
 $env:PORT = "$ApiPort"
 
-# 后台启动API
-$apiCmd = "python -m flask --app api.app run --host 0.0.0.0 --port $ApiPort"
+# 后台启动API（使用uvicorn ASGI服务器）
+$apiCmd = "uvicorn api.asgi:asgi_app --host 0.0.0.0 --port $ApiPort --reload"
 Start-Process -FilePath powershell.exe -ArgumentList "-NoProfile","-Command",$apiCmd | Out-Null
 
 # 等待API健康检查

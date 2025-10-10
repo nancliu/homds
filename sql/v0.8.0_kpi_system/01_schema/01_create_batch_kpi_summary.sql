@@ -72,7 +72,7 @@ CREATE INDEX IF NOT EXISTS idx_batch_kpi_vc_ratio ON highway.batch_kpi_summary(v
 -- 添加表注释
 COMMENT ON TABLE highway.batch_kpi_summary IS 'v0.8.0 批次KPI汇总表：存储16项核心KPI（时间5项/速度4项/流量3项/通行能力4项）+ 4项衍生指标';
 COMMENT ON COLUMN highway.batch_kpi_summary.batch_id IS '批次ID，格式：YYYYMMDD_YYYYMMDD';
-COMMENT ON COLUMN highway.batch_kpi_summary.dimension IS '维度：gantry(门架)/tollsquare_entry(收费广场入口)/tollsquare_exit(收费广场出口)/od(OD对)';
+COMMENT ON COLUMN highway.batch_kpi_summary.dimension IS '维度：gantry(门架)/tollsquare_on(收费广场入口)/tollsquare_off(收费广场出口)/od(OD对)';
 COMMENT ON COLUMN highway.batch_kpi_summary.entity_id IS '实体ID：对应dimension的具体ID';
 COMMENT ON COLUMN highway.batch_kpi_summary.pattern_type IS '模式类型：workday/weekend/holiday_free/holiday_nofree';
 COMMENT ON COLUMN highway.batch_kpi_summary.mtt_mean IS '平均行程时间(分钟)：仅OD维度，基于avg_travel_time计算';

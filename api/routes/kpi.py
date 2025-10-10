@@ -1,1 +1,1413 @@
+"""
+KPI分析API端点
+"""
+from flask import request, jsonify
+from . import kpi_bp
+from ..database import get_db
+from datetime import datetime
+import logging
+import time
 
+logger = logging.getLogger(__name__)
+
+# 简单内存缓存（键: (endpoint, params_key) -> (expire_ts, data)）
+_in_memory_cache = {}
+
+def _cache_get(cache_key: str):
+    entry = _in_memory_cache.get(cache_key)
+    if not entry:
+        return None
+    expire_ts, data = entry
+    if time.time() > expire_ts:
+        _in_memory_cache.pop(cache_key, None)
+        return None
+    return data
+
+def _cache_set(cache_key: str, data, ttl_seconds: int = 300):
+    _in_memory_cache[cache_key] = (time.time() + ttl_seconds, data)
+
+@kpi_bp.route('/dashboard', methods=['GET'])
+def get_kpi_dashboard():
+    """
+    KPI仪表板数据
+    查询参数:
+    - dimension: 维度 (gantry/tollsquare_on/tollsquare_off/od)
+    - pattern_type: 模式类型 (workday/weekend/holiday_free/holiday_nofree)
+    - limit: 返回记录数限制
+    """
+    try:
+        dimension = request.args.get('dimension', 'gantry')
+        pattern_type = request.args.get('pattern_type', 'workday')
+        # 生产阶段不限制行数；若传入limit则尊重，否则为None表示不加LIMIT
+        limit_arg = request.args.get('limit')
+        limit = int(limit_arg) if (limit_arg and limit_arg.isdigit()) else None
+
+        db = get_db()
+
+        # 指标适应维度矩阵（依据文档：速度/拥堵仅门架；时间类仅OD；流量全维度）
+        applicability = {
+            'time': True if dimension == 'od' else False,
+            'speed': True if dimension == 'gantry' else False,
+            'flow': True,
+            'congestion': True if dimension == 'gantry' else False,
+            'data_quality_speed': True if dimension == 'gantry' else False,
+        }
+
+        # 查询batch_kpi_summary表获取KPI数据
+        base_query = """
+            SELECT
+                batch_id,
+                entity_id,
+                pattern_type,
+                mtt_mean,
+                mtt_p85,
+                free_flow_speed,
+                vc_ratio,
+                speed_data_quality,
+                speed_coverage_pct,
+                flow_p85,
+                capacity_utilization,
+                speed_volatility_index,
+                data_completeness,
+                congestion_hours,
+                speed_std,
+                created_at
+            FROM highway.batch_kpi_summary
+            WHERE dimension = %s AND pattern_type = %s
+            ORDER BY created_at DESC
+        """
+
+        params = [dimension, pattern_type]
+        query = base_query + (" LIMIT %s" if limit is not None else "")
+        if limit is not None:
+            params.append(limit)
+        results = db.execute_query(query, tuple(params))
+
+        # 计算汇总统计（按适用性控制）
+        summary = {}
+        if results:
+            # 计算平均速度（避免除零错误）
+            if applicability['speed']:
+                speed_values = [r['free_flow_speed'] for r in results if r['free_flow_speed'] is not None and r['free_flow_speed'] > 0]
+                avg_speed = sum(speed_values) / len(speed_values) if speed_values else 0
+            else:
+                avg_speed = 0
+
+            # 计算平均流量（避免除零错误）
+            flow_values = [r['flow_p85'] for r in results if r['flow_p85'] is not None and r['flow_p85'] > 0]
+            avg_flow = sum(flow_values) / len(flow_values) if flow_values else 0
+
+            summary = {
+                'total_entities': len(results),
+                'high_quality_entities': (len([r for r in results if r.get('speed_data_quality') in ['A', 'B']]) if applicability['data_quality_speed'] else 0),
+                'congested_entities': (len([r for r in results if r.get('vc_ratio') and r['vc_ratio'] > 0.8]) if applicability['congestion'] else 0),
+                'avg_speed': avg_speed,
+                'avg_flow': avg_flow
+            }
+
+            # KPI 概览（按维度适配，返回可用KPI的均值/总量）
+            def safe_avg(values):
+                return (sum(values) / len(values)) if values else None
+
+            kpi_overview = {}
+
+            # 速度类（仅门架）
+            if applicability['speed']:
+                kpi_overview['speed_mean'] = avg_speed  # 使用free_flow_speed均值作为速度概览
+                speed_std_vals = [r['speed_std'] for r in results if r.get('speed_std') is not None]
+                kpi_overview['speed_std'] = safe_avg(speed_std_vals)
+                kpi_overview['free_flow_speed'] = avg_speed
+
+            # 流量类（全维度）
+            flow_p85_vals = [r['flow_p85'] for r in results if r.get('flow_p85') is not None and r['flow_p85'] > 0]
+            kpi_overview['flow_mean'] = safe_avg(flow_p85_vals)  # 现有表未提供flow_mean，暂以P85作为概览参考
+            kpi_overview['flow_p85'] = safe_avg(flow_p85_vals)
+            flow_p95_vals = [r.get('flow_p95') for r in results if r.get('flow_p95') is not None]
+            kpi_overview['flow_p95'] = safe_avg(flow_p95_vals) if flow_p95_vals else None
+
+            # 通行能力/拥堵（门架有拥堵）
+            cap_vals = [r['capacity_utilization'] for r in results if r.get('capacity_utilization') is not None]
+            kpi_overview['capacity_utilization'] = safe_avg(cap_vals)
+            if applicability['congestion']:
+                cong_vals = [r['congestion_hours'] for r in results if r.get('congestion_hours') is not None]
+                kpi_overview['congestion_hours'] = safe_avg(cong_vals)
+
+            # 时间类（仅OD）
+            if applicability['time']:
+                mtt_vals = [r['mtt_mean'] for r in results if r.get('mtt_mean') is not None]
+                kpi_overview['mtt_mean'] = safe_avg(mtt_vals)
+
+        else:
+            kpi_overview = {}
+
+        # 获取最新批次列表
+        batch_query = """
+            SELECT DISTINCT batch_id
+            FROM highway.batch_kpi_summary
+            WHERE dimension = %s
+            ORDER BY batch_id DESC
+        """
+        batch_results = db.execute_query(batch_query, (dimension,))
+        batch_list = [b['batch_id'] for b in batch_results]
+
+        # 近5批次火花线（仅汇总到实体层面的批次均值）
+        sparklines = {}
+        try:
+            if batch_list:
+                spark_batches = batch_list[:5]
+                placeholders = ','.join(['%s'] * len(spark_batches))
+                spark_query = f"""
+                    SELECT
+                        batch_id,
+                        AVG(free_flow_speed) AS free_flow_speed,
+                        AVG(flow_p85) AS flow_p85,
+                        AVG(flow_p95) AS flow_p95,
+                        AVG(capacity_utilization) AS capacity_utilization,
+                        AVG(COALESCE(congestion_hours,0)) AS congestion_hours,
+                        AVG(mtt_mean) AS mtt_mean
+                    FROM highway.batch_kpi_summary
+                    WHERE dimension = %s AND pattern_type = %s AND batch_id IN ({placeholders})
+                    GROUP BY batch_id
+                    ORDER BY batch_id DESC
+                """
+                spark_params = [dimension, pattern_type] + spark_batches
+                spark_rows = db.execute_query(spark_query, tuple(spark_params))
+
+                # 组装为每个KPI的序列
+                def to_series(key: str):
+                    return [
+                        {'batch_id': r['batch_id'], 'value': r.get(key)}
+                        for r in spark_rows if r.get(key) is not None
+                    ]
+
+                if applicability['speed']:
+                    sparklines['speed_mean'] = to_series('free_flow_speed')
+                    sparklines['free_flow_speed'] = to_series('free_flow_speed')
+                # 流量类
+                sparklines['flow_p85'] = to_series('flow_p85')
+                sparklines['flow_p95'] = to_series('flow_p95')
+                # 能力/拥堵
+                sparklines['capacity_utilization'] = to_series('capacity_utilization')
+                if applicability['congestion']:
+                    sparklines['congestion_hours'] = to_series('congestion_hours')
+                # 时间类
+                if applicability['time']:
+                    sparklines['mtt_mean'] = to_series('mtt_mean')
+        except Exception as _e:
+            # 火花线失败不影响主流程
+            sparklines = {}
+
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': {
+                'kpi_data': results,
+                'summary': summary,
+                'batch_list': batch_list,
+                'dimension': dimension,
+                'pattern_type': pattern_type,
+                'applicability': applicability
+                ,
+                'kpi_overview': kpi_overview,
+                'sparklines': sparklines
+            }
+        })
+
+    except Exception as e:
+        logger.error(f"获取KPI仪表板数据失败: {e}")
+        return jsonify({
+            'code': 500,
+            'message': f'获取KPI仪表板数据失败: {str(e)}'
+        }), 500
+
+
+@kpi_bp.route('/overview', methods=['GET'])
+def get_kpi_overview():
+    """
+    KPI 总览聚合（只读）
+    入参：
+      - pattern_type: workday/weekend/holiday_free/holiday_nofree（默认 workday）
+      - batch_id: 可选；不传则返回最新批次（基于 highway.v_kpi_overview_latest）
+    出参：
+      - data: 四维度数组（gantry/tollsquare_on/tollsquare_off/od），含适配字段
+      - applicability: 指标适配矩阵
+      - latest_batch_id: 最新批次ID
+      - prev_batch_id: 上一批次ID（用于默认对比）
+    说明：严格只读，基于视图 highway.v_kpi_overview_aggregate / highway.v_kpi_overview_latest。
+    缓存：同一组合（pattern_type,batch_id）缓存5分钟。
+    """
+    try:
+        pattern_type = request.args.get('pattern_type', 'workday')
+        batch_id = request.args.get('batch_id')
+
+        # 缓存键
+        cache_key = f"overview:{pattern_type}:{batch_id or 'latest'}"
+        cached = _cache_get(cache_key)
+        if cached is not None:
+            return jsonify(cached)
+
+        db = get_db()
+
+        # 计算最新批次与上一批次（按模式聚合后全维度统一批次序）
+        batch_rows = db.execute_query(
+            """
+            SELECT DISTINCT batch_id
+            FROM highway.batch_kpi_summary
+            WHERE pattern_type = %s
+            ORDER BY batch_id DESC
+            LIMIT 2
+            """,
+            (pattern_type,)
+        )
+        latest_batch_id = batch_rows[0]['batch_id'] if batch_rows else None
+        prev_batch_id = batch_rows[1]['batch_id'] if len(batch_rows) > 1 else None
+
+        # 选择数据源视图
+        if batch_id:
+            # 指定批次：聚合视图
+            rows = db.execute_query(
+                """
+                SELECT *
+                FROM highway.v_kpi_overview_aggregate
+                WHERE batch_id = %s AND pattern_type = %s
+                ORDER BY dimension
+                """,
+                (batch_id, pattern_type)
+            )
+        else:
+            # 最新批次：便捷视图
+            rows = db.execute_query(
+                """
+                SELECT *
+                FROM highway.v_kpi_overview_latest
+                WHERE pattern_type = %s
+                ORDER BY dimension
+                """,
+                (pattern_type,)
+            )
+
+        # 指标适配矩阵（供前端按维度控制显示）
+        applicability = {
+            'gantry': {
+                'time': False,
+                'speed': True,
+                'flow': True,
+                'congestion': True,
+                'data_quality_speed': True
+            },
+            'tollsquare_on': {
+                'time': False,
+                'speed': False,
+                'flow': True,
+                'congestion': False,
+                'data_quality_speed': False
+            },
+            'tollsquare_off': {
+                'time': False,
+                'speed': False,
+                'flow': True,
+                'congestion': False,
+                'data_quality_speed': False
+            },
+            'od': {
+                'time': True,
+                'speed': False,
+                'flow': True,
+                'congestion': False,
+                'data_quality_speed': False
+            }
+        }
+
+        response = {
+            'code': 0,
+            'message': 'success',
+            'data': rows,
+            'applicability': applicability,
+            'latest_batch_id': latest_batch_id,
+            'prev_batch_id': prev_batch_id,
+            'pattern_type': pattern_type,
+            'batch_id': batch_id or latest_batch_id
+        }
+
+        # 写缓存
+        _cache_set(cache_key, response, ttl_seconds=300)
+
+        return jsonify(response)
+
+    except Exception as e:
+        logger.error(f"获取KPI总览失败: {e}")
+        return jsonify({'code': 500, 'message': f'获取KPI总览失败: {str(e)}'}), 500
+
+
+@kpi_bp.route('/batches', methods=['GET'])
+def get_available_batches():
+    """
+    获取所有可用的批次列表
+    入参：
+      - pattern_type: workday/weekend/holiday_free/holiday_nofree（默认 workday）
+    出参：
+      - batches: 批次列表，按时间倒序排列
+      - current_batch: 当前批次ID
+    """
+    try:
+        pattern_type = request.args.get('pattern_type', 'workday')
+        
+        # 缓存键
+        cache_key = f"batches:{pattern_type}"
+        cached = _cache_get(cache_key)
+        if cached is not None:
+            return jsonify(cached)
+        
+        db = get_db()
+        
+        # 获取所有批次
+        batch_rows = db.execute_query(
+            """
+            SELECT DISTINCT batch_id
+            FROM highway.batch_kpi_summary
+            WHERE pattern_type = %s
+            ORDER BY batch_id DESC
+            """,
+            (pattern_type,)
+        )
+        
+        batches = [row['batch_id'] for row in batch_rows]
+        current_batch = batches[0] if batches else None
+        
+        response = {
+            'code': 0,
+            'message': 'success',
+            'data': {
+                'batches': batches,
+                'current_batch': current_batch,
+                'pattern_type': pattern_type,
+                'total_count': len(batches)
+            }
+        }
+        
+        # 缓存5分钟
+        _cache_set(cache_key, response, ttl_seconds=300)
+        
+        return jsonify(response)
+        
+    except Exception as e:
+        logger.error(f"获取批次列表失败: {str(e)}")
+        return jsonify({
+            'code': 500,
+            'message': f'获取批次列表失败: {str(e)}'
+        }), 500
+
+
+@kpi_bp.route('/comparison', methods=['GET'])
+def get_kpi_comparison():
+    """
+    KPI批次对比数据
+    查询参数:
+    - batch_ids: 批次ID列表，用逗号分隔
+    - dimension: 维度
+    - pattern_type: 模式类型
+    """
+    try:
+        batch_ids_str = request.args.get('batch_ids')
+        dimension = request.args.get('dimension', 'gantry')
+        pattern_type = request.args.get('pattern_type', 'workday')
+
+        if not batch_ids_str:
+            return jsonify({
+                'code': 400,
+                'message': 'batch_ids参数是必填的'
+            }), 400
+
+        batch_ids = [bid.strip() for bid in batch_ids_str.split(',')]
+
+        db = get_db()
+
+        # 查询多个批次的KPI数据
+        placeholders = ','.join(['%s'] * len(batch_ids))
+        comparison_query = f"""
+            SELECT
+                batch_id,
+                entity_id,
+                pattern_type,
+                mtt_mean,
+                free_flow_speed,
+                flow_p85,
+                vc_ratio,
+                capacity_utilization,
+                speed_volatility_index,
+                data_completeness,
+                congestion_hours
+            FROM highway.batch_kpi_summary
+            WHERE batch_id IN ({placeholders})
+              AND dimension = %s
+              AND pattern_type = %s
+            ORDER BY batch_id, entity_id
+        """
+
+        results = db.execute_query(comparison_query, batch_ids + [dimension, pattern_type])
+
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': {
+                'comparison_data': results,
+                'batch_ids': batch_ids,
+                'dimension': dimension,
+                'pattern_type': pattern_type
+            }
+        })
+
+    except Exception as e:
+        logger.error(f"获取KPI对比数据失败: {e}")
+        return jsonify({
+            'code': 500,
+            'message': f'获取KPI对比数据失败: {str(e)}'
+        }), 500
+
+@kpi_bp.route('/weekly-pattern', methods=['GET'])
+def get_weekly_pattern():
+    """
+    周模式数据
+    查询参数:
+    - dimension: 维度
+    - entity_id: 实体ID（可选，不传则返回所有）
+    - pattern_type: 模式类型
+    - kpi_name: KPI指标名称
+    """
+    try:
+        dimension = request.args.get('dimension', 'gantry')
+        entity_id = request.args.get('entity_id')
+        pattern_type = request.args.get('pattern_type', 'workday')
+        kpi_name = request.args.get('kpi_name', 'speed_mean')
+
+        db = get_db()
+
+        # 构建查询条件（weekly_pattern_kpi表没有pattern_type字段）
+        base_query = """
+            SELECT
+                batch_id,
+                dimension,
+                entity_id,
+                monday_mtt, tuesday_mtt, wednesday_mtt, thursday_mtt,
+                friday_mtt, saturday_mtt, sunday_mtt,
+                monday_flow, tuesday_flow, wednesday_flow, thursday_flow,
+                friday_flow, saturday_flow, sunday_flow,
+                weekly_pattern_coef,
+                weekday_avg_mtt,
+                weekend_avg_mtt,
+                created_at
+            FROM highway.weekly_pattern_kpi
+            WHERE dimension = %s
+        """
+
+        params = [dimension]
+
+        if entity_id:
+            base_query += " AND entity_id = %s"
+            params.append(entity_id)
+
+        base_query += " ORDER BY entity_id, batch_id DESC"
+
+        results = db.execute_query(base_query, params)
+
+        # 计算热力图数据（24小时 × 7天）
+        heatmap_data = []
+        max_value = 0
+
+        for result in results:
+            week_data = []
+            for day in ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']:
+                day_key = f"{day}_mtt" if kpi_name == 'mtt_mean' else f"{day}_flow"
+                value = result.get(day_key, 0)
+                week_data.append(value)
+                if value > max_value:
+                    max_value = value
+            heatmap_data.append(week_data)
+
+        # 计算时段分布（24小时平均）
+        hourly_data = [0] * 24
+        for result in results:
+            for i in range(24):
+                hour_value = 0
+                # 根据KPI类型选择对应的字段
+                if kpi_name == 'mtt_mean':
+                    # MTT数据需要从周模式中提取，这里简化为平均值
+                    hour_value = sum([result.get(f"{day}_mtt", 0) for day in ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']]) / 7
+                else:
+                    # 流量数据
+                    hour_value = sum([result.get(f"{day}_flow", 0) for day in ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']]) / 7
+
+                hourly_data[i] += hour_value
+
+        # 计算特征摘要（基于实际数据）
+        avg_value = sum(hourly_data) / len(hourly_data) if hourly_data else 0
+
+        # 计算高峰时段（基于时段分布数据）
+        if hourly_data and max(hourly_data) > 0:
+            peak_hour_index = hourly_data.index(max(hourly_data))
+        else:
+            peak_hour_index = 0
+        peak_hour = f"{peak_hour_index:02d}:00"
+
+        # 计算变异系数（标准差/平均值）
+        if avg_value > 0 and len(hourly_data) > 1:
+            # 手动计算标准差（将Decimal转换为float）
+            mean = float(avg_value)
+            hourly_floats = [float(x) for x in hourly_data]
+            variance = sum([(x - mean) ** 2 for x in hourly_floats]) / len(hourly_floats)
+            std_dev = variance ** 0.5
+            variation = std_dev / mean
+        else:
+            variation = 0
+
+        summary = {
+            'peakHour': peak_hour,
+            'peakDay': '工作日',  # 这里可以基于更多数据分析得出
+            'avgValue': avg_value,
+            'variation': variation
+        }
+
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': {
+                'heatmapData': heatmap_data,
+                'hourlyData': hourly_data,
+                'maxValue': max_value,
+                'summary': summary,
+                'kpi_name': kpi_name,
+                'dimension': dimension,
+                'pattern_type': pattern_type
+            }
+        })
+
+    except Exception as e:
+        logger.error(f"获取周模式数据失败: {e}")
+        return jsonify({
+            'code': 500,
+            'message': f'获取周模式数据失败: {str(e)}'
+        }), 500
+
+@kpi_bp.route('/data-quality', methods=['GET'])
+def get_data_quality():
+    """
+    数据质量数据
+    查询参数:
+    - dimension: 维度
+    - pattern_type: 模式类型
+    """
+    try:
+        dimension = request.args.get('dimension', 'gantry')
+        pattern_type = request.args.get('pattern_type', 'workday')
+
+        db = get_db()
+
+        # 查询数据质量统计
+        quality_query = """
+            SELECT
+                speed_data_quality,
+                COUNT(*) as count,
+                AVG(speed_coverage_pct) as avg_coverage,
+                AVG(free_flow_speed) as avg_speed
+            FROM highway.batch_kpi_summary
+            WHERE dimension = %s AND pattern_type = %s
+              AND speed_data_quality IS NOT NULL
+            GROUP BY speed_data_quality
+            ORDER BY
+                CASE speed_data_quality
+                    WHEN 'A' THEN 1
+                    WHEN 'B' THEN 2
+                    WHEN 'C' THEN 3
+                    WHEN 'D' THEN 4
+                END
+        """
+
+        quality_results = db.execute_query(quality_query, (dimension, pattern_type))
+
+        # 计算总体质量评分
+        total_entities = sum([r['count'] for r in quality_results])
+        high_quality_entities = sum([r['count'] for r in quality_results if r['speed_data_quality'] in ['A', 'B']])
+
+        quality_score = (high_quality_entities / total_entities * 100) if total_entities > 0 else 0
+
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': {
+                'quality_distribution': quality_results,
+                'quality_score': quality_score,
+                'total_entities': total_entities,
+                'high_quality_entities': high_quality_entities,
+                'dimension': dimension,
+                'pattern_type': pattern_type
+            }
+        })
+
+    except Exception as e:
+        logger.error(f"获取数据质量数据失败: {e}")
+        return jsonify({
+            'code': 500,
+            'message': f'获取数据质量数据失败: {str(e)}'
+        }), 500
+
+@kpi_bp.route('/entities', methods=['GET'])
+def get_entities():
+    """
+    获取实体列表
+    查询参数:
+    - dimension: 维度 (gantry/tollsquare_on/tollsquare_off/od)
+    - route_code: 路线编码（可选）
+    - demonstration_id: 示范路线ID（可选）
+    - direction: 方向（可选，仅收费广场）
+    - od_type: OD类型（可选，仅OD对）
+    - limit: 限制数量（可选，默认1000）
+    """
+    try:
+        dimension = request.args.get('dimension', 'gantry')
+        route_code = request.args.get('route_code')
+        demonstration_id = request.args.get('demonstration_id')
+        direction = request.args.get('direction')
+        od_type = request.args.get('od_type')
+        limit_arg = request.args.get('limit', '1000')
+        
+        try:
+            limit = int(limit_arg)
+            limit = min(limit, 5000)  # 最大限制5000
+        except ValueError:
+            limit = 1000
+
+        db = get_db()
+        
+        if dimension == 'gantry':
+            # 查询门架实体列表
+            entities_query = """
+                SELECT DISTINCT g.gantry_id as entity_id, g.gantry_name, g.route_code, g.route_name,
+                       g.section_code, g.section_name, g.gantry_pos_desc, g.demonstration_id,
+                       g.demonstration_route_code, g.demonstration_route_name
+                FROM dim.point_gantry g
+                WHERE 1=1
+            """
+            params = []
+            
+            if route_code:
+                entities_query += " AND g.route_code = %s"
+                params.append(route_code)
+            
+            if demonstration_id:
+                entities_query += " AND g.demonstration_id = %s"
+                params.append(demonstration_id)
+            
+            entities_query += " ORDER BY g.route_code, g.section_code, g.gantry_id LIMIT %s"
+            params.append(limit)
+            
+        elif dimension in ['tollsquare_on', 'tollsquare_off']:
+            # 查询收费广场实体列表
+            direction_filter = 'entrance' if dimension == 'tollsquare_on' else 'exit'
+            entities_query = """
+                SELECT DISTINCT s.square_code as entity_id, s.square_name, s.route_code, s.route_name,
+                       s.section_code, s.section_name, s.direction, s.demonstration_id,
+                       s.demonstration_route_code, s.demonstration_route_name
+                FROM dim.point_toll_square s
+                WHERE s.direction = %s
+            """
+            params = [direction_filter]
+            
+            if route_code:
+                entities_query += " AND s.route_code = %s"
+                params.append(route_code)
+            
+            if demonstration_id:
+                entities_query += " AND s.demonstration_id = %s"
+                params.append(demonstration_id)
+            
+            entities_query += " ORDER BY s.route_code, s.section_code, s.square_code LIMIT %s"
+            params.append(limit)
+            
+        elif dimension == 'od':
+            # 查询OD对实体列表
+            entities_query = """
+                SELECT DISTINCT t.source_id as entity_id, t.taz_id as name, t.source_type as od_type,
+                       CASE WHEN t.source_type = 'gantry' THEN 'gantry' ELSE 'square' END as square_gantry,
+                       0 as total_flow, '' as route_code, '' as route_name
+                FROM taz_demonstration_mapping t
+                WHERE 1=1
+            """
+            params = []
+            
+            if od_type:
+                entities_query += " AND t.od_type = %s"
+                params.append(od_type)
+            
+            if route_code:
+                entities_query += " AND COALESCE(g.route_code, s.route_code) = %s"
+                params.append(route_code)
+            
+            entities_query += " ORDER BY t.total_flow DESC, t.point_id LIMIT %s"
+            params.append(limit)
+            
+        else:
+            return jsonify({
+                'code': 400,
+                'message': f'不支持的维度类型: {dimension}'
+            }), 400
+
+        results = db.execute_query(entities_query, params)
+        entities = []
+        
+        for row in results:
+            entity_info = {
+                'entity_id': row['entity_id'],
+                'name': row.get('gantry_name') or row.get('square_name') or row.get('name', ''),
+                'route_code': row.get('route_code', ''),
+                'route_name': row.get('route_name', ''),
+                'section_code': row.get('section_code', ''),
+                'section_name': row.get('section_name', ''),
+            }
+            
+            # 添加维度特定信息
+            if dimension == 'gantry':
+                entity_info.update({
+                    'gantry_pos_desc': row.get('gantry_pos_desc', ''),
+                    'demonstration_id': row.get('demonstration_id'),
+                    'demonstration_route_code': row.get('demonstration_route_code', ''),
+                    'demonstration_route_name': row.get('demonstration_route_name', '')
+                })
+            elif dimension in ['tollsquare_on', 'tollsquare_off']:
+                entity_info.update({
+                    'direction': row.get('direction', ''),
+                    'demonstration_id': row.get('demonstration_id'),
+                    'demonstration_route_code': row.get('demonstration_route_code', ''),
+                    'demonstration_route_name': row.get('demonstration_route_name', '')
+                })
+            elif dimension == 'od':
+                entity_info.update({
+                    'od_type': row.get('od_type', ''),
+                    'square_gantry': row.get('square_gantry', ''),
+                    'total_flow': row.get('total_flow', 0)
+                })
+            
+            entities.append(entity_info)
+
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': {
+                'entities': entities,
+                'total_count': len(entities),
+                'dimension': dimension,
+                'filters_applied': {
+                    'route_code': route_code,
+                    'demonstration_id': demonstration_id,
+                    'direction': direction,
+                    'od_type': od_type
+                }
+            }
+        })
+
+    except Exception as e:
+        logger.error(f"获取实体列表失败: {e}")
+        return jsonify({
+            'code': 500,
+            'message': f'获取实体列表失败: {str(e)}'
+        }), 500
+
+
+@kpi_bp.route('/filter-options', methods=['GET'])
+def get_filter_options():
+    """
+    获取筛选选项
+    查询参数:
+    - dimension: 维度 (gantry/tollsquare_on/tollsquare_off/od)
+    """
+    try:
+        dimension = request.args.get('dimension', 'gantry')
+        db = get_db()
+        
+        filter_options = {}
+        
+        if dimension == 'gantry':
+            # 获取路线选项
+            route_query = """
+                SELECT DISTINCT route_code, route_name, demonstration_id, demonstration_route_code, demonstration_route_name
+                FROM dim.point_gantry
+                WHERE route_code IS NOT NULL
+                ORDER BY demonstration_id, route_code
+            """
+            route_results = db.execute_query(route_query)
+            filter_options['routes'] = [
+                {
+                    'route_code': r['route_code'],
+                    'route_name': r['route_name'],
+                    'demonstration_id': r['demonstration_id'],
+                    'demonstration_route_code': r['demonstration_route_code'],
+                    'demonstration_route_name': r['demonstration_route_name']
+                }
+                for r in route_results
+            ]
+            
+            # 获取方向选项
+            filter_options['directions'] = [
+                {'value': '1', 'label': '上行'},
+                {'value': '2', 'label': '下行'}
+            ]
+            
+        elif dimension in ['tollsquare_on', 'tollsquare_off']:
+            # 获取路线选项
+            route_query = """
+                SELECT DISTINCT route_code, route_name, demonstration_id, demonstration_route_code, demonstration_route_name
+                FROM dim.point_toll_square
+                WHERE route_code IS NOT NULL
+                ORDER BY demonstration_id, route_code
+            """
+            route_results = db.execute_query(route_query)
+            filter_options['routes'] = [
+                {
+                    'route_code': r['route_code'],
+                    'route_name': r['route_name'],
+                    'demonstration_id': r['demonstration_id'],
+                    'demonstration_route_code': r['demonstration_route_code'],
+                    'demonstration_route_name': r['demonstration_route_name']
+                }
+                for r in route_results
+            ]
+            
+            # 获取方向选项
+            filter_options['directions'] = [
+                {'value': 'entrance', 'label': '入口'},
+                {'value': 'exit', 'label': '出口'},
+                {'value': 'bidir', 'label': '双向'}
+            ]
+            
+        elif dimension == 'od':
+            # 获取路线选项（从门架和收费广场合并）
+            route_query = """
+                SELECT DISTINCT route_code, route_name, demonstration_id, demonstration_route_code, demonstration_route_name
+                FROM (
+                    SELECT route_code, route_name, demonstration_id, demonstration_route_code, demonstration_route_name
+                    FROM dim.point_gantry
+                    WHERE route_code IS NOT NULL
+                    UNION
+                    SELECT route_code, route_name, demonstration_id, demonstration_route_code, demonstration_route_name
+                    FROM dim.point_toll_square
+                    WHERE route_code IS NOT NULL
+                ) t
+                ORDER BY demonstration_id, route_code
+            """
+            route_results = db.execute_query(route_query)
+            filter_options['routes'] = [
+                {
+                    'route_code': r['route_code'],
+                    'route_name': r['route_name'],
+                    'demonstration_id': r['demonstration_id'],
+                    'demonstration_route_code': r['demonstration_route_code'],
+                    'demonstration_route_name': r['demonstration_route_name']
+                }
+                for r in route_results
+            ]
+            
+            # 获取OD类型选项
+            od_type_query = """
+                SELECT DISTINCT source_type as od_type
+                FROM taz_demonstration_mapping
+                WHERE source_type IS NOT NULL
+                ORDER BY source_type
+            """
+            od_type_results = db.execute_query(od_type_query)
+            filter_options['od_types'] = [
+                {'value': r['od_type'], 'label': r['od_type']}
+                for r in od_type_results
+            ]
+            
+            # 获取类型选项（门架/收费广场）
+            filter_options['square_gantry_types'] = [
+                {'value': 'gantry', 'label': '门架'},
+                {'value': 'square', 'label': '收费广场'}
+            ]
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': {
+                'dimension': dimension,
+                'filter_options': filter_options
+            }
+        })
+
+    except Exception as e:
+        logger.error(f"获取筛选选项失败: {e}")
+        return jsonify({
+            'code': 500,
+            'message': f'获取筛选选项失败: {str(e)}'
+        }), 500
+
+
+@kpi_bp.route('/batches', methods=['GET'])
+def get_batches():
+    """
+    获取批次清单
+    查询参数:
+    - dimension: 维度（默认 gantry）
+    返回：按时间倒序的批次ID列表
+    """
+    try:
+        dimension = request.args.get('dimension', 'gantry')
+
+        db = get_db()
+        query = """
+            SELECT DISTINCT batch_id
+            FROM highway.batch_kpi_summary
+            WHERE dimension = %s
+            ORDER BY batch_id DESC
+        """
+        rows = db.execute_query(query, (dimension,))
+        batches = [r['batch_id'] for r in rows]
+
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': {
+                'batches': batches,
+                'dimension': dimension,
+                'count': len(batches)
+            }
+        })
+    except Exception as e:
+        logger.error(f"获取批次清单失败: {e}")
+        return jsonify({
+            'code': 500,
+            'message': f'获取批次清单失败: {str(e)}'
+        }), 500
+
+
+@kpi_bp.route('/kpi-aggregates-by-batch', methods=['POST'])
+def get_kpi_aggregates_by_batch():
+    """
+    OD 批次聚合接口
+    请求(JSON):
+      - dimension: 必须为 'od'
+      - pattern_type: workday/weekend/holiday_*
+      - batch_ids: 可选，数组；若不提供则使用 recent_n
+      - recent_n: 可选，默认 5，最大 10
+      - kpi_names: 可选，默认 ["mtt_mean","flow_p85","flow_p95","capacity_utilization"]
+    返回: 每批次聚合后的KPI值，用于雷达/对比
+    """
+    try:
+        from flask import request
+        payload = request.get_json(silent=True) or {}
+        dimension = payload.get('dimension') or 'od'
+        if dimension != 'od':
+            return jsonify({'code': 400, 'message': '仅支持dimension=od'}), 400
+        pattern_type = payload.get('pattern_type') or 'workday'
+        batch_ids = payload.get('batch_ids') or []
+        recent_n = int(payload.get('recent_n') or 5)
+        kpi_names = payload.get('kpi_names') or [
+            'mtt_mean', 'flow_p85', 'flow_p95', 'capacity_utilization'
+        ]
+
+        if recent_n > 10:
+            recent_n = 10
+
+        db = get_db()
+
+        # 确定批次集合
+        if not batch_ids:
+            bid_rows = db.execute_query(
+                """
+                SELECT DISTINCT batch_id
+                FROM highway.batch_kpi_summary
+                WHERE dimension='od'
+                ORDER BY batch_id DESC
+                LIMIT %s
+                """,
+                (recent_n,)
+            )
+            batch_ids = [r['batch_id'] for r in bid_rows]
+
+        placeholders = ','.join(['%s'] * len(batch_ids)) if batch_ids else "''"
+
+        # 仅选择需要的列
+        select_cols = []
+        if 'mtt_mean' in kpi_names:
+            select_cols.append('AVG(mtt_mean) AS mtt_mean')
+        if 'flow_p85' in kpi_names:
+            select_cols.append('AVG(flow_p85) AS flow_p85')
+        if 'flow_p95' in kpi_names:
+            select_cols.append('AVG(flow_p95) AS flow_p95')
+        if 'capacity_utilization' in kpi_names:
+            select_cols.append('AVG(capacity_utilization) AS capacity_utilization')
+
+        if not select_cols:
+            return jsonify({'code': 400, 'message': 'kpi_names 为空'}), 400
+
+        query = f"""
+            SELECT batch_id, {', '.join(select_cols)}
+            FROM highway.batch_kpi_summary
+            WHERE dimension = 'od' AND pattern_type = %s AND batch_id IN ({placeholders})
+            GROUP BY batch_id
+            ORDER BY batch_id DESC
+        """
+
+        params = [pattern_type] + batch_ids
+        rows = db.execute_query(query, tuple(params))
+
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': rows,
+            'pattern_type': pattern_type,
+            'dimension': 'od'
+        })
+    except Exception as e:
+        logger.error(f"获取OD批次聚合失败: {e}")
+        return jsonify({'code': 500, 'message': f'获取OD批次聚合失败: {str(e)}'}), 500
+
+
+@kpi_bp.route('/trend', methods=['GET'])
+def get_kpi_trend():
+    """
+    获取KPI趋势数据
+    查询参数:
+    - entity_id: 实体ID（必填）
+    - dimension: 维度类型 (gantry/tollsquare_on/tollsquare_off/od)
+    - pattern_type: 模式类型 (workday/weekend/holiday_free/holiday_nofree)
+    - kpi_name: KPI指标名称 (speed_mean/flow_p85/mtt_mean等)
+    - limit: 返回记录数限制（默认16）
+    """
+    try:
+        entity_id = request.args.get('entity_id')
+        dimension = request.args.get('dimension', 'gantry')
+        pattern_type = request.args.get('pattern_type', 'workday')
+        kpi_name = request.args.get('kpi_name')
+        limit_arg = request.args.get('limit', '16')
+        
+        # 参数验证
+        if not entity_id:
+            return jsonify({
+                'code': 400,
+                'message': 'entity_id参数必填'
+            }), 400
+            
+        if not kpi_name:
+            return jsonify({
+                'code': 400,
+                'message': 'kpi_name参数必填'
+            }), 400
+        
+        try:
+            limit = int(limit_arg)
+            limit = min(limit, 20)  # 最大限制20
+        except ValueError:
+            limit = 16
+        
+        db = get_db()
+        
+        # 检查KPI字段是否存在
+        valid_kpi_fields = [
+            'mtt_mean', 'tt50', 'tt85', 'tt95',
+            'speed_mean', 'speed_std', 'free_flow_speed',
+            'flow_mean', 'flow_p85', 'flow_p95',
+            'capacity_utilization', 'congestion_hours',
+            'speed_volatility_index', 'peak_dispersion'
+        ]
+        
+        if kpi_name not in valid_kpi_fields:
+            return jsonify({
+                'code': 400,
+                'message': f'不支持的KPI指标: {kpi_name}'
+            }), 400
+        
+        # 查询历史趋势数据
+        trend_query = f"""
+            SELECT 
+                batch_id,
+                {kpi_name} as kpi_value,
+                data_completeness,
+                sample_count,
+                created_at
+            FROM highway.batch_kpi_summary
+            WHERE entity_id = %s 
+                AND dimension = %s 
+                AND pattern_type = %s
+                AND {kpi_name} IS NOT NULL
+            ORDER BY batch_id DESC
+            LIMIT %s
+        """
+        
+        trend_results = db.execute_query(trend_query, (entity_id, dimension, pattern_type, limit))
+        
+        # 查询基线数据
+        # 根据KPI名称选择对应的基线字段
+        if kpi_name in ['mtt_mean', 'tt50', 'tt85', 'tt95']:
+            baseline_query = """
+                SELECT 
+                    mtt_baseline_mean,
+                    mtt_baseline_std,
+                    mtt_upper_threshold,
+                    mtt_lower_threshold,
+                    baseline_batch_count
+                FROM highway.historical_baseline
+                WHERE entity_id = %s 
+                    AND dimension = %s 
+                    AND pattern_type = %s
+            """
+        elif kpi_name in ['speed_mean', 'speed_std', 'free_flow_speed']:
+            baseline_query = """
+                SELECT 
+                    speed_baseline_mean,
+                    speed_baseline_std,
+                    speed_upper_threshold,
+                    speed_lower_threshold,
+                    baseline_batch_count
+                FROM highway.historical_baseline
+                WHERE entity_id = %s 
+                    AND dimension = %s 
+                    AND pattern_type = %s
+            """
+        elif kpi_name in ['flow_mean', 'flow_p85', 'flow_p95']:
+            baseline_query = """
+                SELECT 
+                    flow_baseline_mean,
+                    flow_baseline_std,
+                    flow_upper_threshold,
+                    flow_lower_threshold,
+                    baseline_batch_count
+                FROM highway.historical_baseline
+                WHERE entity_id = %s 
+                    AND dimension = %s 
+                    AND pattern_type = %s
+            """
+        else:
+            # 默认使用速度基线
+            baseline_query = """
+                SELECT 
+                    speed_baseline_mean,
+                    speed_baseline_std,
+                    speed_upper_threshold,
+                    speed_lower_threshold,
+                    baseline_batch_count
+                FROM highway.historical_baseline
+                WHERE entity_id = %s 
+                    AND dimension = %s 
+                    AND pattern_type = %s
+            """
+        
+        baseline_result = db.execute_one(baseline_query, (entity_id, dimension, pattern_type))
+        
+        # 确定KPI单位
+        kpi_units = {
+            'mtt_mean': '分钟', 'tt50': '分钟', 'tt85': '分钟', 'tt95': '分钟',
+            'speed_mean': 'km/h', 'speed_std': 'km/h', 'free_flow_speed': 'km/h',
+            'flow_mean': 'veh/h', 'flow_p85': 'veh/h', 'flow_p95': 'veh/h',
+            'capacity_utilization': '%', 'congestion_hours': '小时',
+            'speed_volatility_index': '%', 'peak_dispersion': '%'
+        }
+        
+        kpi_unit = kpi_units.get(kpi_name, '')
+        
+        # 构建响应数据
+        trend_data = []
+        for row in trend_results:
+            trend_data.append({
+                'batch_id': row['batch_id'],
+                'kpi_value': float(row['kpi_value']) if row['kpi_value'] is not None else None,
+                'data_completeness': float(row['data_completeness']) if row['data_completeness'] is not None else None,
+                'sample_count': row['sample_count']
+            })
+        
+        baseline = None
+        if baseline_result:
+            # 根据KPI名称选择对应的字段名
+            if kpi_name in ['mtt_mean', 'tt50', 'tt85', 'tt95']:
+                baseline = {
+                    'baseline_mean': float(baseline_result['mtt_baseline_mean']) if baseline_result['mtt_baseline_mean'] is not None else None,
+                    'baseline_std': float(baseline_result['mtt_baseline_std']) if baseline_result['mtt_baseline_std'] is not None else None,
+                    'upper_threshold': float(baseline_result['mtt_upper_threshold']) if baseline_result['mtt_upper_threshold'] is not None else None,
+                    'lower_threshold': float(baseline_result['mtt_lower_threshold']) if baseline_result['mtt_lower_threshold'] is not None else None,
+                    'batch_count': baseline_result['baseline_batch_count']
+                }
+            elif kpi_name in ['speed_mean', 'speed_std', 'free_flow_speed']:
+                baseline = {
+                    'baseline_mean': float(baseline_result['speed_baseline_mean']) if baseline_result['speed_baseline_mean'] is not None else None,
+                    'baseline_std': float(baseline_result['speed_baseline_std']) if baseline_result['speed_baseline_std'] is not None else None,
+                    'upper_threshold': float(baseline_result['speed_upper_threshold']) if baseline_result['speed_upper_threshold'] is not None else None,
+                    'lower_threshold': float(baseline_result['speed_lower_threshold']) if baseline_result['speed_lower_threshold'] is not None else None,
+                    'batch_count': baseline_result['baseline_batch_count']
+                }
+            elif kpi_name in ['flow_mean', 'flow_p85', 'flow_p95']:
+                baseline = {
+                    'baseline_mean': float(baseline_result['flow_baseline_mean']) if baseline_result['flow_baseline_mean'] is not None else None,
+                    'baseline_std': float(baseline_result['flow_baseline_std']) if baseline_result['flow_baseline_std'] is not None else None,
+                    'upper_threshold': float(baseline_result['flow_upper_threshold']) if baseline_result['flow_upper_threshold'] is not None else None,
+                    'lower_threshold': float(baseline_result['flow_lower_threshold']) if baseline_result['flow_lower_threshold'] is not None else None,
+                    'batch_count': baseline_result['baseline_batch_count']
+                }
+            else:
+                # 默认使用速度基线
+                baseline = {
+                    'baseline_mean': float(baseline_result['speed_baseline_mean']) if baseline_result['speed_baseline_mean'] is not None else None,
+                    'baseline_std': float(baseline_result['speed_baseline_std']) if baseline_result['speed_baseline_std'] is not None else None,
+                    'upper_threshold': float(baseline_result['speed_upper_threshold']) if baseline_result['speed_upper_threshold'] is not None else None,
+                    'lower_threshold': float(baseline_result['speed_lower_threshold']) if baseline_result['speed_lower_threshold'] is not None else None,
+                    'batch_count': baseline_result['baseline_batch_count']
+                }
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': {
+                'trend_data': trend_data,
+                'baseline': baseline,
+                'kpi_name': kpi_name,
+                'kpi_unit': kpi_unit,
+                'entity_id': entity_id,
+                'dimension': dimension,
+                'pattern_type': pattern_type,
+                'limit': limit
+            }
+        })
+        
+    except Exception as e:
+        logger.error(f"获取KPI趋势数据失败: {str(e)}")
+        return jsonify({
+            'code': 500,
+            'message': f'获取KPI趋势数据失败: {str(e)}'
+        }), 500
+
+
+@kpi_bp.route('/alerts', methods=['GET'])
+def get_kpi_alerts():
+    """
+    获取异常批次列表
+    查询参数:
+    - entity_id: 实体ID（必填）
+    - dimension: 维度类型 (gantry/tollsquare_on/tollsquare_off/od)
+    - pattern_type: 模式类型 (workday/weekend/holiday_free/holiday_nofree)
+    - kpi_name: KPI指标名称（可选，不传则返回所有KPI的异常）
+    - limit: 返回记录数限制（默认20）
+    """
+    try:
+        entity_id = request.args.get('entity_id')
+        dimension = request.args.get('dimension', 'gantry')
+        pattern_type = request.args.get('pattern_type', 'workday')
+        kpi_name = request.args.get('kpi_name')
+        limit_arg = request.args.get('limit', '20')
+        
+        # 参数验证
+        if not entity_id:
+            return jsonify({
+                'code': 400,
+                'message': 'entity_id参数必填'
+            }), 400
+        
+        try:
+            limit = int(limit_arg)
+            limit = min(limit, 50)  # 最大限制50
+        except ValueError:
+            limit = 20
+        
+        db = get_db()
+        
+        # 构建查询条件
+        where_conditions = [
+            "entity_id = %s",
+            "dimension = %s", 
+            "pattern_type = %s"
+        ]
+        params = [entity_id, dimension, pattern_type]
+        
+        if kpi_name:
+            where_conditions.append("kpi_name = %s")
+            params.append(kpi_name)
+        
+        where_clause = " AND ".join(where_conditions)
+        
+        # 查询异常批次列表
+        alerts_query = f"""
+            SELECT 
+                batch_id,
+                kpi_name,
+                current_value,
+                baseline_mean,
+                baseline_std,
+                deviation_value,
+                deviation_sigma,
+                trend_direction,
+                alert_level,
+                alert_message,
+                created_at
+            FROM highway.kpi_trend_alert
+            WHERE {where_clause}
+            ORDER BY ABS(deviation_sigma) DESC, created_at DESC
+            LIMIT %s
+        """
+        
+        params.append(limit)
+        alerts_results = db.execute_query(alerts_query, tuple(params))
+        
+        # 统计各等级数量
+        stats_query = f"""
+            SELECT 
+                alert_level,
+                COUNT(*) as count
+            FROM highway.kpi_trend_alert
+            WHERE {where_clause}
+            GROUP BY alert_level
+        """
+        
+        stats_results = db.execute_query(stats_query, tuple(params[:-1]))  # 去掉limit参数
+        
+        # 构建统计汇总
+        total_count = 0
+        critical_count = 0
+        warning_count = 0
+        normal_count = 0
+        
+        for stat in stats_results:
+            count = stat['count']
+            total_count += count
+            if stat['alert_level'] == 'critical':
+                critical_count = count
+            elif stat['alert_level'] == 'warning':
+                warning_count = count
+            elif stat['alert_level'] == 'normal':
+                normal_count = count
+        
+        # 构建响应数据
+        alerts = []
+        for row in alerts_results:
+            alerts.append({
+                'batch_id': row['batch_id'],
+                'kpi_name': row['kpi_name'],
+                'kpi_value': float(row['current_value']) if row['current_value'] is not None else None,
+                'baseline_mean': float(row['baseline_mean']) if row['baseline_mean'] is not None else None,
+                'baseline_std': float(row['baseline_std']) if row['baseline_std'] is not None else None,
+                'deviation_value': float(row['deviation_value']) if row['deviation_value'] is not None else None,
+                'deviation_sigma': float(row['deviation_sigma']) if row['deviation_sigma'] is not None else None,
+                'trend_direction': row['trend_direction'],
+                'alert_level': row['alert_level'],
+                'alert_message': row['alert_message']
+            })
+        
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': {
+                'alerts': alerts,
+                'total_count': total_count,
+                'critical_count': critical_count,
+                'warning_count': warning_count,
+                'normal_count': normal_count,
+                'entity_id': entity_id,
+                'dimension': dimension,
+                'pattern_type': pattern_type,
+                'kpi_name': kpi_name,
+                'limit': limit
+            }
+        })
+        
+    except Exception as e:
+        logger.error(f"获取异常批次列表失败: {str(e)}")
+        return jsonify({
+            'code': 500,
+            'message': f'获取异常批次列表失败: {str(e)}'
+        }), 500

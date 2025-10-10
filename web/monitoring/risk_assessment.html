@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>风险评估与地图监控 - HOMDS v0.8.0</title>
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <script src="https://api.map.baidu.com/api?v=3.0&ak=your_baidu_map_api_key"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="../js/api-client.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+            padding: 20px;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 { font-size: 1.8em; }
+        .back-btn {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            text-decoration: none;
+            transition: background 0.3s;
+        }
+        .back-btn:hover { background: rgba(255,255,255,0.3); }
+
+        /* 地图容器 */
+        .map-container {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            height: 600px;
+            position: relative;
+        }
+
+        #risk-map {
+            width: 100%;
+            height: 100%;
+            border-radius: 8px;
+        }
+
+        /* 地图工具栏 */
+        .map-toolbar {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 1000;
+        }
+
+        .map-tool {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .map-tool:hover {
+            background: white;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+
+        .map-tool.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        /* 风险图例 */
+        .map-legend {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            z-index: 1000;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+        }
+
+        .legend-critical { background: #e74c3c; }
+        .legend-high { background: #f39c12; }
+        .legend-medium { background: #f1c40f; }
+        .legend-low { background: #27ae60; }
+
+        /* 实时监控面板 */
+        .monitor-panel {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .monitor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .monitor-title {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .monitor-status {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.9em;
+        }
+
+        .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #27ae60;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .monitor-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+
+        .monitor-card {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+            border-left: 4px solid #667eea;
+        }
+
+        .monitor-value {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .monitor-label {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        /* 风险详情弹窗 */
+        .risk-detail-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            z-index: 2000;
+        }
+
+        .risk-detail-modal.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .risk-detail-content {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .risk-detail-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .risk-detail-title {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .close-risk-detail {
+            background: none;
+            border: none;
+            font-size: 1.5em;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .risk-detail-body {
+            line-height: 1.6;
+        }
+
+        .risk-detail-item {
+            margin-bottom: 15px;
+        }
+
+        .risk-detail-label {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .risk-detail-value {
+            color: #666;
+        }
+
+        .risk-actions {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9em;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5a6fd8;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .map-toolbar {
+                top: 10px;
+                right: 10px;
+                flex-direction: row;
+                flex-wrap: wrap;
+            }
+
+            .monitor-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .risk-actions {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🗺️ 风险评估与地图监控</h1>
+        <a href="index.html" class="back-btn">← 返回主页</a>
+    </div>
+
+    <!-- 实时监控面板 -->
+    <div class="monitor-panel">
+        <div class="monitor-header">
+            <div class="monitor-title">实时风险监控</div>
+            <div class="monitor-status">
+                <div class="status-indicator"></div>
+                <span>实时监控中</span>
+            </div>
+        </div>
+        <div class="monitor-grid">
+            <div class="monitor-card">
+                <div class="monitor-value" id="total-risk-points">-</div>
+                <div class="monitor-label">风险点总数</div>
+            </div>
+            <div class="monitor-card">
+                <div class="monitor-value" id="critical-risks">-</div>
+                <div class="monitor-label">严重风险</div>
+            </div>
+            <div class="monitor-card">
+                <div class="monitor-value" id="high-risks">-</div>
+                <div class="monitor-label">高风险</div>
+            </div>
+            <div class="monitor-card">
+                <div class="monitor-value" id="medium-risks">-</div>
+                <div class="monitor-label">中风险</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 地图容器 -->
+    <div class="map-container">
+        <div id="risk-map"></div>
+
+        <!-- 地图工具栏 -->
+        <div class="map-toolbar">
+            <button class="map-tool active" id="view-all" title="显示全部">🌐 显示全部</button>
+            <button class="map-tool" id="view-critical" title="仅显示严重风险">🔴 严重风险</button>
+            <button class="map-tool" id="view-high" title="仅显示高风险">🟠 高风险</button>
+            <button class="map-tool" id="view-medium" title="仅显示中风险">🟡 中风险</button>
+            <button class="map-tool" id="refresh-data" title="刷新数据">🔄 刷新</button>
+        </div>
+
+        <!-- 地图图例 -->
+        <div class="map-legend">
+            <div class="legend-item">
+                <div class="legend-color legend-critical"></div>
+                <span>严重风险</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color legend-high"></div>
+                <span>高风险</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color legend-medium"></div>
+                <span>中风险</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color legend-low"></div>
+                <span>低风险</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 风险详情弹窗 -->
+    <div class="risk-detail-modal" id="risk-detail-modal">
+        <div class="risk-detail-content">
+            <div class="risk-detail-header">
+                <div class="risk-detail-title">风险详情</div>
+                <button class="close-risk-detail" id="close-risk-detail">×</button>
+            </div>
+            <div class="risk-detail-body" id="risk-detail-body">
+                <!-- 风险详情将动态插入这里 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // API 基地址
+        const params = new URLSearchParams(window.location.search);
+        const API_BASE = params.get('apiBase') || 'http://127.0.0.1:5000';
+
+        // 地图和风险数据管理
+        let riskMap = null;
+        let riskMarkers = [];
+        let currentViewMode = 'all'; // 'all', 'critical', 'high', 'medium'
+        let refreshInterval = null;
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeMap();
+            initializeMapToolbar();
+            loadRiskData();
+            startRealTimeMonitoring();
+        });
+
+        // 初始化地图
+        function initializeMap() {
+            // 初始化百度地图
+            riskMap = new BMap.Map('risk-map');
+            const centerPoint = new BMap.Point(116.404, 39.915); // 北京中心点
+            riskMap.centerAndZoom(centerPoint, 10);
+            riskMap.enableScrollWheelZoom();
+            riskMap.enableDragging();
+
+            // 添加地图控件
+            riskMap.addControl(new BMap.NavigationControl());
+            riskMap.addControl(new BMap.ScaleControl());
+            riskMap.addControl(new BMap.OverviewMapControl());
+        }
+
+        // 初始化地图工具栏
+        function initializeMapToolbar() {
+            document.getElementById('view-all').addEventListener('click', function() {
+                setViewMode('all');
+            });
+
+            document.getElementById('view-critical').addEventListener('click', function() {
+                setViewMode('critical');
+            });
+
+            document.getElementById('view-high').addEventListener('click', function() {
+                setViewMode('high');
+            });
+
+            document.getElementById('view-medium').addEventListener('click', function() {
+                setViewMode('medium');
+            });
+
+            document.getElementById('refresh-data').addEventListener('click', function() {
+                loadRiskData();
+            });
+
+            document.getElementById('close-risk-detail').addEventListener('click', function() {
+                hideRiskDetail();
+            });
+
+            // 点击模态框背景关闭
+            document.getElementById('risk-detail-modal').addEventListener('click', function(e) {
+                if (e.target === this) {
+                    hideRiskDetail();
+                }
+            });
+        }
+
+        // 设置视图模式
+        function setViewMode(mode) {
+            currentViewMode = mode;
+
+            // 更新工具栏按钮状态
+            document.querySelectorAll('.map-tool').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            document.getElementById(`view-${mode}`).classList.add('active');
+
+            // 重新渲染风险点
+            renderRiskPoints();
+        }
+
+        // 开始实时监控
+        function startRealTimeMonitoring() {
+            // 每30秒刷新一次数据
+            refreshInterval = setInterval(() => {
+                loadRiskData();
+            }, 30000);
+
+            console.log('实时风险监控已启动');
+        }
+
+        // 停止实时监控
+        function stopRealTimeMonitoring() {
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+                refreshInterval = null;
+            }
+            console.log('实时风险监控已停止');
+        }
+
+        // 加载风险数据
+        async function loadRiskData() {
+            try {
+                const response = await fetch(`${API_BASE}/api/risk/assessment?realtime=true`);
+
+                if (response.ok) {
+                    const data = await response.json();
+
+                    if (data.code === 0) {
+                        renderRiskPoints(data.data);
+                        updateMonitorStats(data.data);
+                    } else {
+                        console.error('获取风险数据失败:', data.message);
+                    }
+                } else {
+                    console.error('网络请求失败:', response.status);
+                }
+            } catch (error) {
+                console.error('加载风险数据失败:', error);
+            }
+        }
+
+        // 渲染风险点
+        function renderRiskPoints(riskData) {
+            // 清空现有标记
+            clearRiskMarkers();
+
+            if (!riskData || !Array.isArray(riskData)) {
+                console.warn('风险数据格式错误');
+                return;
+            }
+
+            riskData.forEach(risk => {
+                // 根据视图模式过滤风险点
+                if (currentViewMode !== 'all' && !shouldShowRiskPoint(risk, currentViewMode)) {
+                    return;
+                }
+
+                const point = new BMap.Point(risk.longitude || 116.404, risk.latitude || 39.915);
+                const marker = new BMap.Marker(point);
+
+                // 设置标记图标
+                const icon = createRiskIcon(risk.risk_level);
+                marker.setIcon(icon);
+
+                // 添加点击事件
+                marker.addEventListener('click', function() {
+                    showRiskDetail(risk);
+                });
+
+                // 添加信息窗口
+                const infoWindow = new BMap.InfoWindow(createRiskInfoWindow(risk));
+                marker.addEventListener('mouseover', function() {
+                    this.openInfoWindow(infoWindow);
+                });
+                marker.addEventListener('mouseout', function() {
+                    riskMap.closeInfoWindow();
+                });
+
+                riskMap.addOverlay(marker);
+                riskMarkers.push(marker);
+            });
+
+            console.log(`已渲染 ${riskMarkers.length} 个风险点`);
+        }
+
+        // 清空风险标记
+        function clearRiskMarkers() {
+            riskMarkers.forEach(marker => {
+                riskMap.removeOverlay(marker);
+            });
+            riskMarkers = [];
+        }
+
+        // 判断是否应该显示风险点
+        function shouldShowRiskPoint(risk, viewMode) {
+            switch (viewMode) {
+                case 'critical':
+                    return risk.risk_level === 'critical';
+                case 'high':
+                    return risk.risk_level === 'high';
+                case 'medium':
+                    return risk.risk_level === 'medium';
+                default:
+                    return true;
+            }
+        }
+
+        // 创建风险图标
+        function createRiskIcon(riskLevel) {
+            const iconSize = new BMap.Size(20, 20);
+            let color = '#27ae60'; // 默认绿色
+
+            switch (riskLevel) {
+                case 'critical':
+                    color = '#e74c3c';
+                    break;
+                case 'high':
+                    color = '#f39c12';
+                    break;
+                case 'medium':
+                    color = '#f1c40f';
+                    break;
+                case 'low':
+                    color = '#27ae60';
+                    break;
+            }
+
+            return new BMap.Symbol(BMap_Symbol_SHAPE_CIRCLE, {
+                scale: 1,
+                strokeWeight: 2,
+                strokeColor: color,
+                fillColor: color,
+                fillOpacity: 0.8
+            });
+        }
+
+        // 创建风险信息窗口
+        function createRiskInfoWindow(risk) {
+            return `
+                <div style="min-width: 200px;">
+                    <h4 style="margin: 0 0 10px 0; color: #333;">风险点详情</h4>
+                    <p><strong>位置:</strong> ${risk.location || '未知'}</p>
+                    <p><strong>风险等级:</strong> ${getRiskLevelText(risk.risk_level)}</p>
+                    <p><strong>风险分数:</strong> ${risk.risk_score || 'N/A'}</p>
+                    <p><strong>评估时间:</strong> ${risk.assessment_date || 'N/A'}</p>
+                    <p><strong>主要问题:</strong> ${risk.main_issue || 'N/A'}</p>
+                    <button onclick="showRiskDetail(${JSON.stringify(risk).replace(/"/g, '&quot;')})"
+                            style="margin-top: 10px; padding: 5px 10px; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                        查看详情
+                    </button>
+                </div>
+            `;
+        }
+
+        // 获取风险等级文本
+        function getRiskLevelText(level) {
+            const levelMap = {
+                'critical': '严重',
+                'high': '高',
+                'medium': '中',
+                'low': '低'
+            };
+            return levelMap[level] || level;
+        }
+
+        // 显示风险详情
+        function showRiskDetail(risk) {
+            const modal = document.getElementById('risk-detail-modal');
+            const body = document.getElementById('risk-detail-body');
+
+            if (!modal || !body) return;
+
+            body.innerHTML = `
+                <div class="risk-detail-item">
+                    <div class="risk-detail-label">风险点ID:</div>
+                    <div class="risk-detail-value">${risk.unit_id || 'N/A'}</div>
+                </div>
+                <div class="risk-detail-item">
+                    <div class="risk-detail-label">位置:</div>
+                    <div class="risk-detail-value">${risk.location || 'N/A'}</div>
+                </div>
+                <div class="risk-detail-item">
+                    <div class="risk-detail-label">风险等级:</div>
+                    <div class="risk-detail-value">
+                        ${getRiskLevelText(risk.risk_level)}
+                        <span class="risk-${risk.risk_level}-badge">${risk.risk_level}</span>
+                    </div>
+                </div>
+                <div class="risk-detail-item">
+                    <div class="risk-detail-label">风险分数:</div>
+                    <div class="risk-detail-value">${risk.risk_score || 'N/A'}</div>
+                </div>
+                <div class="risk-detail-item">
+                    <div class="risk-detail-label">评估日期:</div>
+                    <div class="risk-detail-value">${risk.assessment_date || 'N/A'}</div>
+                </div>
+                <div class="risk-detail-item">
+                    <div class="risk-detail-label">主要风险因素:</div>
+                    <div class="risk-detail-value">${risk.main_factors || 'N/A'}</div>
+                </div>
+                <div class="risk-detail-item">
+                    <div class="risk-detail-label">建议措施:</div>
+                    <div class="risk-detail-value">${risk.recommendations || 'N/A'}</div>
+                </div>
+                <div class="risk-detail-item">
+                    <div class="risk-detail-label">影响范围:</div>
+                    <div class="risk-detail-value">${risk.impact_area || 'N/A'}</div>
+                </div>
+                <div class="risk-detail-item">
+                    <div class="risk-detail-label">负责人:</div>
+                    <div class="risk-detail-value">${risk.responsible_person || 'N/A'}</div>
+                </div>
+            `;
+
+            modal.classList.add('show');
+        }
+
+        // 隐藏风险详情
+        function hideRiskDetail() {
+            const modal = document.getElementById('risk-detail-modal');
+            if (modal) {
+                modal.classList.remove('show');
+            }
+        }
+
+        // 更新监控统计数据
+        function updateMonitorStats(riskData) {
+            if (!riskData || !Array.isArray(riskData)) {
+                return;
+            }
+
+            const stats = {
+                total: riskData.length,
+                critical: riskData.filter(r => r.risk_level === 'critical').length,
+                high: riskData.filter(r => r.risk_level === 'high').length,
+                medium: riskData.filter(r => r.risk_level === 'medium').length
+            };
+
+            document.getElementById('total-risk-points').textContent = stats.total;
+            document.getElementById('critical-risks').textContent = stats.critical;
+            document.getElementById('high-risks').textContent = stats.high;
+            document.getElementById('medium-risks').textContent = stats.medium;
+        }
+
+        // 窗口大小改变时调整地图
+        window.onresize = function() {
+            if (riskMap) {
+                setTimeout(() => {
+                    riskMap.checkResize();
+                }, 100);
+            }
+        };
+
+        // 页面卸载时清理资源
+        window.onbeforeunload = function() {
+            stopRealTimeMonitoring();
+        };
+    </script>
+</body>
+</html>

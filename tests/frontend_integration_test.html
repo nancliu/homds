@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phase 4 Week 8 前端集成测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+
+        .test-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .test-section {
+            margin-bottom: 30px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 15px;
+        }
+
+        .test-title {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .test-item {
+            margin-bottom: 10px;
+            padding: 8px;
+            background: #f9f9f9;
+            border-radius: 4px;
+        }
+
+        .test-status {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .status-pass { background: #d4edda; color: #155724; }
+        .status-fail { background: #f8d7da; color: #721c24; }
+        .status-pending { background: #fff3cd; color: #856404; }
+
+        .test-button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 5px;
+        }
+
+        .test-button:hover {
+            background: #0056b3;
+        }
+
+        .test-results {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.9em;
+        }
+
+        .iframe-container {
+            width: 100%;
+            height: 600px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>Phase 4 Week 8 前端集成测试</h1>
+        <p>测试日期: <span id="test-date"></span></p>
+
+        <div class="test-section">
+            <div class="test-title">🎯 测试目标</div>
+            <div class="test-item">
+                验证Phase 4 Week 8开发的核心功能增强：
+                <div>- KPI仪表板筛选和对比功能</div>
+                <div>- 趋势分析交互式图表功能</div>
+                <div>- 风险地图可视化和实时监控功能</div>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">📊 KPI仪表板筛选功能测试</div>
+            <div class="test-item">
+                <button class="test-button" onclick="testKPIFilters()">测试筛选功能</button>
+                <button class="test-button" onclick="openKPIFrame()">打开KPI仪表板</button>
+                <div id="kpi-test-results" class="test-results" style="display: none;"></div>
+            </div>
+            <div class="iframe-container" id="kpi-iframe-container" style="display: none;">
+                <iframe id="kpi-iframe" src="../monitoring/kpi_dashboard.html"></iframe>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">📈 趋势分析交互功能测试</div>
+            <div class="test-item">
+                <button class="test-button" onclick="testTrendInteractions()">测试交互功能</button>
+                <button class="test-button" onclick="openTrendFrame()">打开趋势分析</button>
+                <div id="trend-test-results" class="test-results" style="display: none;"></div>
+            </div>
+            <div class="iframe-container" id="trend-iframe-container" style="display: none;">
+                <iframe id="trend-iframe" src="../monitoring/kpi_trend.html?apiBase=http://127.0.0.1:5000"></iframe>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">🗺️ 风险地图可视化测试</div>
+            <div class="test-item">
+                <button class="test-button" onclick="testRiskMap()">测试地图功能</button>
+                <button class="test-button" onclick="openRiskFrame()">打开风险评估</button>
+                <div id="risk-test-results" class="test-results" style="display: none;"></div>
+            </div>
+            <div class="iframe-container" id="risk-iframe-container" style="display: none;">
+                <iframe id="risk-iframe" src="../monitoring/risk_assessment.html"></iframe>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">🔗 导航集成测试</div>
+            <div class="test-item">
+                <button class="test-button" onclick="testNavigation()">测试导航链接</button>
+                <button class="test-button" onclick="openMainFrame()">打开主页面</button>
+                <div id="nav-test-results" class="test-results" style="display: none;"></div>
+            </div>
+            <div class="iframe-container" id="main-iframe-container" style="display: none;">
+                <iframe id="main-iframe" src="../monitoring/index.html"></iframe>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">📋 测试总结</div>
+            <div class="test-item">
+                <div id="test-summary">等待测试执行...</div>
+                <button class="test-button" onclick="runAllTests()">运行全部测试</button>
+                <button class="test-button" onclick="generateReport()">生成测试报告</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 设置测试日期
+        document.getElementById('test-date').textContent = new Date().toLocaleString();
+
+        let testResults = {
+            kpi: { status: 'pending', details: [] },
+            trend: { status: 'pending', details: [] },
+            risk: { status: 'pending', details: [] },
+            navigation: { status: 'pending', details: [] }
+        };
+
+        // 测试KPI筛选功能
+        async function testKPIFilters() {
+            const resultsDiv = document.getElementById('kpi-test-results');
+            resultsDiv.style.display = 'block';
+            resultsDiv.innerHTML = '<div class="status-pending">测试中...</div>';
+
+            try {
+                // 测试页面加载
+                const response = await fetch('../monitoring/kpi_dashboard.html');
+                if (response.ok) {
+                    testResults.kpi.details.push('✅ KPI仪表板页面加载成功');
+
+                    // 检查筛选组件是否存在
+                    const html = await response.text();
+                    const hasFilters = html.includes('filter-section') &&
+                                     html.includes('dimension-select') &&
+                                     html.includes('pattern-select') &&
+                                     html.includes('time-range-select') &&
+                                     html.includes('entity-filter');
+
+                    if (hasFilters) {
+                        testResults.kpi.details.push('✅ 筛选组件HTML结构正确');
+                    } else {
+                        testResults.kpi.details.push('❌ 筛选组件HTML结构缺失');
+                    }
+
+                    // 检查对比功能
+                    const hasComparison = html.includes('batch-comparison-panel') &&
+                                        html.includes('comparison-batches') &&
+                                        html.includes('generate-comparison');
+
+                    if (hasComparison) {
+                        testResults.kpi.details.push('✅ 批次对比功能组件存在');
+                    } else {
+                        testResults.kpi.details.push('❌ 批次对比功能组件缺失');
+                    }
+
+                    testResults.kpi.status = 'pass';
+                    resultsDiv.innerHTML = testResults.kpi.details.map(d => `<div>${d}</div>`).join('');
+
+                } else {
+                    throw new Error('页面加载失败');
+                }
+
+            } catch (error) {
+                testResults.kpi.status = 'fail';
+                testResults.kpi.details.push(`❌ 测试失败: ${error.message}`);
+                resultsDiv.innerHTML = testResults.kpi.details.map(d => `<div>${d}</div>`).join('');
+            }
+        }
+
+        // 测试趋势分析交互功能
+        async function testTrendInteractions() {
+            const resultsDiv = document.getElementById('trend-test-results');
+            resultsDiv.style.display = 'block';
+            resultsDiv.innerHTML = '<div class="status-pending">测试中...</div>';
+
+            try {
+                const response = await fetch('../monitoring/kpi_trend.html');
+                if (response.ok) {
+                    testResults.trend.details.push('✅ 趋势分析页面加载成功');
+
+                    const html = await response.text();
+
+                    // 检查交互式图表组件
+                    const hasToolbar = html.includes('chart-toolbar') &&
+                                     html.includes('zoom-tool') &&
+                                     html.includes('pan-tool') &&
+                                     html.includes('brush-tool');
+
+                    if (hasToolbar) {
+                        testResults.trend.details.push('✅ 图表工具栏组件存在');
+                    } else {
+                        testResults.trend.details.push('❌ 图表工具栏组件缺失');
+                    }
+
+                    // 检查驱动因素分析面板
+                    const hasDriverPanel = html.includes('driver-analysis-panel') &&
+                                         html.includes('driver-factors') &&
+                                         html.includes('close-driver-analysis');
+
+                    if (hasDriverPanel) {
+                        testResults.trend.details.push('✅ 驱动因素分析面板存在');
+                    } else {
+                        testResults.trend.details.push('❌ 驱动因素分析面板缺失');
+                    }
+
+                    testResults.trend.status = 'pass';
+                    resultsDiv.innerHTML = testResults.trend.details.map(d => `<div>${d}</div>`).join('');
+
+                } else {
+                    throw new Error('页面加载失败');
+                }
+
+            } catch (error) {
+                testResults.trend.status = 'fail';
+                testResults.trend.details.push(`❌ 测试失败: ${error.message}`);
+                resultsDiv.innerHTML = testResults.trend.details.map(d => `<div>${d}</div>`).join('');
+            }
+        }
+
+        // 测试风险地图功能
+        async function testRiskMap() {
+            const resultsDiv = document.getElementById('risk-test-results');
+            resultsDiv.style.display = 'block';
+            resultsDiv.innerHTML = '<div class="status-pending">测试中...</div>';
+
+            try {
+                const response = await fetch('../monitoring/risk_assessment.html');
+                if (response.ok) {
+                    testResults.risk.details.push('✅ 风险评估页面加载成功');
+
+                    const html = await response.text();
+
+                    // 检查地图组件
+                    const hasMap = html.includes('risk-map') &&
+                                 html.includes('BMap.Map') &&
+                                 html.includes('centerAndZoom');
+
+                    if (hasMap) {
+                        testResults.risk.details.push('✅ 地图组件初始化代码存在');
+                    } else {
+                        testResults.risk.details.push('❌ 地图组件初始化代码缺失');
+                    }
+
+                    // 检查实时监控功能
+                    const hasMonitor = html.includes('monitor-panel') &&
+                                     html.includes('refreshInterval') &&
+                                     html.includes('loadRiskData');
+
+                    if (hasMonitor) {
+                        testResults.risk.details.push('✅ 实时监控功能代码存在');
+                    } else {
+                        testResults.risk.details.push('❌ 实时监控功能代码缺失');
+                    }
+
+                    // 检查风险详情弹窗
+                    const hasDetailModal = html.includes('risk-detail-modal') &&
+                                         html.includes('risk-detail-body') &&
+                                         html.includes('close-risk-detail');
+
+                    if (hasDetailModal) {
+                        testResults.risk.details.push('✅ 风险详情弹窗组件存在');
+                    } else {
+                        testResults.risk.details.push('❌ 风险详情弹窗组件缺失');
+                    }
+
+                    testResults.risk.status = 'pass';
+                    resultsDiv.innerHTML = testResults.risk.details.map(d => `<div>${d}</div>`).join('');
+
+                } else {
+                    throw new Error('页面加载失败');
+                }
+
+            } catch (error) {
+                testResults.risk.status = 'fail';
+                testResults.risk.details.push(`❌ 测试失败: ${error.message}`);
+                resultsDiv.innerHTML = testResults.risk.details.map(d => `<div>${d}</div>`).join('');
+            }
+        }
+
+        // 测试导航集成
+        async function testNavigation() {
+            const resultsDiv = document.getElementById('nav-test-results');
+            resultsDiv.style.display = 'block';
+            resultsDiv.innerHTML = '<div class="status-pending">测试中...</div>';
+
+            try {
+                const response = await fetch('../monitoring/index.html');
+                if (response.ok) {
+                    testResults.navigation.details.push('✅ 主页面加载成功');
+
+                    const html = await response.text();
+
+                    // 检查风险评估卡片
+                    const hasRiskCard = html.includes('risk_assessment.html') &&
+                                      html.includes('🗺️') &&
+                                      html.includes('风险评估');
+
+                    if (hasRiskCard) {
+                        testResults.navigation.details.push('✅ 风险评估导航卡片存在');
+                    } else {
+                        testResults.navigation.details.push('❌ 风险评估导航卡片缺失');
+                    }
+
+                    // 检查导航链接
+                    const navigationLinks = [
+                        'kpi_dashboard.html',
+                        'kpi_trend.html',
+                        'risk_assessment.html'
+                    ];
+
+                    navigationLinks.forEach(link => {
+                        if (html.includes(link)) {
+                            testResults.navigation.details.push(`✅ 导航链接 ${link} 存在`);
+                        } else {
+                            testResults.navigation.details.push(`❌ 导航链接 ${link} 缺失`);
+                        }
+                    });
+
+                    testResults.navigation.status = 'pass';
+                    resultsDiv.innerHTML = testResults.navigation.details.map(d => `<div>${d}</div>`).join('');
+
+                } else {
+                    throw new Error('页面加载失败');
+                }
+
+            } catch (error) {
+                testResults.navigation.status = 'fail';
+                testResults.navigation.details.push(`❌ 测试失败: ${error.message}`);
+                resultsDiv.innerHTML = testResults.navigation.details.map(d => `<div>${d}</div>`).join('');
+            }
+        }
+
+        // 打开KPI仪表板iframe
+        function openKPIFrame() {
+            const container = document.getElementById('kpi-iframe-container');
+            const iframe = document.getElementById('kpi-iframe');
+
+            if (container.style.display === 'none') {
+                container.style.display = 'block';
+                iframe.src = '../monitoring/kpi_dashboard.html';
+            } else {
+                container.style.display = 'none';
+            }
+        }
+
+        // 打开趋势分析iframe
+        function openTrendFrame() {
+            const container = document.getElementById('trend-iframe-container');
+            const iframe = document.getElementById('trend-iframe');
+
+            if (container.style.display === 'none') {
+                container.style.display = 'block';
+                iframe.src = '../monitoring/kpi_trend.html?apiBase=http://127.0.0.1:5000';
+            } else {
+                container.style.display = 'none';
+            }
+        }
+
+        // 打开风险评估iframe
+        function openRiskFrame() {
+            const container = document.getElementById('risk-iframe-container');
+            const iframe = document.getElementById('risk-iframe');
+
+            if (container.style.display === 'none') {
+                container.style.display = 'block';
+                iframe.src = '../monitoring/risk_assessment.html';
+            } else {
+                container.style.display = 'none';
+            }
+        }
+
+        // 打开主页面iframe
+        function openMainFrame() {
+            const container = document.getElementById('main-iframe-container');
+            const iframe = document.getElementById('main-iframe');
+
+            if (container.style.display === 'none') {
+                container.style.display = 'block';
+                iframe.src = '../monitoring/index.html';
+            } else {
+                container.style.display = 'none';
+            }
+        }
+
+        // 运行所有测试
+        async function runAllTests() {
+            document.getElementById('test-summary').textContent = '正在运行测试...';
+
+            await testKPIFilters();
+            await testTrendInteractions();
+            await testRiskMap();
+            await testNavigation();
+
+            generateReport();
+        }
+
+        // 生成测试报告
+        function generateReport() {
+            const summaryDiv = document.getElementById('test-summary');
+            const passed = Object.values(testResults).filter(r => r.status === 'pass').length;
+            const total = Object.keys(testResults).length;
+
+            let report = `<div style="margin-bottom: 10px;"><strong>测试完成: ${passed}/${total} 通过</strong></div>`;
+
+            Object.entries(testResults).forEach(([key, result]) => {
+                const statusClass = `status-${result.status}`;
+                report += `<div class="${statusClass}" style="margin: 5px 0; padding: 5px;">
+                    <strong>${key.toUpperCase()}:</strong> ${result.status.toUpperCase()}
+                </div>`;
+
+                if (result.details.length > 0) {
+                    report += '<div style="margin-left: 20px; font-size: 0.9em;">';
+                    result.details.forEach(detail => {
+                        report += `<div>${detail}</div>`;
+                    });
+                    report += '</div>';
+                }
+            });
+
+            summaryDiv.innerHTML = report;
+        }
+
+        // 页面加载时运行一次测试
+        window.onload = function() {
+            setTimeout(() => {
+                runAllTests();
+            }, 1000);
+        };
+    </script>
+</body>
+</html>

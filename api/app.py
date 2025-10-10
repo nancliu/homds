@@ -6,14 +6,18 @@ from flask_cors import CORS
 import logging
 import os
 
-from .config import config
-from .database import init_db
-from .routes import register_routes
-
-# 修改 api/app.py 的导入
-from .config import config  # 相对导入
-from .database import init_db
-from .routes import register_routes
+try:
+    from .config import config
+    from .database import init_db
+    from .routes import register_routes
+except ImportError:
+    # 处理直接运行时的导入问题
+    import sys
+    import os
+    sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+    from config import config
+    from database import init_db
+    from routes import register_routes
 
 # 配置日志
 logging.basicConfig(
@@ -24,19 +28,22 @@ logger = logging.getLogger(__name__)
 
 def create_app(config_name='default'):
     """创建Flask应用"""
-    app = Flask(__name__)
+    app = Flask(__name__, static_folder='../web', static_url_path='/web')
 
     # 加载配置
     app.config.from_object(config[config_name])
 
-    # 配置CORS
-    CORS(app, resources={
-        r"/api/*": {
-            "origins": "*",            
-            "methods": ["GET", "POST", "PUT", "PATCH", "DELETE"],
-            "allow_headers": ["Content-Type"]
-        }
-    })
+    # 配置CORS（更宽泛，便于迁移与跨域访问）
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": "*"}},
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["*"],
+        expose_headers=["Content-Type", "Authorization"],
+        max_age=86400,  # 预检缓存1天
+        supports_credentials=False,
+        send_wildcard=True
+    )
 
     # 初始化数据库
     try:

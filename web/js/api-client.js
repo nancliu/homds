@@ -74,12 +74,52 @@ class APIClient {
     }
 
     /**
+     * KPI总览聚合（只读）
+     * @param {Object} params - { pattern_type, batch_id? }
+     * @returns {Promise}
+     */
+    async getKPIOverview(params = {}) {
+        return this.get('/kpi/overview', params);
+    }
+
+    async getAvailableBatches(params = {}) {
+        return this.get('/kpi/batches', params);
+    }
+
+    /**
+     * 获取实体列表
+     * @param {Object} params - 查询参数 { dimension }
+     * @returns {Promise} 实体列表
+     */
+    async getEntities(params = {}) {
+        return this.get('/kpi/entities', params);
+    }
+
+    /**
+     * 获取筛选选项
+     * @param {Object} params - 查询参数 { dimension }
+     * @returns {Promise} 筛选选项
+     */
+    async getFilterOptions(params = {}) {
+        return this.get('/kpi/filter-options', params);
+    }
+
+    /**
      * KPI趋势数据
      * @param {Object} params - 查询参数
      * @returns {Promise} KPI趋势数据
      */
     async getKPITrend(params = {}) {
         return this.get('/kpi/trend', params);
+    }
+
+    /**
+     * KPI异常批次列表
+     * @param {Object} params - 查询参数
+     * @returns {Promise} 异常批次列表
+     */
+    async getKPIAlerts(params = {}) {
+        return this.get('/kpi/alerts', params);
     }
 
     /**
@@ -98,6 +138,22 @@ class APIClient {
      */
     async getKPIWeeklyPattern(params = {}) {
         return this.get('/kpi/weekly-pattern', params);
+    }
+
+    /**
+     * 批次清单
+     * @param {Object} params - 查询参数 { dimension }
+     * @returns {Promise} 批次列表
+     */
+    async getKPIBatchList(params = {}) {
+        return this.get('/kpi/batches', params);
+    }
+
+    /**
+     * OD 批次聚合
+     */
+    async getKPIAggregatesByBatch(data = {}) {
+        return this.post('/kpi/kpi-aggregates-by-batch', data);
     }
 
     /**
