@@ -469,7 +469,7 @@
         }
         
         /* 错误状态 */
-        .error-state {
+        .error-state, .no-data-state {
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -477,27 +477,37 @@
             height: 100%;
             color: #666;
         }
-        
-        .error-icon {
+
+        .error-icon, .no-data-icon {
             font-size: 3em;
             margin-bottom: 15px;
         }
-        
-        .error-message {
+
+        .error-message, .no-data-message {
             font-size: 1.1em;
-            margin-bottom: 20px;
+            margin-bottom: 10px;
+            text-align: center;
         }
-        
+
+        .no-data-hint {
+            font-size: 0.9em;
+            color: #999;
+            margin-bottom: 20px;
+            text-align: center;
+            max-width: 300px;
+        }
+
         .retry-btn {
             background: #667eea;
             color: white;
-            padding: 10px 20px;
             border: none;
+            padding: 10px 20px;
             border-radius: 6px;
-            cursor: pointer;
             font-size: 0.9em;
+            cursor: pointer;
+            transition: background-color 0.2s;
         }
-        
+
         .retry-btn:hover {
             background: #5a6fd8;
         }
@@ -821,7 +831,13 @@
 
                 if (trendResponse.code === 0) {
                     currentData = trendResponse.data;
-                    
+
+                    // 检查是否有趋势数据
+                    if (!currentData.trend_data || currentData.trend_data.length === 0) {
+                        showNoDataState('暂无趋势数据');
+                        return;
+                    }
+
                     // 更新页面显示
                     updateCurrentValueCard();
                     updateStatsCard();
@@ -844,14 +860,23 @@
         }
 
         // 更新当前值卡片
-        function updateCurrentValueCard() {
+        function updateCurrentValueCard(isNoData = false) {
+            if (isNoData) {
+                // 无数据状态
+                document.getElementById('current-value').textContent = '-';
+                document.getElementById('current-unit').textContent = '';
+                document.getElementById('baseline-value').textContent = '-';
+                document.getElementById('deviation-value').textContent = '-';
+                return;
+            }
+
             if (!currentData || !currentData.trend_data || currentData.trend_data.length === 0) {
                 return;
             }
 
             const latestData = currentData.trend_data[0];
             const baseline = currentData.baseline;
-            
+
             if (!latestData || !baseline) {
                 return;
             }
@@ -889,7 +914,16 @@
         }
 
         // 更新统计摘要卡片
-        function updateStatsCard() {
+        function updateStatsCard(isNoData = false) {
+            if (isNoData) {
+                // 无数据状态
+                document.getElementById('stat-mean').textContent = '-';
+                document.getElementById('stat-std').textContent = '-';
+                document.getElementById('stat-max').textContent = '-';
+                document.getElementById('stat-min').textContent = '-';
+                return;
+            }
+
             if (!currentData || !currentData.baseline) {
                 return;
             }
@@ -1442,6 +1476,26 @@
             if (chartContainer) {
                 chartContainer.innerHTML = '<div class="error-state"><div class="loading-spinner"></div><div class="error-message">加载中...</div></div>';
             }
+        }
+
+        // 显示无数据状态
+        function showNoDataState(message) {
+            const chartContainer = document.getElementById('trend-chart');
+            if (chartContainer) {
+                chartContainer.innerHTML = `
+                    <div class="no-data-state">
+                        <div class="no-data-icon">📊</div>
+                        <div class="no-data-message">${message}</div>
+                        <div class="no-data-hint">该实体可能尚未计算KPI数据，或数据量不足以生成趋势分析</div>
+                        <button class="retry-btn" onclick="loadTrendData()">刷新</button>
+                    </div>
+                `;
+            }
+
+            // 清空其他显示区域
+            updateCurrentValueCard(true); // 传递true表示无数据状态
+            updateStatsCard(true);
+            updateBatchTable({ alerts: [] });
         }
 
         // 显示错误状态

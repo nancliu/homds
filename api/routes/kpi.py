@@ -664,6 +664,7 @@ def get_entities():
     """
     try:
         dimension = request.args.get('dimension', 'gantry')
+        pattern_type = request.args.get('pattern_type', 'workday')
         route_code = request.args.get('route_code')
         demonstration_id = request.args.get('demonstration_id')
         direction = request.args.get('direction')
@@ -679,70 +680,82 @@ def get_entities():
         db = get_db()
         
         if dimension == 'gantry':
-            # 查询门架实体列表
+            # 查询门架实体列表（同时存在于静态表和KPI汇总表中的实体）
             entities_query = """
                 SELECT DISTINCT g.gantry_id as entity_id, g.gantry_name, g.route_code, g.route_name,
                        g.section_code, g.section_name, g.gantry_pos_desc, g.demonstration_id,
                        g.demonstration_route_code, g.demonstration_route_name
                 FROM dim.point_gantry g
+                INNER JOIN highway.batch_kpi_summary kpi ON g.gantry_id = kpi.entity_id
+                    AND kpi.dimension = 'gantry'
+                    AND kpi.pattern_type = %s
                 WHERE 1=1
             """
-            params = []
-            
+            params = [pattern_type]
+
             if route_code:
                 entities_query += " AND g.route_code = %s"
                 params.append(route_code)
-            
+
             if demonstration_id:
                 entities_query += " AND g.demonstration_id = %s"
                 params.append(demonstration_id)
-            
+
             entities_query += " ORDER BY g.route_code, g.section_code, g.gantry_id LIMIT %s"
             params.append(limit)
             
         elif dimension in ['tollsquare_on', 'tollsquare_off']:
-            # 查询收费广场实体列表
+            # 查询收费广场实体列表（同时存在于静态表和KPI汇总表中的实体）
             direction_filter = 'entrance' if dimension == 'tollsquare_on' else 'exit'
             entities_query = """
                 SELECT DISTINCT s.square_code as entity_id, s.square_name, s.route_code, s.route_name,
                        s.section_code, s.section_name, s.direction, s.demonstration_id,
                        s.demonstration_route_code, s.demonstration_route_name
                 FROM dim.point_toll_square s
+                INNER JOIN highway.batch_kpi_summary kpi ON s.square_code = kpi.entity_id
+                    AND kpi.dimension = %s
+                    AND kpi.pattern_type = %s
                 WHERE s.direction = %s
             """
-            params = [direction_filter]
-            
+            params = [dimension, pattern_type, direction_filter]
+
             if route_code:
                 entities_query += " AND s.route_code = %s"
                 params.append(route_code)
-            
+
             if demonstration_id:
                 entities_query += " AND s.demonstration_id = %s"
                 params.append(demonstration_id)
-            
+
             entities_query += " ORDER BY s.route_code, s.section_code, s.square_code LIMIT %s"
             params.append(limit)
             
         elif dimension == 'od':
-            # 查询OD对实体列表
+            # 查询OD对实体列表（同时存在于TAZ映射表和KPI汇总表中的实体）
             entities_query = """
                 SELECT DISTINCT t.source_id as entity_id, t.taz_id as name, t.source_type as od_type,
                        CASE WHEN t.source_type = 'gantry' THEN 'gantry' ELSE 'square' END as square_gantry,
-                       0 as total_flow, '' as route_code, '' as route_name
+                       t.total_flow, COALESCE(g.route_code, s.route_code) as route_code,
+                       COALESCE(g.route_name, s.route_name) as route_name
                 FROM taz_demonstration_mapping t
+                INNER JOIN highway.batch_kpi_summary kpi ON t.source_id = kpi.entity_id
+                    AND kpi.dimension = %s
+                    AND kpi.pattern_type = %s
+                LEFT JOIN dim.point_gantry g ON t.source_type = 'gantry' AND t.source_id = g.gantry_id
+                LEFT JOIN dim.point_toll_square s ON t.source_type = 'square' AND t.source_id = s.square_code
                 WHERE 1=1
             """
-            params = []
-            
+            params = [dimension, pattern_type]
+
             if od_type:
-                entities_query += " AND t.od_type = %s"
+                entities_query += " AND t.source_type = %s"
                 params.append(od_type)
-            
+
             if route_code:
                 entities_query += " AND COALESCE(g.route_code, s.route_code) = %s"
                 params.append(route_code)
-            
-            entities_query += " ORDER BY t.total_flow DESC, t.point_id LIMIT %s"
+
+            entities_query += " ORDER BY t.total_flow DESC, t.source_id LIMIT %s"
             params.append(limit)
             
         else:
