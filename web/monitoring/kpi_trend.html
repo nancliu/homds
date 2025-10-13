@@ -33,7 +33,10 @@
         .top-info-left {
             display: flex;
             align-items: center;
-            gap: 20px;
+            gap: 12px;
+            flex: 1;
+            min-width: 0;
+            flex-wrap: wrap;
         }
         
         .info-item {
@@ -55,10 +58,10 @@
             background: rgba(255,255,255,0.2);
             border: 1px solid rgba(255,255,255,0.3);
             color: white;
-            padding: 5px 10px;
+            padding: 5px 8px;
             border-radius: 4px;
-            font-size: 0.9em;
-            min-width: 120px;
+            font-size: 0.85em;
+            min-width: 100px;
         }
         
         .filter-select option, .entity-selector option {
@@ -67,75 +70,27 @@
         }
         
         .entity-selector {
-            min-width: 200px;
-        }
-        
-        /* 高级筛选器样式 */
-        .advanced-filters {
-            background: #f8f9fa;
-            border-bottom: 1px solid #dee2e6;
-            padding: 15px 20px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        
-        .filter-row {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-            flex-wrap: wrap;
-        }
-        
-        .filter-group {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        
-        .filter-group label {
-            font-size: 0.9em;
-            color: #666;
-            font-weight: 500;
+            min-width: 180px;
+            max-width: 250px;
+            overflow: hidden;
+            text-overflow: ellipsis;
             white-space: nowrap;
+            flex-shrink: 1;
         }
         
-        .filter-btn {
-            background: #667eea;
-            color: white;
-            border: none;
-            padding: 6px 12px;
-            border-radius: 4px;
-            font-size: 0.9em;
-            cursor: pointer;
-            transition: background-color 0.2s;
+        .entity-selector option {
+            white-space: normal;
+            padding: 5px;
         }
         
-        .filter-btn:hover {
-            background: #5a6fd8;
-        }
         
-        .filter-btn:active {
-            background: #4c63d2;
-        }
-        
-        .toggle-filters-btn {
-            background: rgba(255,255,255,0.2);
-            border: 1px solid rgba(255,255,255,0.3);
-            color: white;
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 0.8em;
-            cursor: pointer;
-            margin-left: 10px;
-        }
-        
-        .toggle-filters-btn:hover {
-            background: rgba(255,255,255,0.3);
-        }
         
         .top-info-right {
             display: flex;
             align-items: center;
             gap: 15px;
+            flex-shrink: 0;
+            min-width: 300px;
         }
         
         .back-btn {
@@ -392,7 +347,7 @@
             align-items: center;
         }
         
-        .filter-select {
+        .filter-controls .filter-select {
             padding: 6px 12px;
             border: 1px solid #ddd;
             border-radius: 6px;
@@ -447,6 +402,29 @@
         .deviation-negative { color: #d32f2f; }
         
         /* 响应式设计 */
+        @media (max-width: 1200px) {
+            .top-info-bar {
+                flex-direction: column;
+                height: auto;
+                padding: 10px 20px;
+            }
+            
+            .top-info-left {
+                width: 100%;
+                margin-bottom: 10px;
+            }
+            
+            .top-info-right {
+                width: 100%;
+                min-width: auto;
+                justify-content: space-between;
+            }
+            
+            .entity-selector {
+                max-width: 250px;
+            }
+        }
+        
         @media (max-width: 768px) {
             .main-content {
                 flex-direction: column;
@@ -465,6 +443,15 @@
             
             .info-card {
                 min-width: 250px;
+            }
+            
+            .top-info-left {
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            
+            .entity-selector {
+                max-width: 200px;
             }
         }
         
@@ -546,6 +533,18 @@
             </select>
         </div>
             <div class="info-item">
+                <span class="info-label">路线：</span>
+                <select class="filter-select" id="route-filter">
+                    <option value="">全部路线</option>
+                </select>
+            </div>
+            <div class="info-item" id="direction-filter-group">
+                <span class="info-label">方向：</span>
+                <select class="filter-select" id="direction-filter">
+                    <option value="">全部方向</option>
+                </select>
+            </div>
+            <div class="info-item">
                 <span class="info-label">实体：</span>
                 <select class="entity-selector" id="entity-selector">
                     <option value="">选择实体...</option>
@@ -561,39 +560,10 @@
                 <span class="info-label">更新：</span>
                 <span class="info-value" id="update-time">-</span>
             </div>
-            <button class="toggle-filters-btn" id="toggle-filters-btn">高级筛选</button>
             <a href="index.html" class="back-btn">← 返回总览</a>
         </div>
     </div>
 
-    <!-- 高级筛选器 -->
-    <div class="advanced-filters" id="advanced-filters" style="display: none;">
-        <div class="filter-row">
-            <div class="filter-group">
-                <label>路线筛选：</label>
-                <select class="filter-select" id="route-filter">
-                    <option value="">全部路线</option>
-                </select>
-        </div>
-            <div class="filter-group" id="direction-filter-group" style="display: none;">
-                <label>方向筛选：</label>
-                <select class="filter-select" id="direction-filter">
-                    <option value="">全部方向</option>
-                </select>
-        </div>
-            <div class="filter-group" id="od-type-filter-group" style="display: none;">
-                <label>OD类型：</label>
-                <select class="filter-select" id="od-type-filter">
-                    <option value="">全部类型</option>
-                </select>
-        </div>
-            <div class="filter-group">
-                <button class="filter-btn" id="apply-filters">应用筛选</button>
-                <button class="filter-btn" id="clear-filters">清除筛选</button>
-                <button class="filter-btn" id="toggle-filters">收起筛选</button>
-            </div>
-        </div>
-    </div>
 
     <!-- 主内容区 -->
     <div class="main-content">
@@ -705,6 +675,55 @@
         let currentPatternType = null;
         let currentKpiName = null;
 
+        // KPI指标适配关系表（基于数据库实际数据 - 验证批次: 20250922_20250928）
+        // 参考文档: docs/KPI_APPLICABILITY_MATRIX.md
+        const KPI_APPLICABILITY = {
+            'gantry': [
+                // 速度类（4个，覆盖率90%+）
+                { value: 'speed_mean', label: '平均速度' },
+                { value: 'speed_std', label: '速度标准差' },
+                { value: 'free_flow_speed', label: '自由流速度' },
+                { value: 'speed_volatility_index', label: '速度波动指数' },
+                // 流量类（3个，覆盖率100%）
+                { value: 'flow_mean', label: '平均流量' },
+                { value: 'flow_p85', label: '流量P85' },
+                { value: 'flow_p95', label: '流量P95' },
+                // 容量类（2个，覆盖率100%）
+                { value: 'capacity_utilization', label: '容量利用率' },
+                { value: 'congestion_hours', label: '拥堵时长' }
+            ],
+            'tollsquare_on': [
+                // 流量类（3个，覆盖率100%）
+                { value: 'flow_mean', label: '平均流量' },
+                { value: 'flow_p85', label: '流量P85' },
+                { value: 'flow_p95', label: '流量P95' },
+                // 容量类（1个，覆盖率100%）
+                { value: 'capacity_utilization', label: '容量利用率' }
+            ],
+            'tollsquare_off': [
+                // 流量类（3个，覆盖率100%）
+                { value: 'flow_mean', label: '平均流量' },
+                { value: 'flow_p85', label: '流量P85' },
+                { value: 'flow_p95', label: '流量P95' },
+                // 容量类（1个，覆盖率100%）
+                { value: 'capacity_utilization', label: '容量利用率' }
+            ],
+            'od': [
+                // 时间类（5个，覆盖率100%）
+                { value: 'mtt_mean', label: '平均行程时间' },
+                { value: 'mtt_std', label: '行程时间标准差' },
+                { value: 'tt50', label: 'TT50' },
+                { value: 'tt85', label: 'TT85' },
+                { value: 'tt95', label: 'TT95' },
+                // 流量类（3个，覆盖率100%）
+                { value: 'flow_mean', label: '平均流量' },
+                { value: 'flow_p85', label: '流量P85' },
+                { value: 'flow_p95', label: '流量P95' },
+                // 容量类（1个，覆盖率100%）
+                { value: 'capacity_utilization', label: '容量利用率' }
+            ]
+        };
+
         // 页面加载完成后初始化
         document.addEventListener('DOMContentLoaded', function() {
             initializePage();
@@ -723,6 +742,9 @@
                 // 设置筛选控件值
                 document.getElementById('dimension-filter').value = currentDimension;
                 document.getElementById('pattern-filter').value = currentPatternType;
+
+                // 更新KPI筛选器选项（根据维度适配性）
+                updateKPIFilterOptions();
                 document.getElementById('kpi-filter').value = currentKpiName;
 
                 // 加载实体列表
@@ -747,6 +769,34 @@
             }
         }
 
+        // 更新KPI筛选器选项（根据当前维度适配性）
+        function updateKPIFilterOptions() {
+            const kpiFilter = document.getElementById('kpi-filter');
+            if (!kpiFilter || !currentDimension) return;
+
+            // 获取当前维度适用的KPI列表
+            const applicableKPIs = KPI_APPLICABILITY[currentDimension] || [];
+
+            // 保存当前选中的KPI
+            const currentSelection = kpiFilter.value;
+
+            // 清空并重新填充选项
+            kpiFilter.innerHTML = '';
+
+            applicableKPIs.forEach(kpi => {
+                const option = document.createElement('option');
+                option.value = kpi.value;
+                option.textContent = kpi.label;
+                kpiFilter.appendChild(option);
+            });
+
+            // 尝试恢复之前的选择，如果不适用则选择第一个
+            if (applicableKPIs.some(kpi => kpi.value === currentSelection)) {
+                kpiFilter.value = currentSelection;
+            } else if (applicableKPIs.length > 0) {
+                kpiFilter.value = applicableKPIs[0].value;
+            }
+        }
 
         // 加载实体列表
         async function loadEntityList() {
@@ -762,12 +812,10 @@
                     filterParams.route_code = routeFilter.value;
                 }
                 
-                // 添加方向筛选（仅门架）
-                if (currentDimension === 'gantry') {
-                    const directionFilter = document.getElementById('direction-filter');
-                    if (directionFilter && directionFilter.value) {
-                        filterParams.direction = directionFilter.value;
-                    }
+                // 添加方向筛选（所有维度）
+                const directionFilter = document.getElementById('direction-filter');
+                if (directionFilter && directionFilter.value) {
+                    filterParams.direction = directionFilter.value;
                 }
                 
                 // 添加OD类型筛选（仅OD对）
@@ -1298,6 +1346,17 @@
                 const newDimension = this.value;
                 if (newDimension !== currentDimension) {
                     currentDimension = newDimension;
+
+                    // 更新KPI筛选器选项（根据新维度）
+                    updateKPIFilterOptions();
+
+                    // 重置KPI为该维度的第一个选项
+                    const kpiFilter = document.getElementById('kpi-filter');
+                    if (kpiFilter.options.length > 0) {
+                        currentKpiName = kpiFilter.options[0].value;
+                        kpiFilter.value = currentKpiName;
+                    }
+
                     updateURL();
                     loadEntityList();
                     loadFilterOptions();
@@ -1350,11 +1409,23 @@
                 console.log('筛选预警等级:', this.value);
             });
 
-            // 高级筛选器事件
-            document.getElementById('toggle-filters-btn').addEventListener('click', toggleAdvancedFilters);
-            document.getElementById('apply-filters').addEventListener('click', applyFilters);
-            document.getElementById('clear-filters').addEventListener('click', clearFilters);
-            document.getElementById('toggle-filters').addEventListener('click', toggleAdvancedFilters);
+            // 路线筛选变化
+            document.getElementById('route-filter').addEventListener('change', function() {
+                // 清空当前实体选择
+                currentEntityId = null;
+                document.getElementById('entity-selector').value = '';
+                // 重新加载实体列表
+                loadEntityList();
+            });
+            
+            // 方向筛选变化
+            document.getElementById('direction-filter').addEventListener('change', function() {
+                // 清空当前实体选择
+                currentEntityId = null;
+                document.getElementById('entity-selector').value = '';
+                // 重新加载实体列表
+                loadEntityList();
+            });
         }
 
         // 更新URL参数
@@ -1395,40 +1466,19 @@
                     
                     // 根据维度显示/隐藏相关筛选器
                     const directionGroup = document.getElementById('direction-filter-group');
-                    const odTypeGroup = document.getElementById('od-type-filter-group');
                     
-                    if (currentDimension === 'gantry') {
-                        // 显示方向筛选器
-                        directionGroup.style.display = 'flex';
-                        const directionFilter = document.getElementById('direction-filter');
-                        directionFilter.innerHTML = '<option value="">全部方向</option>';
-                        if (options.directions) {
-                            options.directions.forEach(dir => {
-                                const option = document.createElement('option');
-                                option.value = dir.value;
-                                option.textContent = dir.label;
-                                directionFilter.appendChild(option);
-                            });
-                        }
-                        odTypeGroup.style.display = 'none';
-                    } else if (currentDimension === 'od') {
-                        // 显示OD类型筛选器
-                        odTypeGroup.style.display = 'flex';
-                        const odTypeFilter = document.getElementById('od-type-filter');
-                        odTypeFilter.innerHTML = '<option value="">全部类型</option>';
-                        if (options.od_types) {
-                            options.od_types.forEach(type => {
-                                const option = document.createElement('option');
-                                option.value = type.value;
-                                option.textContent = type.label;
-                                odTypeFilter.appendChild(option);
-                            });
-                        }
-                        directionGroup.style.display = 'none';
-                    } else {
-                        // 收费广场维度
-                        directionGroup.style.display = 'none';
-                        odTypeGroup.style.display = 'none';
+                    // 方向筛选器在所有维度都显示
+                    directionGroup.style.display = 'flex';
+                    const directionFilter = document.getElementById('direction-filter');
+                    directionFilter.innerHTML = '<option value="">全部方向</option>';
+                    
+                    if (options.directions) {
+                        options.directions.forEach(dir => {
+                            const option = document.createElement('option');
+                            option.value = dir.value;
+                            option.textContent = dir.label;
+                            directionFilter.appendChild(option);
+                        });
                     }
                 }
             } catch (error) {
@@ -1436,39 +1486,6 @@
             }
         }
 
-        // 切换高级筛选器显示
-        function toggleAdvancedFilters() {
-            const filtersPanel = document.getElementById('advanced-filters');
-            const toggleBtn = document.getElementById('toggle-filters-btn');
-            
-            if (filtersPanel.style.display === 'none') {
-                filtersPanel.style.display = 'block';
-                toggleBtn.textContent = '收起筛选';
-            } else {
-                filtersPanel.style.display = 'none';
-                toggleBtn.textContent = '高级筛选';
-            }
-        }
-
-        // 应用筛选
-        function applyFilters() {
-            // 清空当前实体选择
-            currentEntityId = null;
-            document.getElementById('entity-selector').value = '';
-            
-            // 重新加载实体列表
-            loadEntityList();
-        }
-
-        // 清除筛选
-        function clearFilters() {
-            document.getElementById('route-filter').value = '';
-            document.getElementById('direction-filter').value = '';
-            document.getElementById('od-type-filter').value = '';
-            
-            // 重新加载实体列表
-            applyFilters();
-        }
 
         // 显示加载状态
         function showLoadingState() {

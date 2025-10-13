@@ -1,13 +1,18 @@
 {
   "name": "homds",
-  "version": "0.6.0",
-  "description": "高速公路运营管理决策支持系统 - Phase 3A E2E Testing",
+  "version": "0.8.0",
+  "description": "高速公路运营管理决策支持系统 - E2E Testing Framework",
   "scripts": {
     "test": "playwright test",
     "test:ui": "playwright test --ui",
     "test:debug": "playwright test --debug",
     "test:report": "playwright show-report test-results/html-report",
     "test:install": "playwright install",
+    "test:trend": "playwright test tests/e2e/kpi-trend.spec.ts",
+    "test:trend:ui": "playwright test tests/e2e/kpi-trend.spec.ts --ui",
+    "test:trend:debug": "playwright test tests/e2e/kpi-trend.spec.ts --debug",
+    "test:trend:chromium": "playwright test tests/e2e/kpi-trend.spec.ts --project=chromium",
+    "test:screenshots": "playwright test tests/e2e/kpi-trend.spec.ts --project=chromium && echo 'Screenshots saved to tests/screenshots/'",
     "kpi:engine": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/powershell/run_v0.8.0_kpi_engine.ps1"
   },
   "devDependencies": {

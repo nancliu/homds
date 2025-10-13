@@ -357,9 +357,9 @@ def get_available_batches():
         cached = _cache_get(cache_key)
         if cached is not None:
             return jsonify(cached)
-        
+
         db = get_db()
-        
+
         # 获取所有批次
         batch_rows = db.execute_query(
             """
@@ -389,7 +389,7 @@ def get_available_batches():
         _cache_set(cache_key, response, ttl_seconds=300)
         
         return jsonify(response)
-        
+
     except Exception as e:
         logger.error(f"获取批次列表失败: {str(e)}")
         return jsonify({
@@ -678,7 +678,7 @@ def get_entities():
             limit = 1000
 
         db = get_db()
-        
+
         if dimension == 'gantry':
             # 查询门架实体列表（同时存在于静态表和KPI汇总表中的实体）
             entities_query = """
@@ -1152,7 +1152,7 @@ def get_kpi_trend():
         # 根据KPI名称选择对应的基线字段
         if kpi_name in ['mtt_mean', 'tt50', 'tt85', 'tt95']:
             baseline_query = """
-                SELECT 
+            SELECT 
                     mtt_baseline_mean,
                     mtt_baseline_std,
                     mtt_upper_threshold,
@@ -1197,12 +1197,12 @@ def get_kpi_trend():
                     speed_baseline_std,
                     speed_upper_threshold,
                     speed_lower_threshold,
-                    baseline_batch_count
-                FROM highway.historical_baseline
-                WHERE entity_id = %s 
-                    AND dimension = %s 
-                    AND pattern_type = %s
-            """
+                baseline_batch_count
+            FROM highway.historical_baseline
+            WHERE entity_id = %s 
+                AND dimension = %s 
+                AND pattern_type = %s
+        """
         
         baseline_result = db.execute_one(baseline_query, (entity_id, dimension, pattern_type))
         
@@ -1261,8 +1261,8 @@ def get_kpi_trend():
                     'baseline_std': float(baseline_result['speed_baseline_std']) if baseline_result['speed_baseline_std'] is not None else None,
                     'upper_threshold': float(baseline_result['speed_upper_threshold']) if baseline_result['speed_upper_threshold'] is not None else None,
                     'lower_threshold': float(baseline_result['speed_lower_threshold']) if baseline_result['speed_lower_threshold'] is not None else None,
-                    'batch_count': baseline_result['baseline_batch_count']
-                }
+                'batch_count': baseline_result['baseline_batch_count']
+            }
         
         return jsonify({
             'code': 0,

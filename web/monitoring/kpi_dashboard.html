@@ -205,6 +205,18 @@
                 gap: 10px;
                 text-align: center;
             }
+            .batch-selector {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 8px;
+            }
+            .batch-selector label {
+                margin-left: 0 !important;
+                font-weight: 500;
+            }
+            .batch-select {
+                width: 100%;
+            }
             .kpi-cards-grid {
                 grid-template-columns: 1fr;
             }
@@ -232,14 +244,28 @@
     <div class="info-bar">
         <div class="info-text">
             <span id="current-info">维度集合 + 批次 + 模式 + 口径说明（均值）</span>
-            </div>
+        </div>
         <div class="batch-selector">
-            <label for="comparison-batch">对比批次：</label>
+            <label for="dimension-filter">维度筛选：</label>
+            <select id="dimension-filter" class="batch-select">
+                <option value="">全部维度</option>
+                <option value="gantry">门架</option>
+                <option value="tollsquare_on">收费广场入口</option>
+                <option value="tollsquare_off">收费广场出口</option>
+                <option value="od">OD对</option>
+            </select>
+
+            <label for="kpi-filter" style="margin-left: 15px;">KPI筛选：</label>
+            <select id="kpi-filter" class="batch-select">
+                <option value="">全部KPI</option>
+            </select>
+
+            <label for="comparison-batch" style="margin-left: 15px;">对比批次：</label>
             <select id="comparison-batch" class="batch-select">
                 <option value="">选择对比批次</option>
-                </select>
-            </div>
-            </div>
+            </select>
+        </div>
+    </div>
 
     <!-- KPI卡片网格 -->
     <div id="kpi-cards-container" class="kpi-cards-grid">
@@ -251,16 +277,71 @@
         const params = new URLSearchParams(window.location.search);
         const API_BASE = params.get('apiBase') || 'http://127.0.0.1:5000';
 
+        // 初始化 API 客户端
+        const apiClient = new APIClient(API_BASE + '/api');
+
         // 全局状态
         let currentPattern = 'workday';
         let currentOverviewData = null;
         let comparisonBatchId = null;
         let comparisonData = null;
+        let currentDimensionFilter = '';
+        let currentKpiFilter = '';
+
+        // KPI指标适配关系表（基于数据库实际数据 - 验证批次: 20250922_20250928）
+        // 参考文档: docs/KPI_APPLICABILITY_MATRIX.md
+        const KPI_APPLICABILITY = {
+            'gantry': {
+                // 速度类（4个，覆盖率90%+）
+                'speed_mean': '平均速度',
+                'speed_std': '速度标准差',
+                'free_flow_speed': '自由流速度',
+                'speed_volatility_index': '速度波动指数',
+                // 流量类（3个，覆盖率100%）
+                'flow_mean': '平均流量',
+                'flow_p85': '流量P85',
+                'flow_p95': '流量P95',
+                // 容量类（2个，覆盖率100%）
+                'capacity_utilization': '容量利用率',
+                'congestion_hours': '拥堵时长'
+            },
+            'tollsquare_on': {
+                // 流量类（3个，覆盖率100%）
+                'flow_mean': '平均流量',
+                'flow_p85': '流量P85',
+                'flow_p95': '流量P95',
+                // 容量类（1个，覆盖率100%）
+                'capacity_utilization': '容量利用率'
+            },
+            'tollsquare_off': {
+                // 流量类（3个，覆盖率100%）
+                'flow_mean': '平均流量',
+                'flow_p85': '流量P85',
+                'flow_p95': '流量P95',
+                // 容量类（1个，覆盖率100%）
+                'capacity_utilization': '容量利用率'
+            },
+            'od': {
+                // 时间类（5个，覆盖率100%）
+                'mtt_mean': '平均行程时间',
+                'mtt_std': '行程时间标准差',
+                'tt50': 'TT50',
+                'tt85': 'TT85',
+                'tt95': 'TT95',
+                // 流量类（3个，覆盖率100%）
+                'flow_mean': '平均流量',
+                'flow_p85': '流量P85',
+                'flow_p95': '流量P95',
+                // 容量类（1个，覆盖率100%）
+                'capacity_utilization': '容量利用率'
+            }
+        };
 
         // 页面加载完成后初始化
         document.addEventListener('DOMContentLoaded', function() {
             initializePatternToggle();
             initializeBatchSelector();
+            initializeFilters();
             loadOverviewData();
         });
 
@@ -279,6 +360,60 @@
                     loadOverviewData();
                 });
             });
+        }
+
+        // 初始化筛选器
+        function initializeFilters() {
+            const dimensionFilter = document.getElementById('dimension-filter');
+            const kpiFilter = document.getElementById('kpi-filter');
+
+            // 维度筛选器变化时，更新KPI筛选器选项
+            dimensionFilter.addEventListener('change', function() {
+                currentDimensionFilter = this.value;
+                updateKPIFilter();
+                renderKPICards();
+            });
+
+            // KPI筛选器变化时，重新渲染卡片
+            kpiFilter.addEventListener('change', function() {
+                currentKpiFilter = this.value;
+                renderKPICards();
+            });
+
+            // 初始化KPI筛选器
+            updateKPIFilter();
+        }
+
+        // 更新KPI筛选器选项（根据维度适配性）
+        function updateKPIFilter() {
+            const kpiFilter = document.getElementById('kpi-filter');
+            kpiFilter.innerHTML = '<option value="">全部KPI</option>';
+
+            let availableKPIs = {};
+
+            if (currentDimensionFilter) {
+                // 单一维度筛选：只显示该维度适用的KPI
+                availableKPIs = KPI_APPLICABILITY[currentDimensionFilter] || {};
+            } else {
+                // 全部维度：显示所有KPI（合并所有维度的KPI）
+                Object.values(KPI_APPLICABILITY).forEach(dimKPIs => {
+                    Object.assign(availableKPIs, dimKPIs);
+                });
+            }
+
+            // 按KPI名称排序并添加选项
+            Object.entries(availableKPIs)
+                .sort((a, b) => a[1].localeCompare(b[1], 'zh-CN'))
+                .forEach(([kpiName, kpiLabel]) => {
+                    const option = document.createElement('option');
+                    option.value = kpiName;
+                    option.textContent = kpiLabel;
+                    kpiFilter.appendChild(option);
+                });
+
+            // 重置KPI筛选
+            currentKpiFilter = '';
+            kpiFilter.value = '';
         }
 
         // 初始化批次选择器
@@ -440,9 +575,21 @@
 
             container.innerHTML = '';
 
-            currentOverviewData.forEach(dimensionData => {
+            // 应用维度筛选
+            const filteredData = currentDimensionFilter
+                ? currentOverviewData.filter(d => d.dimension === currentDimensionFilter)
+                : currentOverviewData;
+
+            if (filteredData.length === 0) {
+                container.innerHTML = '<div class="error">没有符合筛选条件的数据</div>';
+                return;
+            }
+
+            filteredData.forEach(dimensionData => {
                 const card = createDimensionCard(dimensionData);
-                container.appendChild(card);
+                if (card) {
+                    container.appendChild(card);
+                }
             });
         }
 
@@ -529,11 +676,14 @@
             };
             
             const dimensionMetrics = applicability[currentData.dimension] || {};
-            
+
             Object.entries(dimensionMetrics).forEach(([key, config]) => {
+                // 应用KPI筛选：如果设置了KPI筛选，只显示匹配的KPI
+                if (currentKpiFilter && key !== currentKpiFilter) return;
+
                 const currentValue = currentData[key];
                 if (currentValue === null || currentValue === undefined) return;
-                
+
                 const formattedValue = config.format(currentValue);
                 if (formattedValue === null) return;
                 

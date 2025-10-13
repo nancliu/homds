@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>布局修复测试</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+        }
+        
+        /* 顶部信息条 */
+        .top-info-bar {
+            height: 60px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .top-info-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex: 1;
+            min-width: 0;
+        }
+        
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .info-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+        
+        .info-value {
+            font-weight: 600;
+        }
+        
+        .filter-select, .entity-selector {
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.9em;
+            min-width: 120px;
+        }
+        
+        .filter-select option, .entity-selector option {
+            background: #333;
+            color: white;
+        }
+        
+        .entity-selector {
+            min-width: 200px;
+            max-width: 280px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex-shrink: 1;
+        }
+        
+        .entity-selector option {
+            white-space: normal;
+            padding: 5px;
+        }
+        
+        .top-info-right {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-shrink: 0;
+            min-width: 300px;
+        }
+        
+        .toggle-filters-btn {
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8em;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        
+        .back-btn {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 6px;
+            text-decoration: none;
+            transition: background 0.3s;
+            font-size: 0.9em;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 1200px) {
+            .top-info-bar {
+                flex-direction: column;
+                height: auto;
+                padding: 10px 20px;
+            }
+            
+            .top-info-left {
+                width: 100%;
+                margin-bottom: 10px;
+            }
+            
+            .top-info-right {
+                width: 100%;
+                min-width: auto;
+                justify-content: space-between;
+            }
+            
+            .entity-selector {
+                max-width: 250px;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .top-info-left {
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            
+            .entity-selector {
+                max-width: 200px;
+            }
+        }
+        
+        .test-content {
+            padding: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .test-title {
+            font-size: 1.2em;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #333;
+        }
+        
+        .test-description {
+            color: #666;
+            margin-bottom: 15px;
+        }
+        
+        .status {
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+        
+        .status.fixed {
+            background: #e8f5e8;
+            color: #2e7d32;
+        }
+        
+        .status.testing {
+            background: #fff3e0;
+            color: #f57c00;
+        }
+    </style>
+</head>
+<body>
+    <!-- 顶部信息条 -->
+    <div class="top-info-bar">
+        <div class="top-info-left">
+            <div class="info-item">
+                <span class="info-label">维度：</span>
+                <select class="filter-select">
+                    <option value="gantry">门架</option>
+                    <option value="tollsquare_on">收费广场入口</option>
+                    <option value="tollsquare_off">收费广场出口</option>
+                    <option value="od">OD对</option>
+                </select>
+            </div>
+            <div class="info-item">
+                <span class="info-label">模式：</span>
+                <select class="filter-select">
+                    <option value="workday">工作日</option>
+                    <option value="weekend">周末</option>
+                    <option value="holiday_free">节假日免费</option>
+                    <option value="holiday_nofree">节假日收费</option>
+                </select>
+            </div>
+            <div class="info-item">
+                <span class="info-label">KPI：</span>
+                <select class="filter-select">
+                    <option value="speed_mean">平均速度</option>
+                    <option value="flow_mean">平均流量</option>
+                    <option value="mtt_mean">平均行程时间</option>
+                    <option value="capacity_utilization">容量利用率</option>
+                    <option value="congestion_hours">拥堵时长</option>
+                </select>
+            </div>
+            <div class="info-item">
+                <span class="info-label">实体：</span>
+                <select class="entity-selector">
+                    <option value="">选择实体...</option>
+                    <option value="G000551044001420010">G000551044001420010 - 成绵白鹤林枢纽-成绵新都站门架</option>
+                    <option value="G000551001000110010">G000551001000110010 - 成绵白鹤林枢纽-成绵新都站门架-超长文本测试</option>
+                </select>
+            </div>
+        </div>
+        <div class="top-info-right">
+            <div class="info-item">
+                <span class="info-label">当前批次：</span>
+                <span class="info-value">20250915_20250921</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">更新：</span>
+                <span class="info-value">2025/10/12 13:31:45</span>
+            </div>
+            <button class="toggle-filters-btn">收起筛选</button>
+            <a href="#" class="back-btn">← 返回总览</a>
+        </div>
+    </div>
+
+    <div class="test-content">
+        <div class="test-section">
+            <div class="test-title">🔧 布局修复测试</div>
+            <div class="test-description">
+                测试高级筛选控件选择后显示是否正常，特别是实体选择器的长文本处理。
+            </div>
+            <div class="status fixed">✅ 修复完成</div>
+        </div>
+        
+        <div class="test-section">
+            <div class="test-title">📋 修复内容</div>
+            <div class="test-description">
+                <ul style="margin-left: 20px; color: #666;">
+                    <li>设置实体选择器最大宽度为280px，防止内容溢出</li>
+                    <li>添加文本溢出处理（ellipsis）</li>
+                    <li>调整左右布局比例，确保右侧信息不被挤压</li>
+                    <li>添加响应式设计，支持不同屏幕尺寸</li>
+                    <li>优化选项显示，支持多行文本</li>
+                </ul>
+            </div>
+        </div>
+        
+        <div class="test-section">
+            <div class="test-title">🎯 测试步骤</div>
+            <div class="test-description">
+                <ol style="margin-left: 20px; color: #666;">
+                    <li>选择"实体"下拉框中的长文本选项</li>
+                    <li>观察文本是否被正确截断并显示省略号</li>
+                    <li>检查右侧"当前批次"等信息是否正常显示</li>
+                    <li>调整浏览器窗口大小，测试响应式效果</li>
+                    <li>验证在不同屏幕尺寸下的显示效果</li>
+                </ol>
+            </div>
+        </div>
+        
+        <div class="test-section">
+            <div class="test-title">🔗 相关链接</div>
+            <div class="test-description">
+                <p style="color: #666;">
+                    <a href="http://localhost:8080/monitoring/kpi_trend.html" target="_blank" style="color: #667eea; text-decoration: none;">
+                        → 访问修复后的KPI趋势分析页面
+                    </a>
+                </p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

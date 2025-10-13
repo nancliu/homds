@@ -6,19 +6,28 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 HOMDS（高速公路运营管理决策支持系统）是基于 PostgreSQL/PostGIS 构建的多维度高速公路评估系统。系统使用真实收费站流量数据，在四个维度进行分析：门架层、路段层、路线层、示范段层。
 
-**当前版本**: v0.7.0 (重构中)
+**当前版本**: v0.8.0 (已完成)
 
 ## 核心架构
 
-### 数据流 (v0.7.0)
+### 数据流 (v0.8.0)
 ```
 真实收费站流量数据 (zngs schema)
-  ↓
-门架流量聚合 → 多维度基准计算
-  ↓ (hourly/daily/weekly时间粒度)
-基准库 (P50/P85/P95 分位数统计)
-  ↓ (4个维度：门架/路段/路线/示范段)
-状态监测 → 异常检测 → 优化建议
+  ↓ [DWD层]
+门架流量数据 (dwd.dwd_flow_gantry_weekly) - 5分钟粒度，7.2M+记录
+  ↓ [Baseline层聚合]
+基准流量库 (baseline schema) - 按模式类型聚合（P50/P85/P95分位数）
+  ├── baseflow_pattern_gantry - 门架基准（246门架×4模式）
+  ├── baseflow_pattern_od - OD基准（Top-3000 OD对）
+  └── baseflow_pattern_tollsquare_on/off - 收费广场基准
+  ↓ [Highway层分析]
+批次分析系统 (highway schema) - 16批次历史数据
+  ├── 批次质量分析 (batch_quality_summary) - 数据完整性评估
+  ├── 批次趋势分析 (batch_trends) - 时序变化监测
+  ├── 批次KPI汇总 (batch_kpi_summary) - 多维度KPI指标
+  └── 异常检测 (anomaly_summary) - 异常识别与预警
+  ↓ [前端展示层]
+交互式Web系统 - 10个专题页面，实时API驱动
 ```
 
 ### 数据库架构
@@ -26,11 +35,14 @@ HOMDS（高速公路运营管理决策支持系统）是基于 PostgreSQL/PostGI
   - `dwd.dwd_flow_gantry_weekly` - 按周分区的门架流量数据（5分钟粒度，700k+记录）
   - 包含速度数据：avg_speed字段（仅G4202路线有数据）
 
-- **baseline schema**: 基准聚合层
-  - `baseline.baseflow_pattern_gantry` - 门架基准流量（按pattern聚合）
-  - `baseline.baseflow_pattern_od` - OD基准流量
-  - `baseline.baseflow_pattern_tollsquare_on/off` - 收费广场基准
-  - ⚠️ **当前不含速度字段** - 待数据团队补充
+- **baseline schema**: 基准聚合层（只读；由数据团队维护）
+  - `baseline.baseflow_pattern_gantry` - 门架基准流量（180,934条记录，98.23%速度覆盖率）
+    - 字段：flow_p50/p85/p95, avg_speed, speed_p50/p85, free_flow_speed
+    - 模式：workday/weekend/holiday_free/holiday_nofree
+    - 时间粒度：hour_of_day (0-23)
+  - `baseline.baseflow_pattern_od` - OD基准流量（Top-3000 OD对，95.7%总流量覆盖）
+  - `baseline.baseflow_pattern_tollsquare_on/off` - 收费广场基准（14个收费站）
+  - ✅ **速度数据已完整** - v0.7.5修复完成，7个速度字段可用
 
 - **zngs schema**: 真实收费站流量数据（只读；受保护）
   - `zngs.tollgate_entry_traffic` - 收费站入口流量（5分钟粒度）
@@ -44,24 +56,42 @@ HOMDS（高速公路运营管理决策支持系统）是基于 PostgreSQL/PostGI
   - `dim.dim_demonstration` - 示范段维度表
   - `dim.sim_network_edges` - 仿真路网边缘（含车道数）
 
-- **highway schema**: 分析工作区（v0.7.0 重构中）
-  - 基准表：baseline_gantry_hourly, baseline_section_hourly, baseline_route_hourly, baseline_demonstration_hourly
-  - 批次表：batch_comparison, batch_metrics
-  - 异常表：anomaly_summary, anomaly_details
-  - ⚠️ **速度字段 (avg_speed/free_flow_speed)**: 字段存在但数据为NULL，待数据团队从baseline层补充
+- **highway schema**: 分析工作区（v0.8.0 已完成）
+  - **批次历史分析表** (16批次，2025-W24至2025-W39)：
+    - `batch_quality_summary` - 批次数据质量评估（16×4维度）
+    - `batch_trends` - 批次趋势分析（流量/速度/距离/时间变化）
+    - `batch_kpi_summary` - 批次KPI汇总（多维度KPI指标）
+    - `batch_analysis_gantry/od/tollsquare_*` - 分维度批次分析
+  - **历史基准表**：
+    - `historical_baseline` - 历史批次基准快照（支持批次对比）
+  - **辅助表**：
+    - `od_route_distance` - OD路径距离表（Top-3000，混合SUMO+时间反推）
+    - `entity_distance` - 实体距离表（门架/收费站间距）
+    - `route_code_mapping` - 路线编码映射
+  - **KPI分析表**：
+    - `weekly_pattern_kpi` - 周模式KPI（工作日/周末/节假日）
+    - `kpi_trend_alert` - KPI趋势预警
+    - `truck_impact_analysis` - 货车影响分析
+  - ✅ **速度数据完整可用** - 所有速度KPI已可计算
 
-### 多维度评估框架 (v0.7.0)
+### 多维度评估框架 (v0.8.0)
 
-**时间维度**：
-1. **小时级** (hourly)：24小时模式，日内变化分析
-2. **日级** (daily)：工作日/周末/节假日模式识别
-3. **周级** (weekly)：季节性趋势分析
+**分析维度**：
+1. **门架维度 (Gantry)**：246个门架单点流量分析（baseline层覆盖）
+2. **OD维度 (OD)**：Top-3000 OD对出行分析（95.7%流量覆盖）
+3. **收费广场维度 (TollSquare)**：14个收费站进出口流量分析
+4. **路线维度 (Route)**：8条路线整体运行状态（dim.dim_route）
 
-**空间维度**：
-1. **门架层 (Gantry)**：228个门架单点流量分析（100%覆盖）
-2. **路段层 (Section)**：相邻门架间路段性能评估
-3. **路线层 (Route)**：8条路线整体运行状态
-4. **示范段层 (Demonstration)**：重点示范路段深度分析
+**时间模式**：
+1. **工作日** (workday)：常态化工作日流量模式
+2. **周末** (weekend)：周末出行模式
+3. **节假日免费** (holiday_free)：春节/国庆等免费通行期间
+4. **节假日收费** (holiday_nofree)：元旦/清明/端午等假期
+
+**时间粒度**：
+1. **小时级** (hour_of_day)：24小时模式，日内变化分析（0-23）
+2. **批次级** (batch)：周批次时序分析（16批次历史数据）
+3. **趋势级** (trend)：跨批次变化趋势监测
 
 ## 开发命令
 
@@ -81,26 +111,46 @@ psql -P pager=off -f sql/data_desc/sim_network_counts.sql
 # 输出：output/reports/data_desc/sim_network_counts.csv
 ```
 
-### 运行分析流程
+### 运行Flask API服务
 
-**v0.7.0 状态**：重构进行中，从仿真网络拓扑转向真实门架数据驱动。
+**v0.8.0 状态**：后端API系统已完成，支持10个专题页面的数据查询。
 
-**已完成阶段**：
-- Phase 2A: 多尺度基准建立（Edge/Node/Facility/Network 4层级 - v0.6.0已完成）
-- Phase 2B: 收费广场基准导入（14批次 - v0.6.0已完成）
-- Phase 2C: OD基准建立（Top-500热点OD - v0.6.0已完成）
-- Phase 3A: 批次对比与异常检测（550k+对比记录 - v0.6.0已完成）
+```bash
+# 启动开发服务器（支持热重载）
+python api/app.py
 
-**重构中（v0.7.0）**：
-- Phase 3B: 多维度架构重构（门架/路段/路线/示范段4维度）
-- Phase 3B: 数据库架构调整（废弃Edge/Node/Facility，新增4维度表）
-- Phase 3B: 前端7页面开发（门架/路段/路线/示范段/路网/批次历程）
+# 或使用 Uvicorn（生产环境推荐）
+uvicorn api.asgi:app --host 0.0.0.0 --port 5000 --reload
 
-详见：[sql/01_schema/README.md](sql/01_schema/README.md)、[docs/TODO-v0.7.0.md](docs/TODO-v0.7.0.md)
+# 查看API端点
+# http://localhost:5000/api/kpi/dashboard
+# http://localhost:5000/api/kpi/trend
+# http://localhost:5000/api/kpi/batches
+# http://localhost:5000/api/trend/multi_dimension
+```
+
+**API端点清单**：
+- `/api/kpi/dashboard` - KPI总览（支持4维度×4模式）
+- `/api/kpi/trend` - KPI趋势分析（16批次历史数据）
+- `/api/kpi/batches` - 可用批次列表
+- `/api/kpi/comparison` - 批次对比分析
+- `/api/trend/multi_dimension` - 多维度趋势
+- `/api/trend/weekly_pattern` - 周模式分析
+- `/api/overview/quality` - 数据质量总览
+- `/api/risk/assessment` - 风险评估
+- `/api/recommendations/optimize` - 优化建议
+
+**环境配置**：
+- 数据库连接：环境变量 `DATABASE_URL` 或 `.env` 文件
+- 默认端口：5000
+- CORS已启用：支持前端跨域请求
+
+详见：[docs/API集成完成报告.md](docs/API集成完成报告.md)、[docs/环境变量配置说明.md](docs/环境变量配置说明.md)
 
 **历史归档**：
 - v0.5.0：`sql/01_schema/deprecated_v0.5.0/`
-- v0.6.0：`sql/01_schema/deprecated_edge_node_v0.6.0/` (重构后归档)
+- v0.6.0：`sql/01_schema/deprecated_edge_node_v0.6.0/`, `docs/05-执行记录/archived_v0.5.0_v0.6.0/`
+- v0.7.0中间版本：`docs/05-执行记录/archived_v0.7.0_intermediate/`
 
 ### Python 环境
 
@@ -113,74 +163,131 @@ conda activate homds
 pip install -r requirements.txt
 ```
 
-依赖：pandas, geopandas, pyproj, shapely, psycopg2-binary, tomli
+依赖：pandas, geopandas, pyproj, shapely, psycopg2-binary, tomli, flask, flask-cors
 
-### 查看结果
+### 前端系统访问
 
-**v0.7.0 前端系统**（开发中）：
-```
-web/index.html                        # 主入口导航
-web/monitoring/                       # 多维度监测系统
-web/baseline/batch_history.html      # 批次历程
+**v0.8.0 前端系统**（已完成）：
+```bash
+# 方式1：使用http-server（推荐）
+npx http-server web/ -p 8080 -c-1
+
+# 方式2：使用Python内置服务器
+python -m http.server 8080 -d web/
+
+# 访问主入口
+# http://localhost:8080/monitoring/index.html
 ```
 
-**v0.6.0 历史版本**：
+**10个专题页面**：
 ```
-web/g4202/                            # G4202专项分析
-web/archive/                          # 历史归档
+web/monitoring/
+├── index.html                 # 系统导航总入口
+├── kpi_dashboard.html         # KPI总览（4维度×4模式×24小时）
+├── kpi_trend.html             # KPI趋势分析（16批次历史）
+├── kpi_comparison.html        # 批次对比分析
+├── weekly_pattern.html        # 周模式分析
+├── driver_analysis.html       # 驱动因素分析
+├── data_quality.html          # 数据质量监测
+├── risk_assessment.html       # 风险评估
+└── api_test.html              # API调试工具
+    api_test_real.html         # 真实数据测试
+
+web/js/
+├── api-client.js              # API客户端封装
+├── chart-utils.js             # Chart.js图表工具
+└── shared/                    # 共享组件
+    ├── filter-panel.js        # 统一筛选器
+    └── batch-selector.js      # 批次选择器
 ```
 
-功能特性（v0.7.0规划）：
-- 四维度视图（门架/路段/路线/示范段）
-- 交互式批次对比图表
-- 异常检测可视化展示
+**功能特性**：
+- ✅ 四维度视图（门架/OD/收费广场/路线）
+- ✅ 交互式批次对比图表（16批次可选）
+- ✅ 实时KPI趋势监测（8类KPI指标）
+- ✅ 统一筛选器（维度/模式/批次/时间）
+- ✅ 响应式设计（支持移动端）
+
+**技术栈**：
+- Bootstrap 5.3 - UI框架
+- Chart.js 3.9.1 - 图表库
+- Font Awesome 6.4 - 图标库
+- 原生JavaScript - 无框架依赖
 
 ## 目录结构
 
 ```
 sql/
-├── 00_baseline/          # 基线检查和只读视图
-├── 01_schema/            # Highway Schema 创建脚本（02-14编号，详见README.md）
+├── 01_schema/            # Highway Schema 创建脚本（详见README.md）
 │   ├── README.md         # 脚本执行顺序说明
-│   ├── 02-05_*.sql      # Phase 2A: 多尺度基准建立
-│   ├── 06-08_*.sql      # Phase 2B: 收费广场基准
-│   ├── 09-10_*.sql      # Phase 2C: OD基准
-│   ├── 11-14_*.sql      # Phase 3A: 批次对比与异常检测
-│   └── deprecated_v0.5.0/ # 已归档的旧版脚本（8个01_create_*.sql）
-├── 02_mapping/           # 数据映射（stage4 到 highway）
-├── 03_analysis/          # 分析脚本（节点/设施/路网）
-├── 04_exports/           # 导出工具
-├── 99_maintenance/       # 维护脚本
-└── data_desc/            # 数据描述统计
+│   ├── 02_create_route_code_mapping.sql          # 路线编码映射
+│   ├── 06-08_*.sql                               # 收费广场基准导入
+│   ├── 10-14_*.sql                               # OD基准与批次分析
+│   ├── 15-20_*.sql                               # v0.7.0新增：车道归一化、KPI表、OD距离v2
+│   ├── deprecated_v0.5.0/                        # v0.5.0归档
+│   ├── deprecated_edge_node_v0.6.0/              # Edge/Node/Facility废弃脚本
+│   └── deprecated_phase2c_v0.6.0/                # OD基准v1归档
+├── speed_data_upgrade/   # v0.7.5速度数据升级方案（已完成）
+│   ├── QUICKSTART.md     # 快速执行指南
+│   └── 15-17c_*.sql      # 三步修复脚本
+├── batch_analysis/       # v0.8.0批次分析系统（已完成）
+│   ├── 20-26_*.sql       # 批次质量、趋势、KPI分析
+│   └── README.md         # 批次分析说明
+├── data_desc/            # 数据描述统计
+└── 99_maintenance/       # 维护脚本
 
-web/
-├── index.html            # 主入口（v0.7.0重构中）
-├── monitoring/           # 多维度监测系统（v0.7.0开发中）
-├── baseline/             # 批次历程页面（v0.7.0开发中）
-├── g4202/                # G4202专项分析（v0.6.0稳定版）
-└── archive/              # 历史版本归档（v0.5.0）
+api/                      # Flask后端API（v0.8.0）
+├── app.py                # Flask应用主入口
+├── asgi.py               # ASGI适配器（Uvicorn）
+├── config.py             # 配置管理
+├── database.py           # 数据库连接池
+└── routes/               # API路由模块
+    ├── kpi.py            # KPI分析API
+    ├── trend.py          # 趋势分析API
+    ├── overview.py       # 数据质量总览
+    ├── risk.py           # 风险评估
+    └── recommendations.py # 优化建议
 
-scripts/
-├── powershell/           # PowerShell 自动化脚本
-├── python/               # Python 工具
-└── sql_runner/           # SQL 执行助手
+web/                      # 前端系统（v0.8.0）
+├── monitoring/           # 10个专题页面
+│   ├── index.html        # 系统导航总入口
+│   ├── kpi_dashboard.html      # KPI总览
+│   ├── kpi_trend.html          # KPI趋势
+│   └── ...               # 其他8个页面
+├── js/                   # JavaScript模块
+│   ├── api-client.js     # API客户端
+│   ├── chart-utils.js    # 图表工具
+│   └── shared/           # 共享组件
+└── css/                  # 样式文件
 
-output/
-└── reports/
-    ├── archived_v0.5.0/  # 已归档的旧版HTML仪表板
-    └── data_desc/        # data_desc 脚本的 CSV 输出
+tests/                    # 自动化测试（v0.8.0新增）
+├── test_api_endpoints.py          # API端点测试
+├── test_frontend_functionality.py # 前端功能测试
+└── test_batch_selector_detailed.py # 批次选择器测试
 
 docs/
-├── 05-执行记录/          # 执行记录与历程
-├── data_meta_desc/       # 数据元数据文档
-└── ...                   # 其他文档
+├── 01-项目方案/          # 架构设计方案
+│   ├── v0.8.0升级方案-历史批次KPI分析与趋势监测系统.md
+│   ├── 趋势分析页面设计方案.md
+│   └── 功能页面设计方案.md
+├── 02-数据说明/          # 数据文档
+│   ├── baseline_schema基准流量数据说明.md
+│   ├── highway_schema数据说明.md
+│   └── DWD_四表结构说明.md
+├── 05-执行记录/          # 开发历程记录
+│   ├── v0.8.0升级完成报告-20251007.md
+│   ├── KPI对比批次功能增强完成报告-20251010.md
+│   ├── archived_v0.5.0_v0.6.0/    # v0.5.0/v0.6.0归档
+│   └── archived_v0.7.0_intermediate/ # v0.7.0中间版本归档
+├── OD数据分析指南.md     # OD路径计算完整手册
+├── 批次历程分析系统使用说明.md
+└── API集成完成报告.md
 
-src/
-├── highway/              # 高速公路分析模块
-│   ├── metrics/
-│   ├── recommend/
-│   └── risk/
-└── utils/                # 共享工具
+scripts/
+├── python/               # Python工具脚本
+│   ├── batch_calculate_sumo_routes.py  # SUMO路径批量计算
+│   └── ...
+└── powershell/           # PowerShell自动化脚本
 ```
 
 ## 数据质量说明
@@ -248,91 +355,147 @@ Highway层 (highway.baseline_gantry_hourly)
 - dim.network_facilities
 - dim.network_multilevel_nodes
 
-## 关键分析函数
+## 关键查询示例 (v0.8.0)
 
-### v0.7.0 - 多维度基准聚合（开发中）
+### 基准数据查询
 ```sql
--- 门架层基准（228个门架）
-SELECT * FROM highway.baseline_gantry_hourly LIMIT 5;
+-- 查询门架基准（工作日模式）
+SELECT
+    gantry_id, hour_of_day,
+    flow_p50, flow_p85, flow_p95,
+    avg_speed, speed_p50, speed_p85, free_flow_speed
+FROM baseline.baseflow_pattern_gantry
+WHERE pattern_type = 'workday'
+  AND gantry_id = 'G000551001000110010'
+ORDER BY hour_of_day;
 
--- 路段层基准
-SELECT * FROM highway.baseline_section_hourly LIMIT 5;
+-- 查询OD基准（Top-3000热点OD）
+SELECT
+    origin_gantry_id, destination_gantry_id,
+    hour_of_day, pattern_type,
+    flow_p50, avg_duration, distance_km
+FROM baseline.baseflow_pattern_od
+WHERE origin_gantry_id = 'G000551001000110010'
+  AND destination_gantry_id = 'G000551005001520010'
+ORDER BY hour_of_day;
 
--- 路线层基准（8条路线）
-SELECT * FROM highway.baseline_route_hourly LIMIT 5;
-
--- 示范段层基准
-SELECT * FROM highway.baseline_demonstration_hourly LIMIT 5;
+-- 查询收费广场基准
+SELECT
+    tollsquare_code, hour_of_day,
+    flow_p50, flow_p85, flow_p95
+FROM baseline.baseflow_pattern_tollsquare_on
+WHERE tollsquare_code = 'G4202-YLKS'
+  AND pattern_type = 'workday';
 ```
 
-### v0.6.0 - Phase 2A基准聚合（已废弃）
+### 批次分析查询
 ```sql
--- 以下表将在v0.7.0重构后废弃
--- Edge层：highway.baseline_edge_hourly
--- Node层：highway.baseline_node_hourly
--- Facility层：highway.baseline_facility_hourly
--- Network层：highway.baseline_network_hourly
+-- 查询批次质量汇总（16批次）
+SELECT
+    batch_id, dimension,
+    total_records, valid_records, data_quality_score,
+    avg_flow, avg_speed, avg_distance
+FROM highway.batch_quality_summary
+WHERE dimension = 'gantry'
+ORDER BY batch_id DESC;
+
+-- 查询批次趋势（流量/速度变化）
+SELECT
+    batch_id, dimension,
+    avg_flow_p50, flow_trend,
+    avg_speed, speed_trend,
+    anomaly_count
+FROM highway.batch_trends
+WHERE dimension = 'od'
+ORDER BY batch_id;
+
+-- 查询批次KPI汇总
+SELECT
+    batch_id, dimension, pattern_type,
+    kpi_type, kpi_value,
+    comparison_status, trend_direction
+FROM highway.batch_kpi_summary
+WHERE dimension = 'gantry'
+  AND kpi_type = 'MTT'
+ORDER BY batch_id DESC;
 ```
 
-### Phase 2B - 收费广场基准导入
+### OD路径距离查询（v0.7.0新增）
 ```sql
--- 导入单批次收费广场基准（参见 sql/01_schema/07_create_tollsquare_import_function.sql）
-SELECT highway.import_tollsquare_baseline('20240608', '20240614');
+-- 查询Top-3000 OD对距离（混合策略）
+SELECT
+    origin_gantry_id, destination_gantry_id,
+    distance_km, distance_source,
+    sumo_distance_km, time_based_distance_km
+FROM highway.od_route_distance
+WHERE distance_source = 'sumo'  -- 88.6%使用SUMO精确距离
+ORDER BY distance_km DESC
+LIMIT 10;
 
--- 批量导入14批次（参见 sql/01_schema/08_create_multi_batch_import_function.sql）
-SELECT highway.import_baseline_batch();
-```
-
-### Phase 2C - OD基准建立
-```sql
--- 导入OD基准（Top-500热点OD）（参见 sql/01_schema/10_create_od_import_function_optimized.sql）
-SELECT highway.import_od_baseline('20240608', '20240614');
-
--- 查询OD基准
-SELECT * FROM highway.baseline_od_hourly
-WHERE od_pair_id = 'G42020001_G42020054'
+-- 使用视图查询OD完整信息
+SELECT * FROM highway.v_od_analysis_full
+WHERE origin_gantry_id = 'G000551001000110010'
 LIMIT 5;
 ```
 
-### Phase 3A - 批次对比与异常检测
+### 历史基准快照查询
 ```sql
--- 批量对比处理（参见 sql/01_schema/14_create_batch_processing_functions.sql）
-SELECT highway.process_batch_comparison(
-    reference_batch := '20240608',
-    comparison_batch := '20240922'
-);
-
--- 计算异常汇总
-SELECT highway.calculate_anomaly_summary('20240922');
-
--- 查询异常单元
-SELECT * FROM highway.anomaly_summary
-WHERE anomaly_level >= 2
-ORDER BY anomaly_percentage DESC
-LIMIT 10;
+-- 查询历史批次基准数据
+SELECT
+    batch_id, dimension, entity_id,
+    pattern_type, hour_of_day,
+    flow_p50, avg_speed, free_flow_speed
+FROM highway.historical_baseline
+WHERE dimension = 'gantry'
+  AND entity_id = 'G000551001000110010'
+  AND batch_id = '20250915_20250921'
+ORDER BY hour_of_day;
 ```
 
-**注意**：v0.5.0 的旧函数已全部废弃，详见 `sql/01_schema/deprecated_v0.5.0/`
+**废弃函数**：v0.5.0和v0.6.0的聚合函数已全部废弃，详见归档文件夹
 
-## 关键指标 (v0.6.0)
+## 关键指标 (v0.8.0)
 
-### 基准指标
-- **flow_p50**: 流量中位数（veh/15min）
-- **flow_p85**: 流量85分位（接近峰值）
-- **flow_p95**: 流量95分位（极端峰值）
-- **estimated_capacity**: 估算容量（P95反推法）
-- **free_flow_speed**: 自由流速度（km/h）
+### 基准指标（Baseline层）
+- **flow_p50/p85/p95**: 流量分位数（veh/5min）- 中位/接近峰值/极端峰值
+- **avg_speed**: 平均速度（km/h）
+- **speed_p50/p85**: 速度分位数（km/h）
+- **free_flow_speed**: 自由流速度（km/h）- P85速度
+- **avg_duration**: 平均行程时间（秒）- 仅OD维度
+- **distance_km**: 路径距离（km）- 仅OD维度
 
-### 状态监测指标
-- **deviation_level**: 偏离等级（normal/high/very_high/low/very_low）
-- **z_score**: Z分数（标准差倍数）
-- **pattern_type**: 模式类型（workday/weekend/holiday_free/holiday_nofree）
-- **is_peak_hour**: 是否高峰时段
+### KPI指标（v0.8.0新增）
+**流量类KPI**（适用：门架/OD/收费广场）：
+- **Flow_P50/P85/P95**: 流量分位数（veh/5min）
+- **Flow_CV**: 流量变异系数（CV = σ/μ）
+- **Capacity**: 估算容量（基于P95反推）
 
-### 异常检测阈值
-- Z-score > 2.0：高异常 (very_high/very_low)
-- Z-score > 1.5：异常 (high/low)
-- |Z-score| ≤ 1.5：正常 (normal)
+**速度类KPI**（适用：门架）：
+- **Speed_Mean**: 平均速度（km/h）
+- **FreeFlowSpeed**: 自由流速度（km/h）
+- **Speed_CV**: 速度变异系数
+
+**时间类KPI**（适用：OD）：
+- **MTT**: 平均行程时间（Mean Travel Time，分钟）
+- **PTI**: 规划时间指数（Planning Time Index = P95_TT / FreeFlow_TT）
+- **TTI**: 行程时间指数（Travel Time Index = Mean_TT / FreeFlow_TT）
+
+**拥堵类KPI**（适用：门架）：
+- **CongestionIndex**: 拥堵指数（0-1，基于速度降低程度）
+- **VC_Ratio**: 流量容量比（Volume/Capacity）
+
+### 数据质量指标（v0.8.0新增）
+- **data_quality_score**: 数据质量评分（0-100）
+- **valid_records**: 有效记录数
+- **coverage_rate**: 覆盖率（%）
+- **missing_speed_rate**: 速度缺失率（%）
+- **anomaly_count**: 异常记录数
+
+### 趋势指标（v0.8.0新增）
+- **flow_trend**: 流量趋势（上升/下降/稳定）
+- **speed_trend**: 速度趋势
+- **trend_direction**: 趋势方向（improving/declining/stable）
+- **comparison_status**: 对比状态（better/worse/similar）
 
 ## 版本控制
 
@@ -340,19 +503,137 @@ LIMIT 10;
 
 版本格式：`v{major}.{minor}.{patch}`
 
+**版本历程**：
+- **v0.8.0** (2025-10-07)：批次分析系统与KPI框架完成，10个前端页面上线
+- **v0.7.5** (2025-10-05)：速度数据修复，98.23%覆盖率
+- **v0.7.0** (2025-10-05)：多维度架构重构，废弃Edge/Node/Facility
+- **v0.6.0** (2025-10-03)：基准评估体系重构，Phase 2A-2C完成
+- **v0.5.0** (2025-10-02)：初版多尺度评估系统
+
 变更日志示例：
 ```markdown
-## v0.4.0
+## v0.8.0 (2025-10-07)
 
-- 新增 多尺度评估静态页面
-- 新增 数据描述统计脚本
-- 优化 数据元描述文档结构
+- 新增 批次分析系统（16批次历史数据）
+- 新增 8类KPI指标计算框架
+- 新增 10个前端专题页面
+- 新增 Flask后端API系统
+- 完成 统一筛选器与批次选择器组件
 ```
+
+## v0.8.0 核心特性
+
+### 1. 批次历史分析系统 ✅
+**数据范围**：16个周批次（2025-W24至2025-W39）
+- 批次质量评估：4维度×16批次数据完整性分析
+- 批次趋势监测：流量/速度/距离/时间跨批次变化
+- 批次KPI汇总：8类KPI×4维度×4模式全面计算
+
+**关键表**：
+- `highway.batch_quality_summary` - 数据质量评分
+- `highway.batch_trends` - 趋势分析
+- `highway.batch_kpi_summary` - KPI汇总
+
+### 2. 多维度KPI计算框架 ✅
+**8类KPI指标**：
+- 流量类：Flow_P50/P85/P95, Flow_CV, Capacity
+- 速度类：Speed_Mean, FreeFlowSpeed, Speed_CV
+- 时间类：MTT, PTI, TTI
+- 拥堵类：CongestionIndex, VC_Ratio
+
+**适用矩阵**：
+- 流量类：门架 ✅ | OD ✅ | 收费广场 ✅
+- 速度类：门架 ✅ | OD ❌ | 收费广场 ❌
+- 时间类：门架 ❌ | OD ✅ | 收费广场 ❌
+- 拥堵类：门架 ✅ | OD ❌ | 收费广场 ❌
+
+### 3. Flask后端API系统 ✅
+**9个API端点**：
+- `/api/kpi/dashboard` - KPI总览（支持4维度×4模式×24小时）
+- `/api/kpi/trend` - KPI趋势（16批次历史）
+- `/api/kpi/batches` - 批次列表（按模式筛选）
+- `/api/kpi/comparison` - 批次对比
+- `/api/trend/multi_dimension` - 多维度趋势
+- `/api/trend/weekly_pattern` - 周模式分析
+- `/api/overview/quality` - 数据质量
+- `/api/risk/assessment` - 风险评估
+- `/api/recommendations/optimize` - 优化建议
+
+**性能优化**：
+- 内存缓存（5分钟TTL）
+- 数据库连接池
+- CORS跨域支持
+- 异步数据加载
+
+### 4. 交互式前端系统 ✅
+**10个专题页面**：
+1. **系统导航** (index.html) - 卡片式总入口
+2. **KPI总览** (kpi_dashboard.html) - 实时KPI监测
+3. **KPI趋势** (kpi_trend.html) - 16批次趋势分析
+4. **批次对比** (kpi_comparison.html) - 批次间对比
+5. **周模式** (weekly_pattern.html) - 工作日/周末/节假日模式
+6. **驱动因素** (driver_analysis.html) - KPI影响因素分析
+7. **数据质量** (data_quality.html) - 质量监测仪表板
+8. **风险评估** (risk_assessment.html) - 风险预警
+9. **API测试** (api_test.html) - 调试工具
+10. **真实数据测试** (api_test_real.html) - 实际数据验证
+
+**交互组件**：
+- 统一筛选器（维度/模式/批次/时间四维联动）
+- 批次选择器（支持所有历史批次切换）
+- Chart.js响应式图表（折线图/柱状图/雷达图）
+- 实时数据加载（异步API调用）
+
+### 5. 测试覆盖 ✅
+**自动化测试**：
+- API端点测试（8/9通过，88.9%）
+- 前端功能测试（批次API/模式切换/数据加载）
+- 批次选择器详细测试（4模式×16批次）
+
+**测试文件**：
+- `tests/test_api_endpoints.py`
+- `tests/test_frontend_functionality.py`
+- `tests/test_batch_selector_detailed.py`
+
+---
 
 ## 注意事项
 
 - 这是 **Windows 开发环境**（PowerShell 脚本是主要自动化工具）
 - PostgreSQL/PostGIS 必须配置环境变量以便 psql 访问
 - 所有空间数据使用 SRID 4326 (WGS84)
-- 分析结果按日期分区（使用 CURRENT_DATE 获取最新结果）
+- **API服务必须先启动**：前端页面依赖Flask API（默认端口5000）
+- **浏览器CORS要求**：前端需通过http-server访问，不能直接打开HTML文件
 - 本项目从早期阶段（stage 1-4）分离，维护独立脚手架
+
+## 快速启动 (v0.8.0)
+
+### 完整系统启动流程
+
+1. **启动数据库**（PostgreSQL已配置）
+2. **启动Flask API服务**
+   ```bash
+   python api/app.py
+   # 或使用 Uvicorn: uvicorn api.asgi:app --host 0.0.0.0 --port 5000 --reload
+   ```
+3. **启动前端服务器**
+   ```bash
+   npx http-server web/ -p 8080 -c-1
+   ```
+4. **访问系统**
+   - 主入口：http://localhost:8080/monitoring/index.html
+   - API文档：http://localhost:5000/api/kpi/dashboard?dimension=gantry&pattern_type=workday
+
+### 常见问题排查
+
+**Q: 前端页面显示"无法连接API"？**
+A: 检查Flask API是否启动（http://localhost:5000），确保CORS已启用
+
+**Q: KPI数据为空？**
+A: 检查数据库连接，确认 `highway.batch_kpi_summary` 表有数据
+
+**Q: 批次选择器显示"暂无批次"？**
+A: 检查 `/api/kpi/batches` 端点返回，确认对应模式下有批次数据
+
+**Q: 图表不显示？**
+A: 检查浏览器控制台，确认Chart.js已加载（从CDN或本地）
