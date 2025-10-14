@@ -241,12 +241,7 @@
             <span id="current-info">当前筛选: <span id="filter-summary"></span></span>
         </div>
         <div class="batch-selector">
-            <label for="kpi-filter">KPI筛选：</label>
-            <select id="kpi-filter" class="batch-select">
-                <option value="">全部KPI</option>
-            </select>
-
-            <label for="comparison-batch" style="margin-left: 15px;">对比批次：</label>
+            <label for="comparison-batch">对比批次：</label>
             <select id="comparison-batch" class="batch-select">
                 <option value="">选择对比批次</option>
             </select>
@@ -271,7 +266,6 @@
         let currentOverviewData = null;
         let comparisonBatchId = null;
         let comparisonData = null;
-        let currentKpiFilter = '';
 
         // KPI指标适配关系表（基于数据库实际数据 - 验证批次: 20250922_20250928）
         // 参考文档: docs/KPI_APPLICABILITY_MATRIX.md
@@ -325,52 +319,8 @@
         // 页面加载完成后初始化
         document.addEventListener('DOMContentLoaded', function() {
             initializeBatchSelector();
-            initializeFilters();
             loadOverviewData();
         });
-
-        // 初始化筛选器（KPI筛选器）
-        function initializeFilters() {
-            const kpiFilter = document.getElementById('kpi-filter');
-
-            // KPI筛选器变化时，重新渲染卡片
-            if (kpiFilter) {
-                kpiFilter.addEventListener('change', function() {
-                    currentKpiFilter = this.value;
-                    renderKPICards();
-                });
-            }
-
-            // 初始化KPI筛选器选项
-            updateKPIFilter();
-        }
-
-        // 更新KPI筛选器选项（显示所有维度的KPI）
-        function updateKPIFilter() {
-            const kpiFilter = document.getElementById('kpi-filter');
-            kpiFilter.innerHTML = '<option value="">全部KPI</option>';
-
-            let availableKPIs = {};
-
-            // 显示所有KPI（合并所有维度的KPI）
-            Object.values(KPI_APPLICABILITY).forEach(dimKPIs => {
-                Object.assign(availableKPIs, dimKPIs);
-            });
-
-            // 按KPI名称排序并添加选项
-            Object.entries(availableKPIs)
-                .sort((a, b) => a[1].localeCompare(b[1], 'zh-CN'))
-                .forEach(([kpiName, kpiLabel]) => {
-                    const option = document.createElement('option');
-                    option.value = kpiName;
-                    option.textContent = kpiLabel;
-                    kpiFilter.appendChild(option);
-                });
-
-            // 重置KPI筛选
-            currentKpiFilter = '';
-            kpiFilter.value = '';
-        }
 
         // 初始化批次选择器
         function initializeBatchSelector() {
@@ -630,9 +580,6 @@
             const dimensionMetrics = applicability[currentData.dimension] || {};
 
             Object.entries(dimensionMetrics).forEach(([key, config]) => {
-                // 应用KPI筛选：如果设置了KPI筛选，只显示匹配的KPI
-                if (currentKpiFilter && key !== currentKpiFilter) return;
-
                 const currentValue = currentData[key];
                 if (currentValue === null || currentValue === undefined) return;
 
