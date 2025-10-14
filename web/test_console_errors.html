@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KPI Dashboard Console Error Debugger</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            border-bottom: 3px solid #007bff;
+            padding-bottom: 10px;
+        }
+        h2 {
+            color: #007bff;
+            margin-top: 0;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            font-family: monospace;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border-left: 4px solid #28a745;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border-left: 4px solid #dc3545;
+        }
+        .warning {
+            background-color: #fff3cd;
+            color: #856404;
+            border-left: 4px solid #ffc107;
+        }
+        .info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border-left: 4px solid #17a2b8;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .console-output {
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .timestamp {
+            color: #858585;
+            font-size: 11px;
+        }
+        .json-display {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 KPI Dashboard 控制台错误调试器</h1>
+
+    <div class="test-section">
+        <h2>测试控制面板</h2>
+        <button onclick="runAllTests()">▶ 运行所有测试</button>
+        <button onclick="clearConsole()">🗑️ 清空输出</button>
+        <button onclick="captureConsoleErrors()">📋 捕获控制台错误</button>
+        <button onclick="window.open('/monitoring/kpi_dashboard.html', '_blank')">🔗 打开KPI Dashboard</button>
+    </div>
+
+    <div class="test-section">
+        <h2>实时控制台输出</h2>
+        <div id="console-output" class="console-output">等待测试开始...</div>
+    </div>
+
+    <div class="test-section">
+        <h2>测试结果汇总</h2>
+        <div id="test-results"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5000';
+        const consoleOutput = document.getElementById('console-output');
+        const testResults = document.getElementById('test-results');
+        let errorCount = 0;
+        let warningCount = 0;
+        let successCount = 0;
+
+        // 重写console方法以捕获输出
+        const originalConsoleLog = console.log;
+        const originalConsoleError = console.error;
+        const originalConsoleWarn = console.warn;
+
+        function appendToConsole(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const colorMap = {
+                'error': '#f44336',
+                'warn': '#ff9800',
+                'success': '#4caf50',
+                'info': '#2196f3'
+            };
+            const color = colorMap[type] || '#d4d4d4';
+
+            consoleOutput.innerHTML += `<div style="color: ${color}"><span class="timestamp">[${timestamp}]</span> ${message}</div>`;
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }
+
+        console.log = function(...args) {
+            appendToConsole(args.join(' '), 'info');
+            originalConsoleLog.apply(console, args);
+        };
+
+        console.error = function(...args) {
+            appendToConsole('❌ ERROR: ' + args.join(' '), 'error');
+            errorCount++;
+            originalConsoleError.apply(console, args);
+        };
+
+        console.warn = function(...args) {
+            appendToConsole('⚠️  WARN: ' + args.join(' '), 'warn');
+            warningCount++;
+            originalConsoleWarn.apply(console, args);
+        };
+
+        function clearConsole() {
+            consoleOutput.innerHTML = '';
+            errorCount = 0;
+            warningCount = 0;
+            successCount = 0;
+        }
+
+        function addTestResult(testName, passed, details = '') {
+            const status = passed ? 'success' : 'error';
+            const icon = passed ? '✓' : '✗';
+
+            if (passed) successCount++;
+            else errorCount++;
+
+            testResults.innerHTML += `
+                <div class="status ${status}">
+                    ${icon} <strong>${testName}</strong><br>
+                    ${details}
+                </div>
+            `;
+        }
+
+        async function testAPIHealth() {
+            console.log('\n=== 测试1: API服务健康检查 ===');
+            try {
+                const response = await fetch(`${API_BASE}/api/kpi/batches?pattern_type=workday`);
+                if (response.ok) {
+                    console.log('✓ API服务运行正常');
+                    addTestResult('API服务健康检查', true, `状态码: ${response.status}`);
+                    return true;
+                } else {
+                    console.error(`API返回异常状态码: ${response.status}`);
+                    addTestResult('API服务健康检查', false, `状态码: ${response.status}`);
+                    return false;
+                }
+            } catch (error) {
+                console.error('API连接失败:', error.message);
+                addTestResult('API服务健康检查', false, `错误: ${error.message}`);
+                return false;
+            }
+        }
+
+        async function testBatchesAPI() {
+            console.log('\n=== 测试2: 批次列表API (BUG-001) ===');
+            try {
+                const response = await fetch(`${API_BASE}/api/kpi/batches?pattern_type=workday`);
+                const data = await response.json();
+
+                if (data.code !== 0) {
+                    console.error('API返回错误:', data.message);
+                    addTestResult('批次列表API', false, data.message);
+                    return false;
+                }
+
+                const batches = data.data.batches;
+                console.log(`获取到 ${batches.length} 个批次`);
+
+                // 检查批次数据类型
+                const firstBatch = batches[0];
+                console.log('第一个批次数据类型:', typeof firstBatch);
+                console.log('第一个批次数据:', JSON.stringify(firstBatch, null, 2));
+
+                if (typeof firstBatch === 'object' && firstBatch.batch_id) {
+                    console.log('✓ 批次数据格式正确（对象包含batch_id）');
+                    addTestResult('批次列表API格式检查', true,
+                        `批次数量: ${batches.length}<br>示例batch_id: ${firstBatch.batch_id}`);
+                    return true;
+                } else if (typeof firstBatch === 'string') {
+                    console.warn('⚠ 批次数据为字符串（旧格式）');
+                    addTestResult('批次列表API格式检查', false, '批次数据为字符串，应为对象');
+                    return false;
+                }
+            } catch (error) {
+                console.error('批次API测试失败:', error);
+                addTestResult('批次列表API', false, error.message);
+                return false;
+            }
+        }
+
+        async function testAggregateAPI() {
+            console.log('\n=== 测试3: 聚合趋势API (BUG-003) ===');
+            try {
+                const url = `${API_BASE}/api/kpi/trend?entity_id=__AGG__&dimension=gantry&pattern_type=workday&kpi_name=flow_mean&limit=16`;
+                console.log('请求URL:', url);
+
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.code !== 0) {
+                    console.error('API返回错误:', data.message);
+                    addTestResult('聚合趋势API', false, data.message);
+                    return false;
+                }
+
+                const trendData = data.data.trend_data;
+                console.log(`获取到 ${trendData.length} 个历史批次`);
+
+                if (trendData.length === 0) {
+                    console.error('✗ 聚合趋势数据为空！');
+                    addTestResult('聚合趋势API', false, '返回数据为空');
+                    return false;
+                } else {
+                    console.log('✓ 聚合趋势数据正常');
+                    console.log('最新批次:', trendData[0].batch_id);
+                    console.log('KPI值:', trendData[0].kpi_value);
+                    addTestResult('聚合趋势API', true,
+                        `批次数量: ${trendData.length}<br>最新批次: ${trendData[0].batch_id}<br>KPI值: ${trendData[0].kpi_value.toFixed(2)}`);
+                    return true;
+                }
+            } catch (error) {
+                console.error('聚合API测试失败:', error);
+                addTestResult('聚合趋势API', false, error.message);
+                return false;
+            }
+        }
+
+        async function testKPIDashboardPage() {
+            console.log('\n=== 测试4: 模拟KPI Dashboard页面加载 ===');
+            try {
+                // 模拟加载api-client.js
+                console.log('检查api-client.js是否可访问...');
+                const clientResponse = await fetch('/js/api-client.js');
+                if (clientResponse.ok) {
+                    console.log('✓ api-client.js加载成功');
+                } else {
+                    console.error('✗ api-client.js加载失败');
+                }
+
+                // 模拟调用dashboard API
+                console.log('\n调用KPI总览API...');
+                const overviewResponse = await fetch(`${API_BASE}/api/kpi/overview?pattern_type=workday&dimension=gantry`);
+                const overviewData = await overviewResponse.json();
+
+                if (overviewData.code === 0) {
+                    console.log(`✓ 获取到 ${overviewData.data.length} 个门架实体`);
+
+                    // 检查百分比值
+                    const firstEntity = overviewData.data[0];
+                    const percentageKPIs = ['capacity_utilization', 'data_completeness'];
+
+                    let allGood = true;
+                    for (const kpi of percentageKPIs) {
+                        if (firstEntity[kpi] !== null && firstEntity[kpi] !== undefined) {
+                            console.log(`  ${kpi}: ${firstEntity[kpi]}%`);
+                            if (firstEntity[kpi] > 100) {
+                                console.error(`  ✗ ${kpi}值异常（>100%）- BUG-002未修复`);
+                                allGood = false;
+                            } else {
+                                console.log(`  ✓ ${kpi}值正常`);
+                            }
+                        }
+                    }
+
+                    addTestResult('KPI Dashboard页面模拟', allGood,
+                        `实体数量: ${overviewData.data.length}<br>百分比值检查: ${allGood ? '正常' : '异常'}`);
+                    return allGood;
+                }
+            } catch (error) {
+                console.error('Dashboard页面测试失败:', error);
+                addTestResult('KPI Dashboard页面模拟', false, error.message);
+                return false;
+            }
+        }
+
+        function captureConsoleErrors() {
+            console.log('\n=== 开始捕获控制台错误 ===');
+            console.log('请在另一个标签页打开KPI Dashboard，然后回到此页面查看捕获的错误');
+            console.log('已安装error和warning捕获器');
+
+            // 监听全局错误
+            window.addEventListener('error', (event) => {
+                console.error(`全局错误: ${event.message} at ${event.filename}:${event.lineno}`);
+            });
+
+            // 监听未处理的Promise rejection
+            window.addEventListener('unhandledrejection', (event) => {
+                console.error(`未处理的Promise rejection: ${event.reason}`);
+            });
+        }
+
+        async function runAllTests() {
+            clearConsole();
+            testResults.innerHTML = '';
+
+            console.log('🚀 开始运行KPI Dashboard集成测试...');
+            console.log('时间:', new Date().toLocaleString());
+
+            await testAPIHealth();
+            await testBatchesAPI();
+            await testAggregateAPI();
+            await testKPIDashboardPage();
+
+            console.log('\n=== 测试完成 ===');
+            console.log(`成功: ${successCount}, 失败: ${errorCount}, 警告: ${warningCount}`);
+
+            testResults.innerHTML += `
+                <div class="status info">
+                    <strong>测试汇总</strong><br>
+                    ✓ 成功: ${successCount} | ✗ 失败: ${errorCount} | ⚠ 警告: ${warningCount}
+                </div>
+            `;
+        }
+
+        // 页面加载完成后自动运行
+        window.addEventListener('load', () => {
+            appendToConsole('调试器已就绪。点击"运行所有测试"按钮开始测试。', 'success');
+            captureConsoleErrors();
+        });
+    </script>
+</body>
+</html>

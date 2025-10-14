@@ -403,52 +403,71 @@
             infoText.textContent = infoContent;
         }
 
-        // 更新批次选择器
+        // 更新批次选择器 (T008, T009: 增强批次列表和标签)
         async function updateBatchSelector(response) {
             const batchSelect = document.getElementById('comparison-batch');
             batchSelect.innerHTML = '<option value="">选择对比批次</option>';
 
             try {
-                // 获取所有可用批次
+                // 获取所有可用批次 (T008: 加载完整批次列表)
                 const batchesResponse = await apiClient.getAvailableBatches({
                     pattern_type: currentPattern
                 });
 
                 if (batchesResponse.code === 0) {
                     const batches = batchesResponse.data.batches;
-                    const currentBatch = batchesResponse.data.current_batch;
+                    const currentBatch = response.batch_id || batchesResponse.data.current_batch;
+                    const prevBatch = response.prev_batch_id;
 
                     if (batches && batches.length > 0) {
-                        batches.forEach(batchId => {
-                            if (batchId !== currentBatch) {
-                                const option = document.createElement('option');
-                                option.value = batchId;
+                        // T009: 添加批次标签逻辑 (当前批次/上一批次)
+                        batches.forEach(batch => {
+                            // FIX: 处理批次可能是对象或字符串的情况
+                            const batchId = typeof batch === 'string' ? batch : batch.batch_id;
 
-                                // 格式化批次显示名称
-                                const batchDate = formatBatchDate(batchId);
-                                const isPrevBatch = batchId === response.prev_batch_id;
-                                option.textContent = `${batchId} (${batchDate})${isPrevBatch ? ' - 上一批次' : ''}`;
+                            const option = document.createElement('option');
+                            option.value = batchId;
 
-                                batchSelect.appendChild(option);
+                            // 构建显示标签
+                            let label = batchId;
+
+                            // 标记当前批次
+                            if (batchId === currentBatch) {
+                                label += ' (当前批次)';
+                                option.disabled = true; // 当前批次不能选择对比（对比自己无意义）
                             }
+                            // 标记上一批次
+                            else if (batchId === prevBatch) {
+                                label += ' (上一批次)';
+                            }
+
+                            option.textContent = label;
+                            batchSelect.appendChild(option);
                         });
                     } else {
                         // 如果没有可用批次，添加提示选项
                         const option = document.createElement('option');
                         option.value = '';
-                        option.textContent = '暂无其他批次可对比';
+                        option.textContent = '暂无可用批次';
                         option.disabled = true;
                         batchSelect.appendChild(option);
                     }
                 }
             } catch (error) {
                 console.error('获取批次列表失败:', error);
-                // 回退到只显示上一批次
+                // 回退: 显示当前批次和上一批次
+                if (response.batch_id) {
+                    const currentOption = document.createElement('option');
+                    currentOption.value = response.batch_id;
+                    currentOption.textContent = response.batch_id + ' (当前批次)';
+                    currentOption.disabled = true;
+                    batchSelect.appendChild(currentOption);
+                }
                 if (response.prev_batch_id) {
-                    const option = document.createElement('option');
-                    option.value = response.prev_batch_id;
-                    option.textContent = response.prev_batch_id + ' (上一批次)';
-                    batchSelect.appendChild(option);
+                    const prevOption = document.createElement('option');
+                    prevOption.value = response.prev_batch_id;
+                    prevOption.textContent = response.prev_batch_id + ' (上一批次)';
+                    batchSelect.appendChild(prevOption);
                 }
             }
         }
@@ -522,19 +541,72 @@
                 </div>
             `;
 
-            // 添加点击跳转功能
+            // T014: 移除整个卡片的点击处理器 (改为个别KPI点击)
+            // 注释掉整体卡片跳转，改由T015实现单个KPI点击
+            /*
             card.addEventListener('click', function() {
                 const url = `kpi_trend.html?dimension=${dimensionData.dimension}&pattern_type=${currentPattern}`;
                 window.open(url, '_blank');
             });
-            
+            */
+
+            // T015: 为每个KPI指标添加点击处理器
+            setTimeout(() => {
+                const kpiMetrics = card.querySelectorAll('.kpi-metric');
+                kpiMetrics.forEach(metric => {
+                    const kpiName = metric.dataset.kpiName;
+                    if (kpiName) {
+                        metric.style.cursor = 'pointer';
+                        metric.addEventListener('click', function(event) {
+                            event.stopPropagation(); // 防止事件冒泡
+                            const url = `kpi_trend.html?dimension=${dimensionData.dimension}&pattern_type=${currentPattern}&kpi_name=${kpiName}`;
+                            window.open(url, '_blank');
+                        });
+                    }
+                });
+            }, 0);
+
             return card;
+        }
+
+        // T010: 获取语义化颜色类 (根据KPI类型判断好坏方向)
+        function getSemanticColorClass(kpiName, change) {
+            // 速度类KPI: 越高越好 (绿色↑好, 红色↓差)
+            const speedMetrics = ['speed_mean', 'free_flow_speed', 'speed_p50', 'speed_p85', 'speed_std', 'speed_volatility_index'];
+            // 时间类KPI: 越低越好 (绿色↓好, 红色↑差)
+            const timeMetrics = ['mtt_mean', 'avg_duration', 'mtt_std', 'tt50', 'tt85', 'tt95', 'pti', 'tti'];
+            // 流量/容量类KPI: 中性观测 (灰色)
+            const neutralMetrics = ['flow_mean', 'flow_p50', 'flow_p85', 'flow_p95', 'capacity_utilization', 'congestion_hours', 'data_completeness', 'capacity_redundancy', 'peak_dispersion'];
+
+            if (change === 0) {
+                return { cssClass: 'neutral', arrow: '' };
+            }
+
+            if (speedMetrics.includes(kpiName)) {
+                // 速度类: 增加 = positive (绿), 减少 = negative (红)
+                return {
+                    cssClass: change > 0 ? 'positive' : 'negative',
+                    arrow: change > 0 ? '↑' : '↓'
+                };
+            } else if (timeMetrics.includes(kpiName)) {
+                // 时间类: 增加 = negative (红), 减少 = positive (绿)
+                return {
+                    cssClass: change > 0 ? 'negative' : 'positive',
+                    arrow: change > 0 ? '↑' : '↓'
+                };
+            } else {
+                // 流量/容量类: 中性 (灰色)
+                return {
+                    cssClass: 'neutral',
+                    arrow: change > 0 ? '↑' : '↓'
+                };
+            }
         }
 
         // 创建指标卡片
         function createMetricCards(currentData, comparisonData) {
             const metrics = [];
-            
+
             // 根据维度适配性添加指标
             const applicability = {
                 'gantry': {
@@ -544,26 +616,26 @@
                     'flow_mean': { label: '平均流量', unit: 'veh/h', format: (v) => v != null ? Number(v).toFixed(0) : null },
                     'flow_p85': { label: '流量P85', unit: 'veh/h', format: (v) => v != null ? Number(v).toFixed(0) : null },
                     'flow_p95': { label: '流量P95', unit: 'veh/h', format: (v) => v != null ? Number(v).toFixed(0) : null },
-                    'capacity_utilization': { label: '容量利用率', unit: '%', format: (v) => v != null ? (Number(v) * 100).toFixed(1) : null },
+                    'capacity_utilization': { label: '容量利用率', unit: '%', format: (v) => v != null ? Number(v).toFixed(1) : null },
                     'congestion_hours': { label: '拥堵小时数', unit: 'h', format: (v) => v != null ? Number(v).toFixed(1) : null },
-                    'data_completeness': { label: '数据完整性', unit: '%', format: (v) => v != null ? (Number(v) * 100).toFixed(1) : null },
-                    'speed_volatility_index': { label: '速度波动指数', unit: '%', format: (v) => v != null ? (Number(v) * 100).toFixed(1) : null },
-                    'capacity_redundancy': { label: '容量冗余', unit: '%', format: (v) => v != null ? (Number(v) * 100).toFixed(1) : null },
-                    'peak_dispersion': { label: '高峰分散度', unit: '%', format: (v) => v != null ? (Number(v) * 100).toFixed(1) : null }
+                    'data_completeness': { label: '数据完整性', unit: '%', format: (v) => v != null ? Number(v).toFixed(1) : null },
+                    'speed_volatility_index': { label: '速度波动指数', unit: '%', format: (v) => v != null ? Number(v).toFixed(1) : null },
+                    'capacity_redundancy': { label: '容量冗余', unit: '%', format: (v) => v != null ? Number(v).toFixed(1) : null },
+                    'peak_dispersion': { label: '高峰分散度', unit: '%', format: (v) => v != null ? Number(v).toFixed(1) : null }
                 },
                 'tollsquare_on': {
                     'flow_mean': { label: '平均流量', unit: 'veh/h', format: (v) => v != null ? Number(v).toFixed(0) : null },
                     'flow_p85': { label: '流量P85', unit: 'veh/h', format: (v) => v != null ? Number(v).toFixed(0) : null },
                     'flow_p95': { label: '流量P95', unit: 'veh/h', format: (v) => v != null ? Number(v).toFixed(0) : null },
-                    'capacity_utilization': { label: '容量利用率', unit: '%', format: (v) => v != null ? (Number(v) * 100).toFixed(1) : null },
-                    'data_completeness': { label: '数据完整性', unit: '%', format: (v) => v != null ? (Number(v) * 100).toFixed(1) : null }
+                    'capacity_utilization': { label: '容量利用率', unit: '%', format: (v) => v != null ? Number(v).toFixed(1) : null },
+                    'data_completeness': { label: '数据完整性', unit: '%', format: (v) => v != null ? Number(v).toFixed(1) : null }
                 },
                 'tollsquare_off': {
                     'flow_mean': { label: '平均流量', unit: 'veh/h', format: (v) => v != null ? Number(v).toFixed(0) : null },
                     'flow_p85': { label: '流量P85', unit: 'veh/h', format: (v) => v != null ? Number(v).toFixed(0) : null },
                     'flow_p95': { label: '流量P95', unit: 'veh/h', format: (v) => v != null ? Number(v).toFixed(0) : null },
-                    'capacity_utilization': { label: '容量利用率', unit: '%', format: (v) => v != null ? (Number(v) * 100).toFixed(1) : null },
-                    'data_completeness': { label: '数据完整性', unit: '%', format: (v) => v != null ? (Number(v) * 100).toFixed(1) : null }
+                    'capacity_utilization': { label: '容量利用率', unit: '%', format: (v) => v != null ? Number(v).toFixed(1) : null },
+                    'data_completeness': { label: '数据完整性', unit: '%', format: (v) => v != null ? Number(v).toFixed(1) : null }
                 },
                 'od': {
                     'mtt_mean': { label: '平均行程时间', unit: '分钟', format: (v) => v != null ? Number(v).toFixed(1) : null },
@@ -573,7 +645,7 @@
                     'flow_mean': { label: '平均流量', unit: 'veh/h', format: (v) => v != null ? Number(v).toFixed(0) : null },
                     'flow_p85': { label: '流量P85', unit: 'veh/h', format: (v) => v != null ? Number(v).toFixed(0) : null },
                     'flow_p95': { label: '流量P95', unit: 'veh/h', format: (v) => v != null ? Number(v).toFixed(0) : null },
-                    'capacity_utilization': { label: '容量利用率', unit: '%', format: (v) => v != null ? (Number(v) * 100).toFixed(1) : null }
+                    'capacity_utilization': { label: '容量利用率', unit: '%', format: (v) => v != null ? Number(v).toFixed(1) : null }
                 }
             };
             
@@ -589,23 +661,38 @@
                 let changeHtml = '';
                 let comparisonValueHtml = '';
                 
+                // T010, T011: 语义化颜色编码和边界情况处理
                 if (comparisonData && comparisonData[key] !== null && comparisonData[key] !== undefined) {
                     const prevValue = comparisonData[key];
                     const formattedPrevValue = config.format(prevValue);
-                    
+
                     if (formattedPrevValue !== null) {
-                        // 计算变化百分比
-                        const change = ((currentValue - prevValue) / prevValue) * 100;
-                        const changeClass = change > 0 ? 'positive' : change < 0 ? 'negative' : 'neutral';
-                        const changeSymbol = change > 0 ? '+' : '';
-                        
-                        changeHtml = `<div class="metric-change ${changeClass}">${changeSymbol}${change.toFixed(1)}%</div>`;
-                        comparisonValueHtml = `<div class="metric-comparison">对比: ${formattedPrevValue} ${config.unit}</div>`;
+                        // T011: 边界情况 - 除零处理
+                        if (prevValue === 0) {
+                            changeHtml = `<div class="metric-change neutral">N/A</div>`;
+                            comparisonValueHtml = `<div class="metric-comparison">对比: ${formattedPrevValue} ${config.unit}</div>`;
+                        } else {
+                            // 计算变化百分比
+                            const change = ((currentValue - prevValue) / prevValue) * 100;
+
+                            // T010: 使用语义化颜色 (根据KPI类型)
+                            const semanticColor = getSemanticColorClass(key, change);
+                            const changeSymbol = change > 0 ? '+' : '';
+
+                            changeHtml = `<div class="metric-change ${semanticColor.cssClass}">${semanticColor.arrow} ${changeSymbol}${change.toFixed(1)}%</div>`;
+                            comparisonValueHtml = `<div class="metric-comparison">对比: ${formattedPrevValue} ${config.unit}</div>`;
+                        }
                     }
                 }
+                // T011: 边界情况 - 对比数据缺失
+                else if (comparisonBatchId) {
+                    // 用户选择了对比批次，但该指标无数据
+                    comparisonValueHtml = `<div class="metric-comparison">对比: -</div>`;
+                }
                 
+                // T015: 添加data-kpi-name属性以支持点击导航
                 metrics.push(`
-                    <div class="kpi-metric">
+                    <div class="kpi-metric" data-kpi-name="${key}">
                         <div class="metric-value">${formattedValue}</div>
                         <div class="metric-label">${config.label}</div>
                         <div class="metric-unit">${config.unit}</div>
