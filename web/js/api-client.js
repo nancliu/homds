@@ -244,19 +244,135 @@ class LoadingManager {
 window.loadingManager = new LoadingManager();
 
 /**
- * 错误处理工具
+ * 错误处理工具 (T052: Enhanced error handling)
  */
 class ErrorHandler {
-    static show(elementId, error, fallbackMessage = '数据加载失败') {
+    /**
+     * 显示错误信息并提供重试选项
+     * @param {string} elementId - 元素ID
+     * @param {Error|string} error - 错误对象或消息
+     * @param {Function} retryCallback - 重试回调函数
+     * @param {string} fallbackMessage - 默认错误消息
+     */
+    static show(elementId, error, retryCallback = null, fallbackMessage = '数据加载失败') {
         const element = document.getElementById(elementId);
-        if (element) {
-            const errorMessage = error.message || error || fallbackMessage;
-            element.innerHTML = `<div class="error">❌ ${errorMessage}</div>`;
+        if (!element) return;
+
+        const errorMessage = this.parseError(error, fallbackMessage);
+        const errorType = this.categorizeError(error);
+
+        let html = `
+            <div class="alert alert-${errorType.style} error-placeholder" role="alert">
+                <div class="d-flex align-items-center">
+                    <i class="${errorType.icon} fa-2x me-3"></i>
+                    <div class="flex-grow-1">
+                        <h6 class="mb-1">${errorType.title}</h6>
+                        <p class="mb-0">${errorMessage}</p>
+                    </div>
+                </div>
+        `;
+
+        if (retryCallback) {
+            html += `
+                <div class="mt-2">
+                    <button class="btn btn-sm btn-outline-${errorType.style}" onclick="(${retryCallback.toString()})()">
+                        <i class="fas fa-redo-alt"></i> 重试
+                    </button>
+                </div>
+            `;
         }
+
+        html += '</div>';
+        element.innerHTML = html;
     }
 
+    /**
+     * 解析错误消息
+     */
+    static parseError(error, fallbackMessage) {
+        if (typeof error === 'string') return error;
+        if (error.message) return error.message;
+        if (error.toString) return error.toString();
+        return fallbackMessage;
+    }
+
+    /**
+     * 分类错误类型（T052: Error categorization）
+     */
+    static categorizeError(error) {
+        const errorStr = this.parseError(error, '').toLowerCase();
+
+        // Network errors
+        if (errorStr.includes('network') || errorStr.includes('fetch')) {
+            return {
+                type: 'network',
+                title: '网络错误',
+                icon: 'fas fa-wifi',
+                style: 'danger'
+            };
+        }
+
+        // Timeout errors
+        if (errorStr.includes('timeout') || errorStr.includes('超时')) {
+            return {
+                type: 'timeout',
+                title: '请求超时',
+                icon: 'fas fa-clock',
+                style: 'warning'
+            };
+        }
+
+        // Server errors (5xx)
+        if (errorStr.includes('500') || errorStr.includes('503')) {
+            return {
+                type: 'server',
+                title: '服务器错误',
+                icon: 'fas fa-server',
+                style: 'danger'
+            };
+        }
+
+        // Data errors
+        if (errorStr.includes('data') || errorStr.includes('数据')) {
+            return {
+                type: 'data',
+                title: '数据错误',
+                icon: 'fas fa-database',
+                style: 'info'
+            };
+        }
+
+        // Default error
+        return {
+            type: 'unknown',
+            title: '错误',
+            icon: 'fas fa-exclamation-triangle',
+            style: 'warning'
+        };
+    }
+
+    /**
+     * 记录错误日志
+     */
     static log(error, context = '') {
-        console.error(`[${context}]`, error);
+        const timestamp = new Date().toISOString();
+        const errorType = this.categorizeError(error);
+        console.error(`[${timestamp}] [${context}] [${errorType.type}]`, error);
+    }
+
+    /**
+     * 处理API错误（统一错误处理入口）
+     */
+    static async handleApiError(error, elementId, retryCallback = null, context = '') {
+        this.log(error, context);
+        this.show(elementId, error, retryCallback);
+
+        // 如果是严重错误，可以显示全局提示
+        const errorType = this.categorizeError(error);
+        if (errorType.type === 'network' || errorType.type === 'server') {
+            // Optional: Show global toast notification
+            console.warn(`Critical error in ${context}:`, error);
+        }
     }
 }
 
