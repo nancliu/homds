@@ -1,6 +1,11 @@
 # Project ignores
 config/database.toml
 output/
+.vscode/
+.cursor/
+.claude/
+.speckit/
+.specify/
 .venv/
 .env*
 *.log

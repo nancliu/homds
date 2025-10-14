@@ -19,10 +19,41 @@ except ImportError:
     from database import init_db
     from routes import register_routes
 
-# 配置日志
+# 配置结构化日志 (NFR-011: Observability)
+# JSON格式输出: timestamp/level/component/message/context
+import json
+from datetime import datetime, timezone
+
+class StructuredFormatter(logging.Formatter):
+    """
+    Structured JSON formatter for logging.
+    Outputs: {"timestamp": "...", "level": "...", "component": "...", "message": "...", "context": {...}}
+    """
+    def format(self, record):
+        log_data = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "level": record.levelname,
+            "component": record.name,
+            "message": record.getMessage(),
+        }
+
+        # Add context if available
+        if hasattr(record, 'context'):
+            log_data["context"] = record.context
+
+        # Add exception info if present
+        if record.exc_info:
+            log_data["exception"] = self.formatException(record.exc_info)
+
+        return json.dumps(log_data, ensure_ascii=False)
+
+# Configure structured logging
+handler = logging.StreamHandler()
+handler.setFormatter(StructuredFormatter())
+
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    handlers=[handler]
 )
 logger = logging.getLogger(__name__)
 

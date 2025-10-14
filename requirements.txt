@@ -4,3 +4,4 @@ pyproj
 shapely
 psycopg2-binary
 tomli
+scipy

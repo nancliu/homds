@@ -118,6 +118,21 @@ class APITester:
         return self.test_endpoint('/api/kpi/overview', 'GET', {
             'pattern_type': 'workday'
         })
+    
+    def test_filter_options(self) -> Dict[Any, Any]:
+        """T038: 测试筛选器选项端点（US4）"""
+        print("🔍 测试筛选器选项端点...")
+        return self.test_endpoint('/api/kpi/filter-options', 'GET', {
+            'dimension': 'gantry'
+        })
+    
+    def test_batches_with_quality_score(self) -> Dict[Any, Any]:
+        """T048: 测试批次列表端点（增强版，包含质量评分）(US3)"""
+        print("🔍 测试批次列表端点（增强版）...")
+        return self.test_endpoint('/api/kpi/batches', 'GET', {
+            'dimension': 'gantry',
+            'pattern_type': 'workday'
+        })
 
     def run_all_tests(self) -> Dict[str, Dict[Any, Any]]:
         """运行所有测试"""
@@ -133,7 +148,9 @@ class APITester:
             'entities': self.test_entities,
             'trend_detection': self.test_trend_detection,
             'driver_analysis': self.test_driver_analysis,
-            'kpi_overview': self.test_kpi_overview
+            'kpi_overview': self.test_kpi_overview,
+            'filter_options': self.test_filter_options,  # T038: 筛选器选项测试
+            'batches_with_quality': self.test_batches_with_quality_score  # T048: 批次质量评分测试
         }
         
         results = {}

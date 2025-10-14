@@ -20,6 +20,7 @@
   - [2.7 OD基准表 (baseline_od_hourly)](#27-od基准表-baseline_od_hourly)
   - [2.8 路线编码映射表 (route_code_mapping)](#28-路线编码映射表-route_code_mapping)
   - [2.9 基准元数据表 (baseline_metadata)](#29-基准元数据表-baseline_metadata)
+  - [2.10 历史基线表 (historical_baseline)](#210-历史基线表-historical_baseline)
 - [3. 核心查询函数](#3-核心查询函数)
 - [4. 数据视图](#4-数据视图)
 - [5. 数据统计](#5-数据统计)
@@ -408,6 +409,60 @@ SELECT highway.get_dim_route_code('G4201');
 处理状态: completed ✅
 总记录数: 143,414条
 数据质量分数: 75.00/100
+```
+
+---
+
+### 2.10 历史基线表 (historical_baseline)
+
+**用途**：存储3个月滚动窗口的历史基线数据，用于趋势监测和异常检测。
+
+**数据来源**：基于 `highway.batch_kpi_summary` 表的历史批次数据聚合生成。
+
+**更新机制**：
+- 使用函数 `highway.update_historical_baseline(dimension, lookback_months)` 更新
+- 默认使用3个月滚动窗口（`lookback_months=3`）
+- 支持维度：`gantry`, `od`, `tollsquare_on`, `tollsquare_off`
+- 特殊处理：`tollsquare` 维度会自动更新 `tollsquare_on` 和 `tollsquare_off` 两个子维度
+
+**数据特点**：
+- 主键：`(dimension, entity_id, pattern_type)`
+- 统计基线：基于历史批次计算均值和标准差
+- 阈值设置：μ ± 2σ（均值 ± 2倍标准差）
+- 元数据：记录基线批次列表、时间范围、更新时间
+
+**字段说明**：
+- `dimension`: 分析维度（gantry/od/tollsquare_on/tollsquare_off）
+- `entity_id`: 实体ID（门架ID/OD对/收费广场ID）
+- `pattern_type`: 模式类型（workday/weekend/holiday_free/holiday_nofree）
+- `mtt_baseline_mean/std`: MTT基线均值和标准差（仅OD维度有效）
+- `speed_baseline_mean/std`: 速度基线均值和标准差（仅门架维度有效）
+- `flow_baseline_mean/std`: 流量基线均值和标准差（所有维度有效）
+- `*_upper/lower_threshold`: 上下阈值（μ ± 2σ）
+- `baseline_batch_ids`: 基线批次列表（数组）
+- `baseline_batch_count`: 基线批次数量
+- `baseline_start/end_date`: 基线时间范围
+- `baseline_updated_at`: 基线更新时间
+
+**使用示例**：
+```sql
+-- 更新门架维度的历史基线
+SELECT highway.update_historical_baseline('gantry', 3);
+
+-- 更新OD维度的历史基线
+SELECT highway.update_historical_baseline('od', 3);
+
+-- 更新收费广场维度（自动处理on和off）
+SELECT highway.update_historical_baseline('tollsquare', 3);
+
+-- 查询历史基线数据
+SELECT entity_id, pattern_type, 
+       mtt_baseline_mean, speed_baseline_mean, flow_baseline_mean,
+       baseline_batch_count, baseline_start_date, baseline_end_date
+FROM highway.historical_baseline 
+WHERE dimension = 'gantry' 
+  AND entity_id = 'G000551001000110010'
+ORDER BY pattern_type;
 ```
 
 ---
@@ -1131,8 +1186,23 @@ ORDER BY ordinal_position;
 
 #### 11.5.4 `highway.historical_baseline`
 
+**用途**：存储3个月滚动窗口的历史基线数据，用于趋势监测和异常检测。
+
+**数据来源**：基于 `highway.batch_kpi_summary` 表的历史批次数据聚合生成。
+
+**更新机制**：
+- 使用函数 `highway.update_historical_baseline(dimension, lookback_months)` 更新
+- 默认使用3个月滚动窗口（`lookback_months=3`）
+- 支持维度：`gantry`, `od`, `tollsquare_on`, `tollsquare_off`
+- 特殊处理：`tollsquare` 维度会自动更新 `tollsquare_on` 和 `tollsquare_off` 两个子维度
+
+**数据特点**：
 - 主键：`(dimension, entity_id, pattern_type)`
-- 关键字段：
+- 统计基线：基于历史批次计算均值和标准差
+- 阈值设置：μ ± 2σ（均值 ± 2倍标准差）
+- 元数据：记录基线批次列表、时间范围、更新时间
+
+**关键字段**：
   - 字段（字段名: 类型 [可空]）：
     - `dimension`: varchar [NO]
     - `entity_id`: varchar [NO]
@@ -1154,6 +1224,27 @@ ORDER BY ordinal_position;
     - `baseline_start_date`: date [YES]
     - `baseline_end_date`: date [YES]
     - `baseline_updated_at`: timestamp [YES]
+
+**使用示例**：
+```sql
+-- 更新门架维度的历史基线
+SELECT highway.update_historical_baseline('gantry', 3);
+
+-- 更新OD维度的历史基线
+SELECT highway.update_historical_baseline('od', 3);
+
+-- 更新收费广场维度（自动处理on和off）
+SELECT highway.update_historical_baseline('tollsquare', 3);
+
+-- 查询历史基线数据
+SELECT entity_id, pattern_type, 
+       mtt_baseline_mean, speed_baseline_mean, flow_baseline_mean,
+       baseline_batch_count, baseline_start_date, baseline_end_date
+FROM highway.historical_baseline 
+WHERE dimension = 'gantry' 
+  AND entity_id = 'G000551001000110010'
+ORDER BY pattern_type;
+```
 
 #### 11.5.5 `highway.kpi_trend_alert`
 

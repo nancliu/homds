@@ -55,11 +55,11 @@
 ### 前置要求
 
 - **数据库**: PostgreSQL 15+ with PostGIS 3.x
-- **Python**: 3.8+ (可选，用于数据处理)
+- **Python**: 3.8+ (用于API服务器)
 - **Node.js**: 16+ (可选，用于前端开发服务器)
 - **操作系统**: Windows 10/11 (开发环境)
 
-### 安装步骤
+### ⚡ 2分钟快速启动
 
 #### 1. 克隆仓库
 
@@ -68,42 +68,79 @@ git clone <repository-url>
 cd homds
 ```
 
-#### 2. 数据库初始化
+#### 2. 配置环境变量（必需）
+
+```bash
+# 复制配置模板
+cp config/.env.example config/.env
+
+# 编辑 config/.env 填入您的数据库凭据（仅需5个值）：
+# - DB_HOST: 数据库主机地址
+# - DB_PORT: 数据库端口（默认5432）
+# - DB_NAME: 数据库名称
+# - DB_USER: 数据库用户名
+# - PGPASSWORD: 数据库密码
+```
+
+**示例 config/.env**：
+```ini
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=homds
+DB_USER=postgres
+PGPASSWORD=your_password_here
+DATABASE_URL=postgresql+asyncpg://postgres:your_password_here@localhost:5432/homds
+OUTPUT_DIR=output
+```
+
+#### 3. 数据库初始化（首次运行）
 
 ```bash
 # 创建highway schema并执行所有脚本（按顺序）
 psql -P pager=off -f sql/01_schema/02_create_route_code_mapping.sql
 psql -P pager=off -f sql/01_schema/03_create_baseline_edge_node_tables.sql
-psql -P pager=off -f sql/01_schema/04_create_four_scale_aggregation_functions.sql
-psql -P pager=off -f sql/01_schema/05_execute_phase2a_four_scale.sql
+# ... （更多脚本见 sql/01_schema/README.md）
 
-# Phase 2B - 收费广场基准
-psql -P pager=off -f sql/01_schema/06_create_tollsquare_baseline_tables.sql
-psql -P pager=off -f sql/01_schema/07_create_tollsquare_import_function.sql
-psql -P pager=off -f sql/01_schema/08_create_multi_batch_import_function.sql
-
-# Phase 2C - OD基准
-psql -P pager=off -f sql/01_schema/09_create_od_import_function.sql
-psql -P pager=off -f sql/01_schema/10_create_od_import_function_optimized.sql
-
-# Phase 3A - 批次对比与异常检测
-psql -P pager=off -f sql/01_schema/11_create_phase3_tables.sql
-psql -P pager=off -f sql/01_schema/12_create_phase3_views.sql
-psql -P pager=off -f sql/01_schema/13_create_phase3_functions.sql
-psql -P pager=off -f sql/01_schema/14_create_batch_processing_functions.sql
+# 或使用自动化脚本（推荐）
+powershell -ExecutionPolicy Bypass -File scripts/powershell/run_all.ps1
 ```
 
 详细执行顺序说明请参考：[sql/01_schema/README.md](sql/01_schema/README.md)
 
-#### 3. 启动前端
+#### 4. 启动API服务器
+
+```bash
+# 方式1：使用Flask开发服务器
+python api/app.py
+
+# 方式2：使用Uvicorn（生产环境推荐）
+uvicorn api.asgi:app --host 0.0.0.0 --port 5000 --reload
+```
+
+API服务将在 http://localhost:5000 启动
+
+#### 5. 启动前端服务器
 
 ```bash
 # 使用npx启动HTTP服务器
 npx http-server web -p 8080 -c-1
 
 # 访问主入口
-# 浏览器打开：http://localhost:8080/index.html
+# 浏览器打开：http://localhost:8080/monitoring/index.html
 ```
+
+---
+
+### ✅ 验证安装
+
+1. **测试API连接**：访问 http://localhost:5000/api/kpi/batches
+2. **测试前端页面**：打开 http://localhost:8080/monitoring/kpi_dashboard.html
+3. **检查数据库连接**：
+   ```bash
+   python test_db_connection.py
+   ```
+
+如遇问题，请参考 [常见问题排查](#常见问题排查) 部分。
 
 ---
 
@@ -236,8 +273,39 @@ SELECT highway.calculate_anomaly_summary('20240922');
 ### 开发工具
 
 - **脚本语言**: PowerShell (Windows自动化)
-- **Python库**: pandas, geopandas, pyproj, shapely, psycopg2-binary
+- **Python库**: pandas, geopandas, pyproj, shapely, psycopg2-binary, tomli
 - **版本控制**: Git
+
+### 📦 依赖注册表
+
+**宪法要求**：所有新增依赖必须在此注册，说明用途、替代方案、选择理由（见 `.specify/memory/constitution.md` Principle XII）
+
+| 依赖包 | 版本要求 | 用途 | 为何需要 | 替代方案对比 |
+|--------|---------|------|----------|-------------|
+| **pandas** | Latest | 数据处理与分析 | 高效的DataFrame操作，用于批次数据聚合、统计计算 | ❌ NumPy：缺少DataFrame结构<br>❌ 自实现：需500+行代码 |
+| **geopandas** | Latest | 空间数据处理 | 集成Shapely+pandas，处理门架点位、路段几何数据 | ❌ Shapely alone：缺少DataFrame集成<br>❌ PostGIS only：需Python侧空间分析 |
+| **pyproj** | Latest | 坐标转换 | WGS84与投影坐标系转换，确保空间数据精度 | ❌ 自实现：椭球体数学复杂，易出错 |
+| **shapely** | Latest | 几何对象操作 | 创建Point/LineString/Polygon对象，ST_*操作的Python等价物 | ❌ 自实现：需300+行OGC标准实现 |
+| **psycopg2-binary** | Latest | PostgreSQL连接 | Python数据库驱动，执行SQL查询、调用存储过程 | ❌ psycopg3：v0.8.0时不稳定<br>✅ 选择binary：免编译依赖 |
+| **tomli** | Latest | TOML配置解析 | 读取config/database.toml配置文件 | ❌ 标准库（Python 3.11+）：项目要求3.8+<br>❌ configparser：不支持TOML格式 |
+| **Flask** | 2.x | Web API框架 | 提供RESTful API服务，支持10个前端页面数据查询 | ❌ FastAPI：过于复杂（异步、Pydantic强制）<br>❌ Django：重量级，违反极简原则 |
+| **flask-cors** | Latest | CORS跨域支持 | 允许前端(localhost:8080)访问API(localhost:5000) | ❌ 手动设置headers：易出错，Flask-CORS仅20KB |
+
+**前端依赖**（CDN加载，无npm）：
+- **Bootstrap 5.3**：UI框架（替代：Tailwind过于冗长，Material-UI太重）
+- **Chart.js 3.9.1**：图表库（替代：ECharts/D3.js/Plotly已在v0.6.0弃用，减少75%体积）
+- **Font Awesome 6.4**：图标库（替代：Material Icons风格不统一）
+
+**依赖审计记录**（v0.8.0）：
+- ✅ **已移除**（v0.7.0清理）：`seaborn`, `bokeh`, `dash`, `streamlit`, `altair`（5个未使用可视化库）
+- ✅ **前端统一**（v0.6.0清理）：从4个图表库（ECharts/Chart.js/D3.js/Plotly）整合为Chart.js
+- 📊 **当前状态**：6个Python核心依赖 + 2个Web框架 = 8个总依赖（符合极简原则）
+
+**新增依赖流程**：
+1. 在此表格添加新行，填写5列信息
+2. 在 `requirements.txt` 添加依赖
+3. 提交PR时引用此注册表作为justification
+4. 代码审查门禁#9自动验证注册表一致性
 
 ---
 

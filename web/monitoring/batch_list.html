@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>批次列表管理 - HOMDS v0.8.0</title>
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+            padding: 20px;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+            margin: 0;
+        }
+        
+        .back-btn {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            text-decoration: none;
+            transition: background 0.3s;
+            display: inline-block;
+        }
+        
+        .back-btn:hover {
+            background: rgba(255,255,255,0.3);
+            color: white;
+        }
+        
+        /* T043: Bootstrap卡片布局 */
+        .filter-card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        /* T045: 模式筛选按钮 */
+        .filter-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .filter-btn {
+            padding: 10px 20px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            background: white;
+            color: #495057;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        
+        .filter-btn:hover {
+            border-color: #667eea;
+            color: #667eea;
+        }
+        
+        .filter-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: #667eea;
+        }
+        
+        /* T044: 批次表格 */
+        .batch-table-container {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .batch-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .batch-table thead {
+            background: #f8f9fa;
+        }
+        
+        .batch-table th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            color: #495057;
+            border-bottom: 2px solid #dee2e6;
+        }
+        
+        .batch-table td {
+            padding: 15px;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .batch-table tbody tr:hover {
+            background: #f8f9fa;
+            cursor: pointer;
+        }
+        
+        /* T046: 质量评分颜色编码 */
+        .quality-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+        
+        .quality-excellent {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .quality-good {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .quality-poor {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .pattern-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            font-weight: 500;
+        }
+        
+        .pattern-workday {
+            background: #cfe2ff;
+            color: #084298;
+        }
+        
+        .pattern-weekend {
+            background: #d1e7dd;
+            color: #0a3622;
+        }
+        
+        .pattern-holiday {
+            background: #f8d7da;
+            color: #58151c;
+        }
+        
+        .stats-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 2em;
+            font-weight: 700;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+        
+        .stat-label {
+            color: #6c757d;
+            font-size: 0.9em;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #6c757d;
+        }
+        
+        .empty-state i {
+            font-size: 4em;
+            margin-bottom: 20px;
+            color: #dee2e6;
+        }
+        
+        @media (max-width: 768px) {
+            .filter-buttons {
+                justify-content: center;
+            }
+            
+            .batch-table {
+                font-size: 0.9em;
+            }
+            
+            .batch-table th,
+            .batch-table td {
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1><i class="fas fa-list-check me-2"></i>批次列表管理</h1>
+                <p>查看所有历史批次，按模式筛选，查看数据质量评分</p>
+            </div>
+            <a href="index.html" class="back-btn">
+                <i class="fas fa-arrow-left me-2"></i>返回主页
+            </a>
+        </div>
+    </div>
+
+    <!-- 统计卡片 -->
+    <div class="stats-card">
+        <h5 class="mb-3"><i class="fas fa-chart-bar me-2"></i>批次统计</h5>
+        <div class="stats-grid" id="stats-grid">
+            <div class="stat-item">
+                <div class="stat-value" id="total-batches">-</div>
+                <div class="stat-label">总批次数</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="avg-quality">-</div>
+                <div class="stat-label">平均质量评分</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="total-records">-</div>
+                <div class="stat-label">总记录数</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="valid-records">-</div>
+                <div class="stat-label">有效记录数</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- T045: 模式筛选按钮 -->
+    <div class="filter-card">
+        <h5 class="mb-3"><i class="fas fa-filter me-2"></i>模式筛选</h5>
+        <div class="filter-buttons">
+            <button class="filter-btn active" data-pattern="">
+                <i class="fas fa-globe me-2"></i>全部
+            </button>
+            <button class="filter-btn" data-pattern="workday">
+                <i class="fas fa-briefcase me-2"></i>工作日
+            </button>
+            <button class="filter-btn" data-pattern="weekend">
+                <i class="fas fa-mug-hot me-2"></i>周末
+            </button>
+            <button class="filter-btn" data-pattern="holiday_free">
+                <i class="fas fa-gift me-2"></i>节假日（免费）
+            </button>
+            <button class="filter-btn" data-pattern="holiday_nofree">
+                <i class="fas fa-calendar-alt me-2"></i>节假日（收费）
+            </button>
+        </div>
+    </div>
+
+    <!-- T044: 批次表格 -->
+    <div class="batch-table-container">
+        <h5 class="mb-3"><i class="fas fa-table me-2"></i>批次列表</h5>
+        <div id="table-content">
+            <div class="loading">
+                <i class="fas fa-spinner fa-spin fa-2x"></i>
+                <p class="mt-3">正在加载批次数据...</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 全局变量
+        let allBatches = [];
+        let currentPattern = '';
+        const API_BASE = 'http://127.0.0.1:5000/api';
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeFilters();
+            loadBatchList();
+        });
+
+        // T045: 初始化筛选按钮
+        function initializeFilters() {
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    // 更新按钮状态
+                    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    // 更新当前模式
+                    currentPattern = this.dataset.pattern;
+                    
+                    // 重新加载批次列表
+                    loadBatchList();
+                });
+            });
+        }
+
+        // 加载批次列表
+        async function loadBatchList() {
+            try {
+                showLoading();
+                
+                // 构建API URL
+                let url = `${API_BASE}/kpi/batches?dimension=gantry`;
+                if (currentPattern) {
+                    url += `&pattern_type=${currentPattern}`;
+                }
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if (data.code === 0) {
+                    allBatches = data.data.batches || [];
+                    renderBatchTable(allBatches);
+                    updateStatistics(allBatches);
+                } else {
+                    showError('加载批次列表失败: ' + data.message);
+                }
+            } catch (error) {
+                console.error('加载批次列表失败:', error);
+                showError('加载批次列表失败: ' + error.message);
+            }
+        }
+
+        // T044: 渲染批次表格
+        function renderBatchTable(batches) {
+            const container = document.getElementById('table-content');
+            
+            if (!batches || batches.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-inbox"></i>
+                        <h5>暂无批次数据</h5>
+                        <p>当前筛选条件下没有找到批次记录</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            let tableHTML = `
+                <table class="batch-table">
+                    <thead>
+                        <tr>
+                            <th><i class="fas fa-hashtag me-2"></i>批次ID</th>
+                            <th><i class="fas fa-calendar me-2"></i>模式类型</th>
+                            <th><i class="fas fa-star me-2"></i>数据质量评分</th>
+                            <th><i class="fas fa-database me-2"></i>总记录数</th>
+                            <th><i class="fas fa-check-circle me-2"></i>有效记录数</th>
+                            <th><i class="fas fa-percentage me-2"></i>有效率</th>
+                            <th><i class="fas fa-clock me-2"></i>创建时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+            
+            batches.forEach(batch => {
+                const validRate = batch.total_records > 0 
+                    ? ((batch.valid_records / batch.total_records) * 100).toFixed(1) 
+                    : 0;
+                
+                tableHTML += `
+                    <tr>
+                        <td><strong>${batch.batch_id}</strong></td>
+                        <td>${getPatternBadge(batch.pattern_type)}</td>
+                        <td>${getQualityBadge(batch.data_quality_score)}</td>
+                        <td>${batch.total_records.toLocaleString()}</td>
+                        <td>${batch.valid_records.toLocaleString()}</td>
+                        <td>${validRate}%</td>
+                        <td>${formatDateTime(batch.created_at)}</td>
+                    </tr>
+                `;
+            });
+            
+            tableHTML += `
+                    </tbody>
+                </table>
+            `;
+            
+            container.innerHTML = tableHTML;
+        }
+
+        // T046: 获取质量评分徽章（≥90绿色，70-89黄色，<70红色）
+        function getQualityBadge(score) {
+            let className = 'quality-badge ';
+            let icon = '';
+            
+            if (score >= 90) {
+                className += 'quality-excellent';
+                icon = '<i class="fas fa-check-circle me-1"></i>';
+            } else if (score >= 70) {
+                className += 'quality-good';
+                icon = '<i class="fas fa-exclamation-triangle me-1"></i>';
+            } else {
+                className += 'quality-poor';
+                icon = '<i class="fas fa-times-circle me-1"></i>';
+            }
+            
+            return `<span class="${className}">${icon}${score.toFixed(1)}</span>`;
+        }
+
+        // 获取模式类型徽章
+        function getPatternBadge(pattern) {
+            const patternMap = {
+                'workday': { label: '工作日', className: 'pattern-workday' },
+                'weekend': { label: '周末', className: 'pattern-weekend' },
+                'holiday_free': { label: '节假日（免费）', className: 'pattern-holiday' },
+                'holiday_nofree': { label: '节假日（收费）', className: 'pattern-holiday' }
+            };
+            
+            const info = patternMap[pattern] || { label: pattern, className: 'pattern-workday' };
+            return `<span class="pattern-badge ${info.className}">${info.label}</span>`;
+        }
+
+        // 更新统计数据
+        function updateStatistics(batches) {
+            if (!batches || batches.length === 0) {
+                document.getElementById('total-batches').textContent = '0';
+                document.getElementById('avg-quality').textContent = '-';
+                document.getElementById('total-records').textContent = '0';
+                document.getElementById('valid-records').textContent = '0';
+                return;
+            }
+            
+            // 计算统计数据
+            const totalBatches = batches.length;
+            const totalRecords = batches.reduce((sum, b) => sum + b.total_records, 0);
+            const validRecords = batches.reduce((sum, b) => sum + b.valid_records, 0);
+            const avgQuality = batches.reduce((sum, b) => sum + b.data_quality_score, 0) / totalBatches;
+            
+            // 更新显示
+            document.getElementById('total-batches').textContent = totalBatches;
+            document.getElementById('avg-quality').textContent = avgQuality.toFixed(1);
+            document.getElementById('total-records').textContent = totalRecords.toLocaleString();
+            document.getElementById('valid-records').textContent = validRecords.toLocaleString();
+        }
+
+        // 格式化日期时间
+        function formatDateTime(dateStr) {
+            if (!dateStr) return '-';
+            const date = new Date(dateStr);
+            return date.toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        // 显示加载状态
+        function showLoading() {
+            const container = document.getElementById('table-content');
+            container.innerHTML = `
+                <div class="loading">
+                    <i class="fas fa-spinner fa-spin fa-2x"></i>
+                    <p class="mt-3">正在加载批次数据...</p>
+                </div>
+            `;
+        }
+
+        // 显示错误
+        function showError(message) {
+            const container = document.getElementById('table-content');
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-exclamation-circle text-danger"></i>
+                    <h5 class="text-danger">加载失败</h5>
+                    <p>${message}</p>
+                    <button class="btn btn-primary" onclick="loadBatchList()">
+                        <i class="fas fa-redo me-2"></i>重试
+                    </button>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
+
