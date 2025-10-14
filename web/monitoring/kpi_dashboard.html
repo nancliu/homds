@@ -10,7 +10,6 @@
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
     <script src="../js/chart-utils.js"></script>
     <script src="../js/api-client.js"></script>
-    <script src="../js/shared/filter-panel.js"></script><!-- T036: 导入filter-panel.js -->
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -235,9 +234,6 @@
         <a href="index.html" class="back-btn">← 返回主页</a>
     </div>
 
-    <!-- T036: 统一筛选器面板（由FilterPanel组件渲染） -->
-    <div id="filter-panel"></div>
-
     <!-- 原有信息条（保留KPI筛选和对比批次） -->
     <div class="info-bar">
         <div class="info-text">
@@ -274,9 +270,7 @@
         let currentOverviewData = null;
         let comparisonBatchId = null;
         let comparisonData = null;
-        let currentDimensionFilter = 'gantry';  // T036: 默认维度
         let currentKpiFilter = '';
-        let filterPanelInstance = null;  // T036: FilterPanel实例
 
         // KPI指标适配关系表（基于数据库实际数据 - 验证批次: 20250922_20250928）
         // 参考文档: docs/KPI_APPLICABILITY_MATRIX.md
@@ -327,95 +321,14 @@
             }
         };
 
-        // T036: 页面加载完成后初始化（包括FilterPanel）
-        document.addEventListener('DOMContentLoaded', async function() {
-            // 初始化统一筛选器
-            await initializeFilterPanel();
-            
-            // 初始化原有组件
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
             initializeBatchSelector();
             initializeFilters();
             loadOverviewData();
         });
 
-        // T036: 初始化统一筛选器面板
-        async function initializeFilterPanel() {
-            try {
-                filterPanelInstance = new FilterPanel({
-                    containerId: 'filter-panel',
-                    defaultDimension: 'gantry',
-                    defaultPattern: 'workday',
-                    onChange: onFilterChange
-                });
-                
-                await filterPanelInstance.init();
-                
-                // T036: 监听filterChange事件，刷新KPI数据
-                document.addEventListener('filterChange', function(event) {
-                    const filters = event.detail;
-                    console.log('Filter changed in dashboard:', filters);
-                    
-                    // 更新全局状态
-                    currentDimensionFilter = filters.dimension;
-                    currentPattern = filters.pattern_type;
-                    
-                    // 更新筛选摘要
-                    updateFilterSummary(filters);
-                    
-                    // 重新加载KPI数据
-                    loadOverviewData();
-                });
-                
-                // 更新初始筛选摘要
-                updateFilterSummary(filterPanelInstance.getCurrentFilters());
-                
-                console.log('FilterPanel initialized successfully');
-            } catch (error) {
-                console.error('Failed to initialize FilterPanel:', error);
-            }
-        }
-        
-        // T036: 筛选器变化回调
-        function onFilterChange(filters) {
-            console.log('Filter callback triggered:', filters);
-        }
-        
-        // T036: 更新筛选摘要显示
-        function updateFilterSummary(filters) {
-            const summaryElement = document.getElementById('filter-summary');
-            if (!summaryElement) return;
-            
-            const dimensionLabels = {
-                'gantry': '门架',
-                'od': 'OD对',
-                'tollsquare_on': '收费广场（入口）',
-                'tollsquare_off': '收费广场（出口）'
-            };
-            
-            const patternLabels = {
-                'workday': '工作日',
-                'weekend': '周末',
-                'holiday_free': '节假日（免费）',
-                'holiday_nofree': '节假日（收费）'
-            };
-            
-            let summaryParts = [
-                `维度：${dimensionLabels[filters.dimension] || filters.dimension}`,
-                `模式：${patternLabels[filters.pattern_type] || filters.pattern_type}`
-            ];
-            
-            if (filters.batch_id) {
-                summaryParts.push(`批次：${filters.batch_id}`);
-            }
-            
-            if (filters.route_code) {
-                summaryParts.push(`路线：${filters.route_code}`);
-            }
-            
-            summaryElement.textContent = summaryParts.join(' | ');
-        }
-
-        // 初始化筛选器（KPI筛选器，维度筛选已由FilterPanel处理）
+        // 初始化筛选器（KPI筛选器）
         function initializeFilters() {
             const kpiFilter = document.getElementById('kpi-filter');
 
@@ -431,22 +344,17 @@
             updateKPIFilter();
         }
 
-        // 更新KPI筛选器选项（根据维度适配性）
+        // 更新KPI筛选器选项（显示所有维度的KPI）
         function updateKPIFilter() {
             const kpiFilter = document.getElementById('kpi-filter');
             kpiFilter.innerHTML = '<option value="">全部KPI</option>';
 
             let availableKPIs = {};
 
-            if (currentDimensionFilter) {
-                // 单一维度筛选：只显示该维度适用的KPI
-                availableKPIs = KPI_APPLICABILITY[currentDimensionFilter] || {};
-            } else {
-                // 全部维度：显示所有KPI（合并所有维度的KPI）
-                Object.values(KPI_APPLICABILITY).forEach(dimKPIs => {
-                    Object.assign(availableKPIs, dimKPIs);
-                });
-            }
+            // 显示所有KPI（合并所有维度的KPI）
+            Object.values(KPI_APPLICABILITY).forEach(dimKPIs => {
+                Object.assign(availableKPIs, dimKPIs);
+            });
 
             // 按KPI名称排序并添加选项
             Object.entries(availableKPIs)
@@ -481,11 +389,11 @@
         async function loadOverviewData() {
             try {
                 showLoading();
-                
+
                 const response = await apiClient.getKPIOverview({
                     pattern_type: currentPattern
                 });
-                
+
                 if (response.code === 0) {
                     currentOverviewData = response.data;
                     updateInfoBar(response);
@@ -503,13 +411,13 @@
         // 加载对比数据
         async function loadComparisonData() {
             if (!comparisonBatchId) return;
-            
+
             try {
                 const response = await apiClient.getKPIOverview({
                     pattern_type: currentPattern,
                     batch_id: comparisonBatchId
                 });
-                
+
                 if (response.code === 0) {
                     comparisonData = response.data;
                     renderKPICards();
@@ -533,14 +441,14 @@
                 'holiday_free': '节假日（免费）',
                 'holiday_nofree': '节假日（收费）'
             };
-            
+
             let infoContent = `${dimensions.join('、')} + ${response.batch_id} + ${patternNames[currentPattern]} + 口径说明（均值）`;
-            
+
             // 如果有对比批次，添加对比信息
             if (comparisonBatchId) {
                 infoContent += ` | 对比批次: ${comparisonBatchId}`;
             }
-            
+
             infoText.textContent = infoContent;
         }
 
@@ -548,28 +456,28 @@
         async function updateBatchSelector(response) {
             const batchSelect = document.getElementById('comparison-batch');
             batchSelect.innerHTML = '<option value="">选择对比批次</option>';
-            
+
             try {
                 // 获取所有可用批次
                 const batchesResponse = await apiClient.getAvailableBatches({
                     pattern_type: currentPattern
                 });
-                
+
                 if (batchesResponse.code === 0) {
                     const batches = batchesResponse.data.batches;
                     const currentBatch = batchesResponse.data.current_batch;
-                    
+
                     if (batches && batches.length > 0) {
                         batches.forEach(batchId => {
                             if (batchId !== currentBatch) {
                                 const option = document.createElement('option');
                                 option.value = batchId;
-                                
+
                                 // 格式化批次显示名称
                                 const batchDate = formatBatchDate(batchId);
                                 const isPrevBatch = batchId === response.prev_batch_id;
                                 option.textContent = `${batchId} (${batchDate})${isPrevBatch ? ' - 上一批次' : ''}`;
-                                
+
                                 batchSelect.appendChild(option);
                             }
                         });
@@ -593,7 +501,7 @@
                 }
             }
         }
-        
+
         // 格式化批次日期
         function formatBatchDate(batchId) {
             try {
@@ -612,7 +520,7 @@
             }
         }
 
-        // 渲染KPI卡片
+        // 渲染KPI卡片（显示所有维度）
         function renderKPICards() {
             const container = document.getElementById('kpi-cards-container');
             if (!currentOverviewData) {
@@ -622,17 +530,13 @@
 
             container.innerHTML = '';
 
-            // 应用维度筛选
-            const filteredData = currentDimensionFilter
-                ? currentOverviewData.filter(d => d.dimension === currentDimensionFilter)
-                : currentOverviewData;
-
-            if (filteredData.length === 0) {
-                container.innerHTML = '<div class="error">没有符合筛选条件的数据</div>';
+            // 显示所有维度（不进行维度筛选）
+            if (currentOverviewData.length === 0) {
+                container.innerHTML = '<div class="error">暂无数据</div>';
                 return;
             }
 
-            filteredData.forEach(dimensionData => {
+            currentOverviewData.forEach(dimensionData => {
                 const card = createDimensionCard(dimensionData);
                 if (card) {
                     container.appendChild(card);
