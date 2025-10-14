@@ -71,26 +71,55 @@ class FilterPanel {
 
     /**
      * T033: 加载筛选器选项（调用 /api/kpi/filter-options）
+     * FIX: 使用API_CONFIG.buildUrl构建正确的API URL
      * @param {string} dimension - 维度
      */
     async loadFilterOptions(dimension) {
+        const startTime = performance.now();
+
         try {
-            const response = await fetch(`/api/kpi/filter-options?dimension=${dimension}`);
+            // 检查API_CONFIG是否已加载
+            if (typeof API_CONFIG === 'undefined') {
+                throw new Error('API_CONFIG not loaded. Ensure config.js is loaded before filter-panel.js');
+            }
+
+            // 使用API_CONFIG构建完整URL
+            const url = API_CONFIG.buildUrl(API_CONFIG.endpoints.filterOptions, { dimension });
+
+            API_CONFIG.logStructured('INFO', 'FilterPanel', 'loading_filter_options', {
+                dimension: dimension,
+                url: url
+            });
+
+            const response = await fetch(url);
             const data = await response.json();
-            
+
             if (data.code === 0) {
                 this.availableOptions = {
                     patterns: data.data.available_patterns || [],
                     batches: data.data.available_batches || [],
                     routes: data.data.available_routes || []
                 };
-                
-                console.log(`Loaded filter options for ${dimension}:`, this.availableOptions);
+
+                const loadTime = performance.now() - startTime;
+                API_CONFIG.logStructured('INFO', 'FilterPanel', 'filter_options_loaded', {
+                    dimension: dimension,
+                    load_time_ms: Math.round(loadTime),
+                    patterns_count: this.availableOptions.patterns.length,
+                    batches_count: this.availableOptions.batches.length,
+                    routes_count: this.availableOptions.routes.length
+                });
             } else {
                 throw new Error(data.message || '加载筛选选项失败');
             }
         } catch (error) {
-            console.error('Failed to load filter options:', error);
+            // NFR-011: 结构化错误日志
+            API_CONFIG.logStructured('ERROR', 'FilterPanel', 'load_filter_options_failed', {
+                dimension: dimension,
+                error: error.message,
+                load_time_ms: Math.round(performance.now() - startTime)
+            });
+
             // T032: 处理空结果情况 - 设置空数组
             this.availableOptions = {
                 patterns: [],

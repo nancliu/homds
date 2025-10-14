@@ -1179,11 +1179,17 @@ def get_kpi_trend():
     """
     try:
         # 参数验证和提取
-        params = _validate_kpi_trend_params()
-        if isinstance(params, tuple):  # 返回错误响应
-            return params
-        
-        entity_id, dimension, pattern_type, kpi_name, limit = params
+        validation_result = _validate_kpi_trend_params()
+
+        # 检查是否为错误响应（包含Response对象和状态码的元组）
+        if isinstance(validation_result, tuple) and len(validation_result) == 2:
+            # 检查第一个元素是否为Response对象
+            from flask import Response
+            if hasattr(validation_result[0], '__class__') and 'Response' in validation_result[0].__class__.__name__:
+                return validation_result
+
+        # 正常情况：解包参数
+        entity_id, dimension, pattern_type, kpi_name, limit = validation_result
         
         # 调用服务层函数（符合SRP原则）
         from ..services.kpi_service import fetch_trend_data, detect_anomalies

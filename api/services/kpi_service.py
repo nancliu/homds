@@ -90,9 +90,9 @@ def detect_anomalies(trend_data, baseline_stats):
     """
     if not trend_data or not baseline_stats:
         return []
-    
-    baseline_mean = baseline_stats.get('mean', 0)
-    baseline_std = baseline_stats.get('std', 1)
+
+    baseline_mean = baseline_stats.get('baseline_mean', 0)
+    baseline_std = baseline_stats.get('baseline_std', 1)
     
     # Avoid division by zero
     if baseline_std == 0:

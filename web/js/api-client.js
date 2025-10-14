@@ -1,13 +1,27 @@
 /**
  * API工具类 - 用于前端与后端API通信
  * 提供统一的API调用接口和错误处理
+ * FIX: 使用API_CONFIG.baseUrl替代硬编码URL
  */
 class APIClient {
-    constructor(baseURL = 'http://127.0.0.1:5000/api') {
-        this.baseURL = baseURL;
+    constructor(baseURL = null) {
+        // FIX: 优先使用API_CONFIG，回退到传入参数或默认值
+        if (typeof API_CONFIG !== 'undefined' && API_CONFIG.baseUrl) {
+            this.baseURL = API_CONFIG.baseUrl + '/api';
+        } else {
+            this.baseURL = baseURL || 'http://localhost:5000/api';
+        }
+
         this.defaultHeaders = {
             'Content-Type': 'application/json'
         };
+
+        // 记录初始化日志
+        if (typeof API_CONFIG !== 'undefined' && API_CONFIG.logStructured) {
+            API_CONFIG.logStructured('INFO', 'APIClient', 'initialized', {
+                baseURL: this.baseURL
+            });
+        }
     }
 
     /**
@@ -15,6 +29,7 @@ class APIClient {
      * @param {string} endpoint - API端点
      * @param {Object} options - 请求选项
      * @returns {Promise} API响应
+     * NFR-011: 添加结构化日志
      */
     async request(endpoint, options = {}) {
         const url = `${this.baseURL}${endpoint}`;
@@ -24,17 +39,51 @@ class APIClient {
             ...options
         };
 
+        const startTime = performance.now();
+
         try {
             const response = await fetch(url, config);
             const data = await response.json();
-            
+
+            const loadTime = performance.now() - startTime;
+
             if (!response.ok) {
+                // NFR-011: 结构化错误日志（4xx/5xx）
+                if (typeof API_CONFIG !== 'undefined' && API_CONFIG.logStructured) {
+                    API_CONFIG.logStructured('ERROR', 'APIClient', 'api_error', {
+                        endpoint: endpoint,
+                        status_code: response.status,
+                        error_message: data.message || `HTTP ${response.status}`,
+                        load_time_ms: Math.round(loadTime)
+                    });
+                }
+
                 throw new Error(data.message || `HTTP ${response.status}`);
             }
-            
+
+            // NFR-011: 成功请求日志
+            if (typeof API_CONFIG !== 'undefined' && API_CONFIG.logStructured) {
+                API_CONFIG.logStructured('INFO', 'APIClient', 'api_success', {
+                    endpoint: endpoint,
+                    load_time_ms: Math.round(loadTime)
+                });
+            }
+
             return data;
         } catch (error) {
-            console.error(`API请求失败 [${endpoint}]:`, error);
+            // NFR-011: 网络错误或JSON解析错误
+            const loadTime = performance.now() - startTime;
+
+            if (typeof API_CONFIG !== 'undefined' && API_CONFIG.logStructured) {
+                API_CONFIG.logStructured('ERROR', 'APIClient', 'api_request_failed', {
+                    endpoint: endpoint,
+                    error: error.message,
+                    load_time_ms: Math.round(loadTime)
+                });
+            } else {
+                console.error(`API请求失败 [${endpoint}]:`, error);
+            }
+
             throw error;
         }
     }

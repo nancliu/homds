@@ -91,8 +91,8 @@ def fetch_baseline_stats(entity_id, dimension, pattern_type, kpi_name):
             else:
                 # No data available
                 return {
-                    'mean': 0,
-                    'std': 1,
+                    'baseline_mean': 0,
+                    'baseline_std': 1,
                     'upper_threshold': 2,
                     'lower_threshold': -2,
                     'batch_count': 0
@@ -107,8 +107,8 @@ def fetch_baseline_stats(entity_id, dimension, pattern_type, kpi_name):
         lower_threshold = baseline_mean - 2 * baseline_std
         
         return {
-            'mean': round(baseline_mean, 3),
-            'std': round(baseline_std, 3),
+            'baseline_mean': round(baseline_mean, 3),
+            'baseline_std': round(baseline_std, 3),
             'upper_threshold': round(upper_threshold, 3),
             'lower_threshold': round(lower_threshold, 3),
             'batch_count': batch_count
@@ -125,8 +125,8 @@ def fetch_baseline_stats(entity_id, dimension, pattern_type, kpi_name):
         
         # Return safe defaults
         return {
-            'mean': 0,
-            'std': 1,
+            'baseline_mean': 0,
+            'baseline_std': 1,
             'upper_threshold': 2,
             'lower_threshold': -2,
             'batch_count': 0
