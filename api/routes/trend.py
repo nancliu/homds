@@ -1,6 +1,12 @@
 from flask import request, jsonify
 from . import trend_bp
 from ..database import get_db
+from ..services.driver_service import calculate_driver_contributions
+from ..utils.logging_helper import log_api_request, log_error, log_query_result
+import logging
+import time
+
+logger = logging.getLogger(__name__)
 
 
 @trend_bp.route('/run', methods=['POST'])
@@ -56,32 +62,118 @@ def run_trend_detection():
 
 @trend_bp.route('/driver', methods=['POST'])
 def analyze_driver():
-    """触发：对单条异常项进行驱动因素分析（示例：货车/流量）"""
-    payload = request.get_json(silent=True) or {}
-    batch_id = payload.get('batch_id')
-    entity_id = payload.get('entity_id')
-    kpi_name = payload.get('kpi_name') or 'speed_mean'
-    dimension = 'gantry'
+    """
+    驱动因素分析API - 计算异常批次的归因分析 (符合spec.md FR-009)
 
-    if not batch_id or not entity_id:
+    Request Body:
+        {
+            "batch_id": "20250922_20250928",
+            "entity_id": "G000551001000110010",
+            "dimension": "gantry",
+            "pattern_type": "workday",
+            "kpi_name": "speed_mean"
+        }
+
+    Response:
+        {
+            "code": 200,
+            "data": {
+                "batch_id": "20250922_20250928",
+                "drivers": [
+                    {
+                        "factor_name": "flow_p85",
+                        "contribution_pct": 45.2,
+                        "correlation_coefficient": 0.78,
+                        "evidence_text": "流量P85与目标KPI呈强正相关关系"
+                    }
+                ],
+                "is_normal": false
+            }
+        }
+    """
+    try:
+        # Parse request data
+        data = request.get_json()
+        if not data:
+            return jsonify({
+                'code': 400,
+                'message': 'Request body is required'
+            }), 400
+
+        # Extract parameters
+        batch_id = data.get('batch_id')
+        entity_id = data.get('entity_id')
+        dimension = data.get('dimension')
+        pattern_type = data.get('pattern_type')
+        kpi_name = data.get('kpi_name')
+
+        # Validate required parameters
+        if not all([batch_id, entity_id, dimension, pattern_type, kpi_name]):
+            return jsonify({
+                'code': 400,
+                'message': 'Missing required parameters: batch_id, entity_id, dimension, pattern_type, kpi_name'
+            }), 400
+
+        # Log API request
+        log_api_request(logger, '/api/trend/driver', {
+            'batch_id': batch_id,
+            'entity_id': entity_id,
+            'dimension': dimension,
+            'pattern_type': pattern_type,
+            'kpi_name': kpi_name
+        })
+
+        # Start timing for performance monitoring (T020)
+        start_time = time.time()
+
+        # Calculate driver contributions (符合spec.md FR-009)
+        drivers = calculate_driver_contributions(
+            batch_id=batch_id,
+            entity_id=entity_id,
+            dimension=dimension,
+            pattern_type=pattern_type,
+            kpi_name=kpi_name
+        )
+
+        # Calculate elapsed time
+        elapsed_time = time.time() - start_time
+
+        # Determine if batch is normal (no significant drivers)
+        is_normal = len(drivers) == 0
+
+        # Log calculation results (T020 - 记录计算耗时、因素数量、Top1因素名称)
+        log_context = {
+            'calculation_time_ms': round(elapsed_time * 1000, 2),
+            'driver_count': len(drivers),
+            'is_normal': is_normal
+        }
+        if drivers:
+            log_context['top1_factor'] = drivers[0]['factor_name']
+            log_context['top1_contribution'] = drivers[0]['contribution_pct']
+
+        log_query_result(logger, f"Driver analysis for {entity_id} - {kpi_name}", log_context)
+
+        # Build response
+        response_data = {
+            'batch_id': batch_id,
+            'drivers': drivers,
+            'is_normal': is_normal
+        }
+
         return jsonify({
-            'code': 400,
-            'message': '参数缺失：batch_id / entity_id 必填'
-        }), 400
+            'code': 200,
+            'data': response_data
+        })
 
-    db = get_db()
-    results = db.execute_query(
-        "SELECT * FROM highway.analyze_trend_driver(%s, %s, %s, %s)",
-        (batch_id, dimension, entity_id, kpi_name)
-    )
+    except Exception as e:
+        log_error(logger, f"Driver analysis API failed", {
+            'error': str(e),
+            'request_data': request.get_json() if request.is_json else None
+        })
 
-    return jsonify({
-        'code': 0,
-        'batch_id': batch_id,
-        'dimension': dimension,
-        'entity_id': entity_id,
-        'kpi_name': kpi_name,
-        'drivers': results,
-    })
+        return jsonify({
+            'code': 500,
+            'message': 'Internal server error'
+        }), 500
 
 

@@ -102,6 +102,118 @@ class FrontendTester:
                 return {'success': False, 'error': f'获取对比批次失败: HTTP {comparison_response.status_code}'}
         except Exception as e:
             return {'success': False, 'error': str(e)}
+    
+    def test_filter_dimension_change(self) -> Dict[Any, Any]:
+        """T039: 测试筛选器维度切换功能（US4）"""
+        dimensions = ['gantry', 'od', 'tollsquare_on', 'tollsquare_off']
+        results = {}
+        
+        for dimension in dimensions:
+            try:
+                # 调用筛选器选项API
+                response = self.session.get(
+                    f"{self.api_url}/api/kpi/filter-options?dimension={dimension}", 
+                    timeout=10
+                )
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    
+                    # 验证返回字段
+                    has_patterns = 'available_patterns' in data.get('data', {})
+                    has_batches = 'available_batches' in data.get('data', {})
+                    has_routes = 'available_routes' in data.get('data', {})
+                    
+                    patterns = data.get('data', {}).get('available_patterns', [])
+                    batches = data.get('data', {}).get('available_batches', [])
+                    routes = data.get('data', {}).get('available_routes', [])
+                    
+                    # T031: 验证路线列表无重复（使用Set去重后长度应相等）
+                    route_codes = [r.get('route_code') for r in routes if isinstance(r, dict)]
+                    unique_routes = len(set(route_codes))
+                    total_routes = len(route_codes)
+                    no_duplicates = (unique_routes == total_routes)
+                    
+                    results[dimension] = {
+                        'success': True,
+                        'has_all_fields': has_patterns and has_batches and has_routes,
+                        'patterns_count': len(patterns),
+                        'batches_count': len(batches),
+                        'routes_count': total_routes,
+                        'unique_routes_count': unique_routes,
+                        'no_duplicates': no_duplicates
+                    }
+                else:
+                    results[dimension] = {
+                        'success': False, 
+                        'error': f'HTTP {response.status_code}'
+                    }
+            except Exception as e:
+                results[dimension] = {
+                    'success': False, 
+                    'error': str(e)
+                }
+        
+        return results
+    
+    def test_batch_list_filter(self) -> Dict[Any, Any]:
+        """T049: 测试批次列表模式筛选功能（US3）"""
+        patterns = ['', 'workday', 'weekend', 'holiday_free']  # 测试全部和3个模式
+        results = {}
+        
+        for pattern in patterns:
+            try:
+                # 调用批次列表API
+                url = f"{self.api_url}/api/kpi/batches?dimension=gantry"
+                if pattern:
+                    url += f"&pattern_type={pattern}"
+                
+                response = self.session.get(url, timeout=10)
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    
+                    # 验证返回字段
+                    batches = data.get('data', {}).get('batches', [])
+                    
+                    # T048: 验证质量评分字段存在
+                    has_quality_fields = True
+                    if batches:
+                        first_batch = batches[0]
+                        has_quality_fields = (
+                            'data_quality_score' in first_batch and
+                            'total_records' in first_batch and
+                            'valid_records' in first_batch
+                        )
+                    
+                    # T049: 验证模式筛选逻辑
+                    pattern_filter_works = True
+                    if pattern and batches:
+                        # 验证所有批次的pattern_type都匹配
+                        pattern_filter_works = all(
+                            b.get('pattern_type') == pattern for b in batches
+                        )
+                    
+                    pattern_label = pattern if pattern else '全部'
+                    results[pattern_label] = {
+                        'success': True,
+                        'has_quality_fields': has_quality_fields,
+                        'pattern_filter_works': pattern_filter_works,
+                        'batch_count': len(batches),
+                        'avg_quality': sum(b.get('data_quality_score', 0) for b in batches) / len(batches) if batches else 0
+                    }
+                else:
+                    results[pattern if pattern else '全部'] = {
+                        'success': False,
+                        'error': f'HTTP {response.status_code}'
+                    }
+            except Exception as e:
+                results[pattern if pattern else '全部'] = {
+                    'success': False,
+                    'error': str(e)
+                }
+        
+        return results
 
     def run_all_tests(self) -> Dict[str, Any]:
         """运行所有测试"""
@@ -179,6 +291,46 @@ class FrontendTester:
         else:
             print(f"❌ 批次对比功能失败: {comparison_test['error']}")
         
+        print()
+        
+        # T039: 测试筛选器维度切换
+        print("🔍 测试筛选器维度切换功能...")
+        filter_test = self.test_filter_dimension_change()
+        results['filter_dimension_change'] = filter_test
+        
+        successful_dims = sum(1 for r in filter_test.values() if r.get('success', False))
+        total_dims = len(filter_test)
+        
+        print(f"✅ 筛选器维度切换测试: {successful_dims}/{total_dims} 成功")
+        for dimension, result in filter_test.items():
+            if result.get('success'):
+                print(f"   {dimension}: ✅")
+                print(f"      - 字段完整: {result['has_all_fields']}")
+                print(f"      - 路线数: {result['routes_count']} (无重复: {result['no_duplicates']})")
+                print(f"      - 批次数: {result['batches_count']}, 模式数: {result['patterns_count']}")
+            else:
+                print(f"   {dimension}: ❌ {result.get('error', '未知错误')}")
+        
+        print()
+        
+        # T049: 测试批次列表模式筛选
+        print("🔍 测试批次列表模式筛选功能...")
+        batch_test = self.test_batch_list_filter()
+        results['batch_list_filter'] = batch_test
+        
+        successful_patterns = sum(1 for r in batch_test.values() if r.get('success', False))
+        total_patterns = len(batch_test)
+        
+        print(f"✅ 批次列表筛选测试: {successful_patterns}/{total_patterns} 成功")
+        for pattern, result in batch_test.items():
+            if result.get('success'):
+                print(f"   {pattern}: ✅")
+                print(f"      - 质量字段完整: {result['has_quality_fields']}")
+                print(f"      - 模式筛选正确: {result['pattern_filter_works']}")
+                print(f"      - 批次数: {result['batch_count']}, 平均质量: {result['avg_quality']:.1f}")
+            else:
+                print(f"   {pattern}: ❌ {result.get('error', '未知错误')}")
+        
         return results
 
     def print_summary(self, results: Dict[str, Any]):
@@ -202,14 +354,19 @@ class FrontendTester:
         overview_ok = results.get('kpi_overview', {}).get('success', False)
         pattern_ok = all(r.get('success', False) for r in results.get('pattern_switching', {}).values())
         comparison_ok = results.get('batch_comparison', {}).get('success', False)
+        filter_ok = all(r.get('success', False) for r in results.get('filter_dimension_change', {}).values())
+        batch_list_ok = all(r.get('success', False) for r in results.get('batch_list_filter', {}).values())
         
         print(f"\nKPI总览API: {'✅ 正常' if overview_ok else '❌ 异常'}")
         print(f"模式切换: {'✅ 正常' if pattern_ok else '❌ 异常'}")
         print(f"批次对比: {'✅ 正常' if comparison_ok else '❌ 异常'}")
+        print(f"筛选器维度切换 (T039): {'✅ 正常' if filter_ok else '❌ 异常'}")
+        print(f"批次列表筛选 (T049): {'✅ 正常' if batch_list_ok else '❌ 异常'}")
         
-        if api_ok and frontend_ok and overview_ok and pattern_ok and comparison_ok:
+        if api_ok and frontend_ok and overview_ok and pattern_ok and comparison_ok and filter_ok and batch_list_ok:
             print("\n🎉 所有功能测试通过！")
             print("   可以访问 http://127.0.0.1:8080/monitoring/kpi_dashboard.html 查看页面")
+            print("   批次管理：http://127.0.0.1:8080/monitoring/batch_list.html")
         else:
             print("\n⚠️ 部分功能测试失败，请检查相关服务")
 

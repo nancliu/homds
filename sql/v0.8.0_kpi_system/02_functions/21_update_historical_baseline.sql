@@ -12,20 +12,32 @@ CREATE OR REPLACE FUNCTION highway.update_historical_baseline(
 DECLARE
     v_cutoff_date DATE;
     v_batch_list TEXT[];
+    v_dimension VARCHAR(20);
 BEGIN
     -- 计算时间窗口（3个月）
     v_cutoff_date := CURRENT_DATE - INTERVAL '1 month' * p_lookback_months;
+    
+    -- 处理维度名称映射（tollsquare -> tollsquare_on/tollsquare_off）
+    v_dimension := p_dimension;
+    IF p_dimension = 'tollsquare' THEN
+        -- 对于tollsquare维度，需要分别处理on和off
+        RAISE NOTICE 'Processing tollsquare dimension: will update both tollsquare_on and tollsquare_off';
+        PERFORM highway.update_historical_baseline('tollsquare_on', p_lookback_months);
+        PERFORM highway.update_historical_baseline('tollsquare_off', p_lookback_months);
+        RETURN;
+    END IF;
 
-    -- 基于创建时间筛选近3个月的有效批次列表
+    -- 基于批次ID筛选近3个月的有效批次列表（使用批次ID的时间顺序）
+    -- 批次ID格式：YYYYMMDD_YYYYMMDD，取前8位作为开始日期进行比较
     SELECT ARRAY_AGG(DISTINCT batch_id ORDER BY batch_id)
     INTO v_batch_list
     FROM highway.batch_kpi_summary
-    WHERE dimension = p_dimension
-      AND created_at >= v_cutoff_date;
+    WHERE dimension = v_dimension
+      AND LEFT(batch_id, 8) >= TO_CHAR(v_cutoff_date, 'YYYYMMDD');
 
     -- 重建指定维度的历史基线（先删同维度再插入）
     DELETE FROM highway.historical_baseline hb
-    WHERE hb.dimension = p_dimension;
+    WHERE hb.dimension = v_dimension;
 
     INSERT INTO highway.historical_baseline (
         dimension, entity_id, pattern_type,
@@ -39,7 +51,7 @@ BEGIN
         baseline_start_date, baseline_end_date
     )
     SELECT
-        p_dimension AS dimension,
+        v_dimension AS dimension,
         entity_id,
         pattern_type,
         AVG(mtt_mean) AS mtt_baseline_mean,
@@ -59,12 +71,12 @@ BEGIN
         MIN(created_at::DATE),
         MAX(created_at::DATE)
     FROM highway.batch_kpi_summary
-    WHERE dimension = p_dimension
+    WHERE dimension = v_dimension
       AND (v_batch_list IS NULL OR batch_id = ANY(v_batch_list))
     GROUP BY entity_id, pattern_type;
 
     RAISE NOTICE 'Historical baseline updated: dimension=%, batches=%',
-        p_dimension, COALESCE(ARRAY_LENGTH(v_batch_list, 1), 0);
+        v_dimension, COALESCE(ARRAY_LENGTH(v_batch_list, 1), 0);
 END;
 $$ LANGUAGE plpgsql;
 

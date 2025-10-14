@@ -23,7 +23,7 @@ class Database:
             # 从环境变量读取数据库配置
             host = os.environ.get('PGHOST') or os.environ.get('DB_HOST') or 'localhost'
             port = os.environ.get('PGPORT') or os.environ.get('DB_PORT') or '5432'
-            database = os.environ.get('PGDATABASE') or os.environ.get('DB_NAME') or 'china_highway'
+            database = os.environ.get('PGDATABASE') or os.environ.get('DB_NAME') or 'sdzg'
             user = os.environ.get('PGUSER') or os.environ.get('DB_USER') or 'postgres'
             password = os.environ.get('PGPASSWORD') or os.environ.get('DB_PASSWORD') or 'postgres'
             

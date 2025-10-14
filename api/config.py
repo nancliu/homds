@@ -12,7 +12,7 @@ class Config:
     # 数据库配置
     DB_HOST = os.environ.get('PGHOST') or os.environ.get('DB_HOST') or 'localhost'
     DB_PORT = os.environ.get('PGPORT') or os.environ.get('DB_PORT') or '5432'
-    DB_NAME = os.environ.get('PGDATABASE') or os.environ.get('DB_NAME') or 'china_highway'
+    DB_NAME = os.environ.get('PGDATABASE') or os.environ.get('DB_NAME') or 'sdzg'
     DB_USER = os.environ.get('PGUSER') or os.environ.get('DB_USER') or 'postgres'
     DB_PASSWORD = os.environ.get('PGPASSWORD') or os.environ.get('DB_PASSWORD') or 'postgres'
 

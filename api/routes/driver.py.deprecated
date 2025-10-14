@@ -1,0 +1,219 @@
+"""
+Driver Analysis API Routes
+
+Implements driver factor attribution analysis API endpoints.
+Follows Constitution XI (SRP) - each function handles HTTP logic only.
+"""
+
+from flask import request, jsonify
+from . import driver_bp
+from ..services.driver_service import calculate_driver_contributions
+from ..utils.logging_helper import log_api_request, log_error
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+@driver_bp.route('/analysis', methods=['POST'])
+def driver_analysis_api():
+    """
+    驱动因素分析API - 计算异常批次的归因分析
+    
+    Request Body:
+        {
+            "batch_id": "20250922_20250928",
+            "entity_id": "G000551001000110010", 
+            "dimension": "gantry",
+            "pattern_type": "workday",
+            "kpi_name": "speed_mean"
+        }
+    
+    Response:
+        {
+            "code": 200,
+            "data": {
+                "batch_id": "20250922_20250928",
+                "drivers": [
+                    {
+                        "factor_name": "flow_p85",
+                        "contribution_pct": 45.2,
+                        "correlation_coefficient": 0.78,
+                        "evidence_text": "流量P85与目标KPI呈强正相关关系"
+                    }
+                ],
+                "is_normal": false
+            }
+        }
+    """
+    try:
+        # Parse request data
+        data = request.get_json()
+        if not data:
+            return jsonify({
+                'code': 400,
+                'message': 'Request body is required'
+            }), 400
+        
+        # Extract parameters
+        batch_id = data.get('batch_id')
+        entity_id = data.get('entity_id')
+        dimension = data.get('dimension')
+        pattern_type = data.get('pattern_type')
+        kpi_name = data.get('kpi_name')
+        
+        # Validate required parameters
+        if not all([batch_id, entity_id, dimension, pattern_type, kpi_name]):
+            return jsonify({
+                'code': 400,
+                'message': 'Missing required parameters: batch_id, entity_id, dimension, pattern_type, kpi_name'
+            }), 400
+        
+        # Log API request
+        log_api_request(logger, '/api/trend/driver', {
+            'batch_id': batch_id,
+            'entity_id': entity_id,
+            'dimension': dimension,
+            'pattern_type': pattern_type,
+            'kpi_name': kpi_name
+        })
+        
+        # Calculate driver contributions (符合spec.md FR-009)
+        drivers = calculate_driver_contributions(
+            batch_id=batch_id,
+            entity_id=entity_id,
+            dimension=dimension,
+            pattern_type=pattern_type,
+            kpi_name=kpi_name
+        )
+        
+        # Determine if batch is normal (no significant drivers)
+        is_normal = len(drivers) == 0
+        
+        # Build response
+        response_data = {
+            'batch_id': batch_id,
+            'drivers': drivers,
+            'is_normal': is_normal
+        }
+        
+        return jsonify({
+            'code': 200,
+            'data': response_data
+        })
+        
+    except Exception as e:
+        log_error(logger, f"Driver analysis API failed", {
+            'error': str(e),
+            'request_data': request.get_json() if request.is_json else None
+        })
+        
+        return jsonify({
+            'code': 500,
+            'message': 'Internal server error'
+        }), 500
+
+
+@driver_bp.route('/batch-comparison', methods=['POST'])
+def driver_batch_comparison_api():
+    """
+    批次对比驱动因素分析API
+    
+    Request Body:
+        {
+            "entity_id": "G000551001000110010",
+            "dimension": "gantry", 
+            "pattern_type": "workday",
+            "kpi_name": "speed_mean",
+            "batch_ids": ["20250915_20250921", "20250922_20250928"]
+        }
+    
+    Response:
+        {
+            "code": 200,
+            "data": {
+                "comparison_results": [
+                    {
+                        "batch_id": "20250915_20250921",
+                        "drivers": [...],
+                        "is_normal": false
+                    }
+                ]
+            }
+        }
+    """
+    try:
+        # Parse request data
+        data = request.get_json()
+        if not data:
+            return jsonify({
+                'code': 400,
+                'message': 'Request body is required'
+            }), 400
+        
+        # Extract parameters
+        entity_id = data.get('entity_id')
+        dimension = data.get('dimension')
+        pattern_type = data.get('pattern_type')
+        kpi_name = data.get('kpi_name')
+        batch_ids = data.get('batch_ids', [])
+        
+        # Validate required parameters
+        if not all([entity_id, dimension, pattern_type, kpi_name]):
+            return jsonify({
+                'code': 400,
+                'message': 'Missing required parameters: entity_id, dimension, pattern_type, kpi_name'
+            }), 400
+        
+        if not batch_ids or len(batch_ids) < 2:
+            return jsonify({
+                'code': 400,
+                'message': 'At least 2 batch_ids are required for comparison'
+            }), 400
+        
+        # Log API request
+        log_api_request(logger, '/api/trend/driver/batch-comparison', {
+            'entity_id': entity_id,
+            'dimension': dimension,
+            'pattern_type': pattern_type,
+            'kpi_name': kpi_name,
+            'batch_count': len(batch_ids)
+        })
+        
+        # Calculate driver contributions for all batches
+        comparison_results = []
+
+        for batch_id in batch_ids:
+            drivers = calculate_driver_contributions(
+                batch_id=batch_id,
+                entity_id=entity_id,
+                dimension=dimension,
+                pattern_type=pattern_type,
+                kpi_name=kpi_name
+            )
+            
+            comparison_results.append({
+                'batch_id': batch_id,
+                'drivers': drivers,
+                'is_normal': len(drivers) == 0
+            })
+        
+        # Build response
+        response_data = {
+            'comparison_results': comparison_results
+        }
+        
+        return jsonify({
+            'code': 200,
+            'data': response_data
+        })
+        
+    except Exception as e:
+        log_error(logger, f"Driver batch comparison API failed", {
+            'error': str(e),
+            'request_data': request.get_json() if request.is_json else None
+        })
+        
+        return jsonify({
+            'code': 500,
+            'message': 'Internal server error'
+        }), 500

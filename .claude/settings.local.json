@@ -68,7 +68,21 @@
       "Bash(Select-String -Pattern \"(baseline|batch|anomaly|kpi)\")",
       "Bash(Get-NetTCPConnection -LocalPort 5000 -ErrorAction SilentlyContinue)",
       "Bash(Select-Object LocalAddress, LocalPort, State, OwningProcess)",
-      "Bash(Format-Table)"
+      "Bash(Format-Table)",
+      "Bash(dir:*)",
+      "Bash(if [ -f config/.env ])",
+      "Bash(then wc -l config/.env)",
+      "Bash(else echo \"No config/.env\")",
+      "Bash(fi)",
+      "SlashCommand(/speckit.specify 需要根据docs\\01-项目方案\\v0.8.0升级方案-历史批次KPI分析与趋势监测系统.md、docs\\01-项目方案\\趋势分析开发计划.md和docs\\01-项目方案\\趋势分析页面设计方案.md完成趋势分析功能的开发和测试)",
+      "SlashCommand(/speckit.specify:*)",
+      "Bash(test:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(pip show:*)",
+      "Bash(ls:*)",
+      "Bash(if [ -d \"specs/001-docs-01-v0/checklists\" ])",
+      "Bash(then ls specs/001-docs-01-v0/checklists/*.md)",
+      "Bash(else echo \"0\")"
     ],
     "deny": [],
     "ask": []

@@ -12,13 +12,49 @@ __pycache__/
 
 # Node.js
 node_modules/
-package-lock.json
 .playwright-mcp/
+
+# Node logs and stores
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+
+# Node build outputs
+dist/
+build/
+
+# Playwright artifacts
+.playwright/
 
 # Test results
 playwright-report/
 test-results/
 
+# Python build and metadata
+build/
+dist/
+.eggs/
+*.egg-info/
+
+# Coverage and test caches
+.coverage
+coverage.xml
+htmlcov/
+.tox/
+.nox/
+.cache/
+.ruff_cache/
+
+# IDE settings
+.idea/
+.vs/
+
 # Windows special files
 nul
+Thumbs.db
+Desktop.ini
+
+# macOS special files
+.DS_Store
 
