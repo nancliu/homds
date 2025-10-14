@@ -214,6 +214,152 @@ web/js/
 - Font Awesome 6.4 - 图标库
 - 原生JavaScript - 无框架依赖
 
+### FilterPanel 使用指南
+
+**重要**：FilterPanel 是一个统一筛选组件 ([web/js/shared/filter-panel.js](web/js/shared/filter-panel.js))，但**不是所有页面都适合使用它**。请根据页面类型选择合适的筛选方式。
+
+#### ✅ 何时使用 FilterPanel
+
+**适用场景**：**单维度展示页面** - 用户需要在不同维度间切换查看数据
+
+**典型页面**：
+- [kpi_trend.html](web/monitoring/kpi_trend.html) - KPI趋势分析（用户选择一个维度查看其趋势）
+- [data_quality.html](web/monitoring/data_quality.html) - 数据质量监测（按维度查看质量指标）
+- [risk_assessment.html](web/monitoring/risk_assessment.html) - 风险评估（按维度评估风险）
+
+**使用示例**（正确）：
+```html
+<!-- Step 1: 引入 FilterPanel 脚本 -->
+<script src="../js/shared/filter-panel.js"></script>
+
+<!-- Step 2: 添加容器 div -->
+<div id="filter-panel"></div>
+
+<!-- Step 3: 初始化 FilterPanel -->
+<script>
+let filterPanelInstance = null;
+
+async function initializeFilterPanel() {
+    filterPanelInstance = new FilterPanel({
+        containerId: 'filter-panel',
+        defaultDimension: 'gantry',  // 默认维度
+        defaultPattern: 'workday',
+        onChange: onFilterChange
+    });
+
+    await filterPanelInstance.init();
+}
+
+function onFilterChange(filters) {
+    // 当用户切换维度/模式时，重新加载单一维度的数据
+    const dimension = filters.dimension;  // 'gantry', 'od', 'tollsquare_on', 'tollsquare_off'
+    const pattern = filters.pattern_type;
+
+    loadDataForSingleDimension(dimension, pattern);
+}
+</script>
+```
+
+**为什么适用**：单维度页面一次只显示一个维度的数据，用户需要通过筛选器**切换**到其他维度。
+
+#### ❌ 何时**不使用** FilterPanel
+
+**不适用场景**：**多维度总览页面** - 同时展示所有维度的数据对比
+
+**典型页面**：
+- **[kpi_dashboard.html](web/monitoring/kpi_dashboard.html) ✅ 正确实现** - KPI总览（同时显示4个维度卡片）
+- [index.html](web/monitoring/index.html) - 系统导航（不需要筛选）
+
+**错误示例**（❌ 不要这样做）：
+```html
+<!-- ❌ 错误：在 kpi_dashboard.html 使用 FilterPanel -->
+<div id="filter-panel"></div>  <!-- 这会隐藏其他3个维度 -->
+
+<div id="kpi-cards-container">
+    <!-- 本应显示 4 个维度卡片，但 FilterPanel 会过滤掉 3 个 -->
+    <div class="dimension-card">门架</div>
+    <div class="dimension-card">收费广场入口</div>
+    <div class="dimension-card">收费广场出口</div>
+    <div class="dimension-card">OD对</div>
+</div>
+```
+
+**正确替代方案**（✅ kpi_dashboard.html 当前实现）：
+```html
+<!-- ✅ 正确：使用页面级控制器（模式切换/批次对比） -->
+<div class="pattern-toggle-container">
+    <button class="pattern-btn active" data-pattern="workday">工作日</button>
+    <button class="pattern-btn" data-pattern="weekend">周末</button>
+    <button class="pattern-btn" data-pattern="holiday_free">节假日（免费）</button>
+    <button class="pattern-btn" data-pattern="holiday_nofree">节假日（收费）</button>
+</div>
+
+<div class="info-bar">
+    <span id="current-info">门架、收费广场入口、收费广场出口、OD对 + 工作日</span>
+    <select id="comparison-batch">
+        <option value="">选择对比批次</option>
+        <!-- 批次选项 -->
+    </select>
+</div>
+
+<div id="kpi-cards-container">
+    <!-- 始终显示所有 4 个维度，不进行维度筛选 -->
+</div>
+
+<script>
+// 模式切换：影响所有维度
+document.querySelectorAll('.pattern-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const pattern = this.dataset.pattern;
+        loadAllDimensions(pattern);  // 加载所有4个维度的数据
+    });
+});
+
+// 渲染函数：显示所有维度
+function renderKPICards() {
+    currentOverviewData.forEach(dimensionData => {
+        // 显示每个维度的卡片（门架、OD、收费广场）
+        createDimensionCard(dimensionData);
+    });
+}
+</script>
+```
+
+**为什么不适用**：多维度总览页面的价值在于**对比**所有维度。如果使用 FilterPanel 进行维度筛选，会破坏这个核心功能。
+
+#### 决策流程图
+
+```
+开始
+  ↓
+页面是否同时展示多个维度？
+  ├── 是 → ❌ 不使用 FilterPanel
+  │         → 使用页面级控制器（模式/批次切换）
+  │         → 示例: kpi_dashboard.html
+  │
+  └── 否 → 页面是否需要在维度间切换？
+            ├── 是 → ✅ 使用 FilterPanel
+            │         → 示例: kpi_trend.html, data_quality.html
+            │
+            └── 否 → ❌ 不使用 FilterPanel
+                      → 示例: index.html (导航页)
+```
+
+#### 最佳实践
+
+1. **单一职责原则**：
+   - FilterPanel 的职责是**维度切换**
+   - 如果页面不需要维度切换，就不要使用它
+
+2. **用户体验优先**：
+   - 多维度页面：让用户一次看到所有维度（更快的对比）
+   - 单维度页面：让用户选择一个维度深入分析（更专注）
+
+3. **代码示例参考**：
+   - ✅ **正确使用**：参考 [kpi_trend.html](web/monitoring/kpi_trend.html)
+   - ❌ **错误使用（已修复）**：kpi_dashboard.html v0.8.0之前的版本
+   - ✅ **正确替代**：参考当前 [kpi_dashboard.html](web/monitoring/kpi_dashboard.html)（已移除FilterPanel）
+
 ## 目录结构
 
 ```

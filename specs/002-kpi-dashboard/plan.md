@@ -5,9 +5,10 @@
 
 ## Summary
 
-**Primary Requirement**: Remove the FilterPanel component from the KPI dashboard page ([web/monitoring/kpi_dashboard.html](../../web/monitoring/kpi_dashboard.html)) because it is designed to show all four dimensions simultaneously, not switch between dimensions.
+**Primary Requirement**: Remove the FilterPanel component from the KPI dashboard page (web/monitoring/kpi_dashboard.html) because it is designed to show all four dimensions simultaneously, not switch between dimensions.
 
 **Technical Approach**:
+
 1. Remove FilterPanel script import from kpi_dashboard.html
 2. Remove FilterPanel container div and initialization code
 3. Clean up dimension-specific filtering logic that relied on FilterPanel
@@ -18,21 +19,28 @@
 ## Technical Context
 
 **Language/Version**: HTML5 + JavaScript ES6+ (no build step)
+
 **Primary Dependencies**:
+
 - Bootstrap 5.3 (UI framework)
 - Chart.js 3.9.1 (charting library)
 - Native JavaScript (no React/Vue/Angular)
 - Custom components: FilterPanel, APIClient, ChartUtils
 
 **Storage**: N/A (pure frontend change)
+
 **Testing**:
+
 - Manual browser testing (Chrome/Firefox/Edge)
 - Automated Playwright tests (tests/test_frontend_functionality.py)
 - Visual regression testing (verify all 4 cards render)
 
 **Target Platform**: Modern web browsers (Chrome 90+, Firefox 88+, Safari 14+, Edge 90+)
+
 **Project Type**: Web frontend (static HTML/CSS/JS served via http-server or Python SimpleHTTPServer)
+
 **Performance Goals**:
+
 - Page load time < 2 seconds (with API data)
 - No console errors or warnings
 - Reduced DOM complexity (remove unused FilterPanel elements)
@@ -44,7 +52,8 @@
 - Must maintain visual consistency with other dashboard pages
 
 **Scale/Scope**:
-- Single HTML file modification ([web/monitoring/kpi_dashboard.html](../../web/monitoring/kpi_dashboard.html))
+
+- Single HTML file modification (web/monitoring/kpi_dashboard.html)
 - ~10-15 lines of code removal
 - 1 documentation update (CLAUDE.md or new usage guide)
 
@@ -94,21 +103,21 @@
 
 ### Documentation (this feature)
 
-```
+```text
 specs/002-kpi-dashboard/
 ├── spec.md                  # Feature specification (completed)
 ├── plan.md                  # This file (implementation plan)
 ├── research.md              # Phase 0: Not needed (no unknowns)
 ├── data-model.md            # Phase 1: Not needed (no data model changes)
 ├── contracts/               # Phase 1: Not needed (no API changes)
-├── quickstart.md            # Phase 1: Quick testing guide (will be created)
+├── quickstart.md            # Phase 1: Quick testing guide (completed)
 └── checklists/
     └── requirements.md      # Specification quality checklist (completed)
 ```
 
 ### Source Code (repository root)
 
-```
+```text
 web/monitoring/
 ├── kpi_dashboard.html       # [MODIFY] Remove FilterPanel import and usage
 ├── kpi_trend.html           # [NO CHANGE] Legitimately uses FilterPanel (single-dimension page)
@@ -195,9 +204,10 @@ The removed FilterPanel component would have called `/api/kpi/filter-options`, b
 
 ### Phase 1.3: Quickstart Guide
 
-**Status**: ✓ REQUIRED (simple testing guide)
+**Status**: ✓ COMPLETED
 
-A quickstart.md file will be created to provide:
+A quickstart.md file has been created providing:
+
 1. Pre-change verification steps (confirm FilterPanel is currently present)
 2. Post-change verification steps (confirm removal successful)
 3. Manual testing checklist (pattern toggle, batch comparison, visual layout)
@@ -211,7 +221,7 @@ Based on the feature specification, here are the specific changes required:
 
 #### Files to Modify
 
-1. **[web/monitoring/kpi_dashboard.html](../../web/monitoring/kpi_dashboard.html)** (PRIMARY):
+1. **web/monitoring/kpi_dashboard.html** (PRIMARY):
    - [ ] Remove line 14: `<script src="../js/shared/filter-panel.js"></script>`
    - [ ] Remove line 240: `<div id="filter-panel"></div>`
    - [ ] Remove lines 342-377: FilterPanel initialization code block
@@ -235,11 +245,7 @@ Based on the feature specification, here are the specific changes required:
 
 #### Files to Create
 
-1. **specs/002-kpi-dashboard/quickstart.md**:
-   - [ ] Pre-change verification steps
-   - [ ] Post-change verification steps
-   - [ ] Manual testing checklist
-   - [ ] Automated test commands
+1. **specs/002-kpi-dashboard/quickstart.md**: ✅ COMPLETED
 
 2. **docs/02-数据说明/FilterPanel使用指南.md** (OPTIONAL):
    - [ ] When to use FilterPanel (single-dimension pages)
@@ -250,18 +256,20 @@ Based on the feature specification, here are the specific changes required:
 #### Verification Steps
 
 **Visual Verification** (Manual):
+
 1. [ ] Start http-server: `npx http-server web/ -p 8080 -c-1`
 2. [ ] Start API server: `python api/app.py`
-3. [ ] Open http://localhost:8080/monitoring/kpi_dashboard.html
+3. [ ] Open <http://localhost:8080/monitoring/kpi_dashboard.html>
 4. [ ] Verify: No FilterPanel component visible at top of page
 5. [ ] Verify: Pattern toggle buttons (workday/weekend/holiday) work
 6. [ ] Verify: All 4 dimension cards (门架/收费广场入口/收费广场出口/OD) visible
 7. [ ] Verify: Batch comparison selector works
 8. [ ] Verify: KPI filter dropdown works
 9. [ ] Verify: No console errors related to FilterPanel
-10. [ ] Verify: Info bar shows "当前筛选: 维度：xxx | 模式：xxx | 批次：xxx" (dimension removed)
+10. [ ] Verify: Info bar shows "当前筛选: 模式：xxx | 批次：xxx" (dimension removed)
 
 **Automated Verification** (Playwright):
+
 ```bash
 # Run existing frontend tests
 python -m pytest tests/test_frontend_functionality.py::test_kpi_dashboard -v
@@ -312,8 +320,8 @@ Phase 2 (task generation) is handled by the `/speckit.tasks` command, which will
 
 ### Next Steps
 
-1. **Review this plan** with user/team
-2. **Run `/speckit.tasks`** to generate dependency-ordered tasks
+1. **Review** this plan with user/team
+2. **Run** `/speckit.tasks` to generate dependency-ordered tasks
 3. **Execute tasks** following the implementation checklist
 4. **Test** using quickstart.md guide
 5. **Merge** after all quality gates pass
