@@ -769,7 +769,7 @@
             });
         });
 
-        // 初始化页面
+        // 初始化页面 (T016: 支持无entity_id的聚合趋势)
         async function initializePage() {
             try {
                 // 解析URL参数
@@ -793,11 +793,29 @@
                 // 加载筛选选项
                 await loadFilterOptions();
 
-                // 如果有实体ID，加载数据
-                if (currentEntityId) {
+                // T016, T017: 如果有kpi_name但无entity_id，加载聚合趋势
+                if (!currentEntityId && currentKpiName) {
+                    // 显示聚合提示
+                    const entitySelect = document.getElementById('entity-selector');
+                    const aggregateOption = document.createElement('option');
+                    aggregateOption.value = '__AVG__';
+                    aggregateOption.textContent = '平均值 (所有实体聚合)';
+                    aggregateOption.selected = true;
+                    entitySelect.insertBefore(aggregateOption, entitySelect.firstChild);
+
+                    // 设置entity_id为聚合标记
+                    currentEntityId = '__AVG__';
+
+                    // 加载聚合趋势数据
+                    await loadAggregateTrendData();
+                }
+                // 如果有实体ID，加载实体数据
+                else if (currentEntityId && currentEntityId !== '__AVG__') {
                     await loadTrendData();
-                } else {
-                    showErrorState('请选择实体ID');
+                }
+                // 否则显示提示
+                else {
+                    showNoDataState('请从KPI总览选择指标，或手动选择实体');
                 }
 
                 // 绑定事件
@@ -945,6 +963,65 @@
                 console.error('加载趋势数据失败:', error);
                 showErrorState('加载数据失败: ' + error.message);
             }
+        }
+
+        // T017: 加载聚合趋势数据 (查询batch_kpi_summary聚合所有实体)
+        async function loadAggregateTrendData() {
+            try {
+                showLoadingState();
+
+                // FIXED: 使用特殊entity_id='__AGG__'查询聚合趋势
+                // 后端应支持entity_id='__AGG__'来返回维度级别的聚合趋势
+                const trendResponse = await apiClient.getKPITrend({
+                    entity_id: '__AGG__',  // 特殊标记：请求聚合数据
+                    dimension: currentDimension,
+                    pattern_type: currentPatternType,
+                    kpi_name: currentKpiName,
+                    limit: 16
+                });
+
+                if (trendResponse.code !== 0 || !trendResponse.data) {
+                    showNoDataState('暂无聚合趋势数据');
+                    return;
+                }
+
+                currentData = trendResponse.data;
+
+                // 检查是否有趋势数据
+                if (!currentData.trend_data || currentData.trend_data.length === 0) {
+                    showNoDataState('该维度暂无历史批次数据');
+                    return;
+                }
+
+                // 更新页面显示
+                updateCurrentValueCard();
+                updateStatsCard();
+                updateTrendChart();
+                updateBatchTable({ alerts: [] }); // 聚合趋势无异常批次
+
+            } catch (error) {
+                console.error('加载聚合趋势数据失败:', error);
+                showErrorState('加载聚合数据失败: ' + error.message);
+            }
+        }
+
+        // 辅助函数：获取KPI单位
+        function getKPIUnit(kpiName) {
+            const units = {
+                'speed_mean': 'km/h',
+                'free_flow_speed': 'km/h',
+                'speed_std': 'km/h',
+                'flow_mean': 'veh/h',
+                'flow_p85': 'veh/h',
+                'flow_p95': 'veh/h',
+                'mtt_mean': '分钟',
+                'tt50': '分钟',
+                'tt85': '分钟',
+                'tt95': '分钟',
+                'capacity_utilization': '%',
+                'congestion_hours': '小时'
+            };
+            return units[kpiName] || '';
         }
 
         // 更新当前值卡片

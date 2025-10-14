@@ -1,0 +1,243 @@
+openapi: 3.0.3
+info:
+  title: HOMDS KPI Overview API
+  description: |
+    KPI overview endpoint for dashboard - existing endpoint, no breaking changes.
+    Documented here for reference in Feature 003-kpi-kpi.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5000/api
+    description: Local development server
+
+paths:
+  /kpi/overview:
+    get:
+      summary: Get KPI overview for all 4 dimensions
+      description: |
+        Returns aggregated KPI data for all 4 dimensions (gantry, tollsquare_on, tollsquare_off, od).
+
+        **Usage in Feature 003-kpi-kpi**:
+        - Without `batch_id`: Fetches current/latest batch KPIs
+        - With `batch_id`: Fetches historical batch KPIs for comparison
+
+        **No breaking changes** - existing API preserved.
+
+      operationId: getKPIOverview
+      tags:
+        - KPI Analysis
+
+      parameters:
+        - name: pattern_type
+          in: query
+          description: Traffic pattern type
+          required: false
+          schema:
+            type: string
+            enum: [workday, weekend, holiday_free, holiday_nofree]
+            default: workday
+          example: workday
+
+        - name: batch_id
+          in: query
+          description: |
+            Optional batch ID for historical data comparison.
+            If omitted, returns latest batch data.
+          required: false
+          schema:
+            type: string
+            pattern: '^\d{8}_\d{8}$'
+          example: "20250915_20250921"
+
+      responses:
+        '200':
+          description: Successful response with 4-dimension KPI data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPIOverviewResponse'
+
+        '400':
+          description: Invalid parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    KPIOverviewResponse:
+      type: object
+      required:
+        - code
+        - message
+        - data
+        - applicability
+        - latest_batch_id
+        - pattern_type
+      properties:
+        code:
+          type: integer
+          example: 0
+        message:
+          type: string
+          example: success
+        data:
+          type: array
+          description: Array of 4 dimension objects
+          items:
+            $ref: '#/components/schemas/DimensionData'
+          minItems: 4
+          maxItems: 4
+        applicability:
+          type: object
+          description: KPI type applicability matrix for each dimension
+          additionalProperties:
+            $ref: '#/components/schemas/ApplicabilityFlags'
+        latest_batch_id:
+          type: string
+          description: Most recent batch ID for this pattern
+          example: "20250922_20250928"
+        prev_batch_id:
+          type: string
+          nullable: true
+          description: Previous batch ID (for default comparison)
+          example: "20250915_20250921"
+        pattern_type:
+          type: string
+          enum: [workday, weekend, holiday_free, holiday_nofree]
+          example: workday
+        batch_id:
+          type: string
+          nullable: true
+          description: Requested batch ID (if historical data requested)
+          example: "20250915_20250921"
+
+    DimensionData:
+      type: object
+      required:
+        - dimension
+        - entity_count
+      properties:
+        dimension:
+          type: string
+          enum: [gantry, tollsquare_on, tollsquare_off, od]
+          example: gantry
+        entity_count:
+          type: integer
+          description: Number of entities in this dimension
+          example: 246
+        # Speed KPIs (gantry only)
+        speed_mean:
+          type: number
+          nullable: true
+          example: 85.3
+        free_flow_speed:
+          type: number
+          nullable: true
+          example: 92.5
+        speed_std:
+          type: number
+          nullable: true
+          example: 12.4
+        speed_volatility_index:
+          type: number
+          nullable: true
+          example: 0.15
+        # Flow KPIs (all dimensions)
+        flow_mean:
+          type: number
+          nullable: true
+          example: 450.2
+        flow_p85:
+          type: number
+          nullable: true
+          example: 520.5
+        flow_p95:
+          type: number
+          nullable: true
+          example: 580.3
+        # Capacity KPIs (all dimensions)
+        capacity_utilization:
+          type: number
+          nullable: true
+          example: 0.72
+        # Congestion KPIs (gantry only)
+        congestion_hours:
+          type: number
+          nullable: true
+          example: 2.5
+        vc_ratio:
+          type: number
+          nullable: true
+          example: 0.68
+        # Time KPIs (od only)
+        mtt_mean:
+          type: number
+          nullable: true
+          example: 12.5
+        tt50:
+          type: number
+          nullable: true
+          example: 11.8
+        tt85:
+          type: number
+          nullable: true
+          example: 14.2
+        tt95:
+          type: number
+          nullable: true
+          example: 16.5
+        # Data quality (gantry only)
+        data_completeness:
+          type: number
+          nullable: true
+          example: 0.95
+
+    ApplicabilityFlags:
+      type: object
+      required:
+        - time
+        - speed
+        - flow
+        - congestion
+        - data_quality_speed
+      properties:
+        time:
+          type: boolean
+          description: Travel time KPIs applicable (MTT, TT50, etc.)
+        speed:
+          type: boolean
+          description: Speed KPIs applicable (speed_mean, free_flow_speed, etc.)
+        flow:
+          type: boolean
+          description: Flow KPIs applicable (flow_p85, flow_p95, etc.)
+        congestion:
+          type: boolean
+          description: Congestion KPIs applicable (congestion_hours, vc_ratio)
+        data_quality_speed:
+          type: boolean
+          description: Speed data quality metrics applicable
+
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: integer
+          example: 500
+        message:
+          type: string
+          example: "获取KPI总览失败: Database connection error"
+
+tags:
+  - name: KPI Analysis

@@ -40,13 +40,22 @@ def _validate_kpi_trend_params():
             'message': 'kpi_name参数必填'
         }), 400
     
-    # 检查KPI字段是否存在
+    # 检查KPI字段是否存在（完整列表，基于batch_kpi_summary表结构）
     valid_kpi_fields = [
-        'mtt_mean', 'tt50', 'tt85', 'tt95',
-        'speed_mean', 'speed_std', 'free_flow_speed',
-        'flow_mean', 'flow_p85', 'flow_p95',
-        'capacity_utilization', 'congestion_hours',
-        'speed_volatility_index', 'peak_dispersion'
+        # 时间类KPI (OD维度)
+        'mtt_mean', 'mtt_p85', 'mtt_std', 'tt50', 'tt85', 'tt95',
+        # 速度类KPI (门架维度)
+        'speed_mean', 'speed_std', 'speed_p85', 'free_flow_speed',
+        # 流量类KPI (全维度)
+        'flow_mean', 'flow_p50', 'flow_p85', 'flow_p95',
+        # 容量与拥堵类KPI
+        'capacity_utilization', 'congestion_hours', 'vc_ratio',
+        'estimated_capacity', 'capacity_redundancy', 'throughput_capacity', 'throughput_total',
+        # 数据质量类KPI
+        'data_completeness', 'speed_coverage_pct', 'speed_data_quality',
+        'data_points_count', 'sample_count', 'has_speed_gaps',
+        # 其他KPI
+        'speed_volatility_index', 'peak_dispersion', 'distance_km'
     ]
     
     if kpi_name not in valid_kpi_fields:
@@ -67,21 +76,32 @@ def _validate_kpi_trend_params():
 def _get_kpi_unit(kpi_name):
     """
     获取KPI单位（单一职责：单位映射）
-    
+
     Args:
         kpi_name (str): KPI指标名称
-        
+
     Returns:
         str: KPI单位
     """
     kpi_units = {
-        'mtt_mean': '分钟', 'tt50': '分钟', 'tt85': '分钟', 'tt95': '分钟',
-        'speed_mean': 'km/h', 'speed_std': 'km/h', 'free_flow_speed': 'km/h',
-        'flow_mean': 'veh/h', 'flow_p85': 'veh/h', 'flow_p95': 'veh/h',
-        'capacity_utilization': '%', 'congestion_hours': '小时',
-        'speed_volatility_index': '%', 'peak_dispersion': '%'
+        # 时间类KPI
+        'mtt_mean': '分钟', 'mtt_p85': '分钟', 'mtt_std': '分钟',
+        'tt50': '分钟', 'tt85': '分钟', 'tt95': '分钟',
+        # 速度类KPI
+        'speed_mean': 'km/h', 'speed_std': 'km/h', 'speed_p85': 'km/h', 'free_flow_speed': 'km/h',
+        # 流量类KPI
+        'flow_mean': 'veh/h', 'flow_p50': 'veh/h', 'flow_p85': 'veh/h', 'flow_p95': 'veh/h',
+        # 容量与拥堵类KPI
+        'capacity_utilization': '%', 'congestion_hours': '小时', 'vc_ratio': '',
+        'estimated_capacity': 'veh/h', 'capacity_redundancy': '%',
+        'throughput_capacity': 'veh/h', 'throughput_total': 'veh',
+        # 数据质量类KPI
+        'data_completeness': '%', 'speed_coverage_pct': '%', 'speed_data_quality': '',
+        'data_points_count': '', 'sample_count': '', 'has_speed_gaps': '',
+        # 其他KPI
+        'speed_volatility_index': '%', 'peak_dispersion': '%', 'distance_km': 'km'
     }
-    
+
     return kpi_units.get(kpi_name, '')
 
 def _cache_get(cache_key: str):
@@ -1065,11 +1085,17 @@ def get_batches():
         # T042: 添加批次日志（记录查询的模式类型、返回批次数量）
         logger.info(f"批次列表查询 - 维度:{dimension}, 模式:{pattern_type or '全部'}, 返回批次数:{len(batches)}")
 
+        # 计算latest_batch_id和prev_batch_id（用于前端默认对比）
+        latest_batch_id = batches[0]['batch_id'] if batches else None
+        prev_batch_id = batches[1]['batch_id'] if len(batches) > 1 else None
+
         return jsonify({
             'code': 0,
             'message': 'success',
             'data': {
                 'batches': batches,
+                'latest_batch_id': latest_batch_id,
+                'prev_batch_id': prev_batch_id,
                 'dimension': dimension,
                 'pattern_type': pattern_type,
                 'count': len(batches)
@@ -1171,7 +1197,7 @@ def get_kpi_trend():
     """
     获取KPI趋势数据 - 重构版本（符合SRP原则）
     查询参数:
-    - entity_id: 实体ID（必填）
+    - entity_id: 实体ID（必填，特殊值 '__AGG__' 表示聚合查询）
     - dimension: 维度类型 (gantry/tollsquare_on/tollsquare_off/od)
     - pattern_type: 模式类型 (workday/weekend/holiday_free/holiday_nofree)
     - kpi_name: KPI指标名称 (speed_mean/flow_p85/mtt_mean等)
@@ -1190,23 +1216,123 @@ def get_kpi_trend():
 
         # 正常情况：解包参数
         entity_id, dimension, pattern_type, kpi_name, limit = validation_result
-        
-        # 调用服务层函数（符合SRP原则）
+
+        # FIXED: 检查是否为聚合查询请求（entity_id='__AGG__'）
+        if entity_id == '__AGG__':
+            # 聚合查询：返回维度级别的平均值趋势
+            db = get_db()
+
+            # 特殊处理：has_speed_gaps是布尔类型，使用COUNT计算比例
+            # speed_data_quality是字符串类型，无法直接聚合
+            if kpi_name == 'has_speed_gaps':
+                aggregate_query = """
+                    SELECT
+                        batch_id,
+                        (COUNT(CASE WHEN has_speed_gaps = true THEN 1 END)::float /
+                         NULLIF(COUNT(*), 0) * 100) as kpi_value,
+                        MIN(created_at) as created_at
+                    FROM highway.batch_kpi_summary
+                    WHERE dimension = %s
+                      AND pattern_type = %s
+                    GROUP BY batch_id
+                    ORDER BY batch_id DESC
+                    LIMIT %s
+                """
+            elif kpi_name == 'speed_data_quality':
+                # speed_data_quality返回每个批次中A/B等级的比例（%）
+                aggregate_query = """
+                    SELECT
+                        batch_id,
+                        (COUNT(CASE WHEN speed_data_quality IN ('A', 'B') THEN 1 END)::float /
+                         NULLIF(COUNT(*), 0) * 100) as kpi_value,
+                        MIN(created_at) as created_at
+                    FROM highway.batch_kpi_summary
+                    WHERE dimension = %s
+                      AND pattern_type = %s
+                      AND speed_data_quality IS NOT NULL
+                    GROUP BY batch_id
+                    ORDER BY batch_id DESC
+                    LIMIT %s
+                """
+            else:
+                aggregate_query = f"""
+                    SELECT
+                        batch_id,
+                        AVG({kpi_name}) as kpi_value,
+                        MIN(created_at) as created_at
+                    FROM highway.batch_kpi_summary
+                    WHERE dimension = %s
+                      AND pattern_type = %s
+                      AND {kpi_name} IS NOT NULL
+                    GROUP BY batch_id
+                    ORDER BY batch_id DESC
+                    LIMIT %s
+                """
+
+            trend_results = db.execute_query(aggregate_query, (dimension, pattern_type, limit))
+
+            # 计算聚合基线统计
+            if trend_results:
+                kpi_values = [float(r['kpi_value']) for r in trend_results if r['kpi_value'] is not None]
+                if kpi_values:
+                    import statistics
+                    baseline_mean = statistics.mean(kpi_values)
+                    baseline_std = statistics.stdev(kpi_values) if len(kpi_values) > 1 else 0
+                else:
+                    baseline_mean, baseline_std = 0, 0
+            else:
+                baseline_mean, baseline_std = 0, 0
+
+            baseline_stats = {
+                'baseline_mean': baseline_mean,
+                'baseline_std': baseline_std,
+                'upper_threshold': baseline_mean + (2 * baseline_std),
+                'lower_threshold': baseline_mean - (2 * baseline_std)
+            }
+
+            # 格式化返回数据
+            trend_data = [
+                {
+                    'batch_id': r['batch_id'],
+                    'kpi_value': float(r['kpi_value']) if r['kpi_value'] is not None else None,
+                    'created_at': r['created_at'].isoformat() if r.get('created_at') else None
+                }
+                for r in trend_results
+            ]
+
+            kpi_unit = _get_kpi_unit(kpi_name)
+
+            return jsonify({
+                'code': 0,
+                'message': 'success',
+                'data': {
+                    'trend_data': trend_data,
+                    'baseline': baseline_stats,
+                    'kpi_name': kpi_name,
+                    'kpi_unit': kpi_unit,
+                    'entity_id': '__AGG__',
+                    'dimension': dimension,
+                    'pattern_type': pattern_type,
+                    'limit': limit
+                }
+            })
+
+        # 正常的实体级查询
         from ..services.kpi_service import fetch_trend_data, detect_anomalies
         from ..services.baseline_service import fetch_baseline_stats
-        
+
         # 获取趋势数据
         trend_data = fetch_trend_data(entity_id, dimension, pattern_type, kpi_name, limit)
-        
+
         # 获取基线统计
         baseline_stats = fetch_baseline_stats(entity_id, dimension, pattern_type, kpi_name)
-        
+
         # 异常检测
         enhanced_trend_data = detect_anomalies(trend_data, baseline_stats)
-        
+
         # 确定KPI单位
         kpi_unit = _get_kpi_unit(kpi_name)
-        
+
         # 构建响应
         return jsonify({
             'code': 0,
@@ -1222,7 +1348,7 @@ def get_kpi_trend():
                 'limit': limit
             }
         })
-        
+
     except Exception as e:
         logger.error(f"获取KPI趋势数据失败: {str(e)}")
         return jsonify({

@@ -82,7 +82,8 @@
       "Bash(ls:*)",
       "Bash(if [ -d \"specs/001-docs-01-v0/checklists\" ])",
       "Bash(then ls specs/001-docs-01-v0/checklists/*.md)",
-      "Bash(else echo \"0\")"
+      "Bash(else echo \"0\")",
+      "Bash(Select-Object -First 5)"
     ],
     "deny": [],
     "ask": []

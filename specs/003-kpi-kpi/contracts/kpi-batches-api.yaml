@@ -1,0 +1,237 @@
+openapi: 3.0.3
+info:
+  title: HOMDS KPI Batches API
+  description: |
+    Enhanced batch listing endpoint with current/previous batch labeling.
+    Part of Feature 003-kpi-kpi: KPI Dashboard Improvements.
+  version: 1.0.0
+  contact:
+    name: HOMDS Development Team
+
+servers:
+  - url: http://localhost:5000/api
+    description: Local development server
+
+paths:
+  /kpi/batches:
+    get:
+      summary: Get batch list with labels
+      description: |
+        Returns list of available batches for a specific pattern_type and dimension,
+        with special labels marking the current and previous batches.
+
+        **Enhancement for Feature 003-kpi-kpi**:
+        - Added `is_current` and `is_previous` boolean flags
+        - Added `label` field with Chinese markers: "(当前批次)" and "(上一批次)"
+        - Existing fields preserved for backward compatibility
+
+      operationId: getKPIBatches
+      tags:
+        - KPI Analysis
+
+      parameters:
+        - name: pattern_type
+          in: query
+          description: Pattern type filter (optional, returns all patterns if omitted)
+          required: false
+          schema:
+            type: string
+            enum: [workday, weekend, holiday_free, holiday_nofree]
+          example: workday
+
+        - name: dimension
+          in: query
+          description: Dimension type for filtering batches
+          required: false
+          schema:
+            type: string
+            enum: [gantry, tollsquare_on, tollsquare_off, od]
+            default: gantry
+          example: gantry
+
+      responses:
+        '200':
+          description: Successful response with batch list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchListResponse'
+              examples:
+                workdayBatches:
+                  summary: Workday pattern batches (typical)
+                  value:
+                    code: 0
+                    message: success
+                    data:
+                      batches:
+                        - batch_id: "20250922_20250928"
+                          pattern_type: workday
+                          is_current: true
+                          is_previous: false
+                          label: "20250922_20250928 (当前批次)"
+                          data_quality_score: 85.3
+                          total_records: 246
+                          valid_records: 221
+                          created_at: "2025-09-29T10:30:00Z"
+                        - batch_id: "20250915_20250921"
+                          pattern_type: workday
+                          is_current: false
+                          is_previous: true
+                          label: "20250915_20250921 (上一批次)"
+                          data_quality_score: 83.7
+                          total_records: 246
+                          valid_records: 218
+                          created_at: "2025-09-22T10:30:00Z"
+                        - batch_id: "20250908_20250914"
+                          pattern_type: workday
+                          is_current: false
+                          is_previous: false
+                          label: "20250908_20250914"
+                          data_quality_score: 87.1
+                          total_records: 246
+                          valid_records: 225
+                          created_at: "2025-09-15T10:30:00Z"
+                      count: 16
+                      dimension: gantry
+                      pattern_type: workday
+
+        '400':
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 400
+                message: "不支持的维度类型: invalid_dimension"
+
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 500
+                message: "获取批次清单失败: Database connection failed"
+
+components:
+  schemas:
+    BatchListResponse:
+      type: object
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          type: integer
+          description: Response code (0 = success, non-zero = error)
+          example: 0
+        message:
+          type: string
+          description: Response message
+          example: success
+        data:
+          type: object
+          required:
+            - batches
+            - count
+          properties:
+            batches:
+              type: array
+              description: List of batch objects
+              items:
+                $ref: '#/components/schemas/Batch'
+            count:
+              type: integer
+              description: Total number of batches returned
+              example: 16
+            dimension:
+              type: string
+              description: Dimension filter applied
+              enum: [gantry, tollsquare_on, tollsquare_off, od]
+              example: gantry
+            pattern_type:
+              type: string
+              description: Pattern type filter applied (null if not filtered)
+              enum: [workday, weekend, holiday_free, holiday_nofree]
+              nullable: true
+              example: workday
+
+    Batch:
+      type: object
+      required:
+        - batch_id
+        - pattern_type
+        - is_current
+        - is_previous
+        - label
+        - data_quality_score
+        - total_records
+        - valid_records
+      properties:
+        batch_id:
+          type: string
+          description: Batch identifier in format YYYYMMDD_YYYYMMDD
+          pattern: '^\d{8}_\d{8}$'
+          example: "20250922_20250928"
+        pattern_type:
+          type: string
+          description: Traffic pattern type
+          enum: [workday, weekend, holiday_free, holiday_nofree]
+          example: workday
+        is_current:
+          type: boolean
+          description: True if this is the most recent batch for this pattern+dimension
+          example: true
+        is_previous:
+          type: boolean
+          description: True if this is the immediate predecessor batch for this pattern+dimension
+          example: false
+        label:
+          type: string
+          description: Display label with Chinese markers (当前批次/上一批次) appended if applicable
+          example: "20250922_20250928 (当前批次)"
+        data_quality_score:
+          type: number
+          format: float
+          description: Data quality score from 0-100 (from highway.batch_quality_summary)
+          minimum: 0
+          maximum: 100
+          example: 85.3
+        total_records:
+          type: integer
+          description: Total number of entity records in this batch
+          minimum: 0
+          example: 246
+        valid_records:
+          type: integer
+          description: Number of records with data_completeness >= 0.8
+          minimum: 0
+          example: 221
+        created_at:
+          type: string
+          format: date-time
+          description: Batch creation timestamp (ISO 8601)
+          nullable: true
+          example: "2025-09-29T10:30:00Z"
+
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: integer
+          description: Error code (non-zero)
+          example: 400
+        message:
+          type: string
+          description: Human-readable error message
+          example: "不支持的维度类型: invalid_dimension"
+
+tags:
+  - name: KPI Analysis
+    description: KPI data retrieval and analysis endpoints
