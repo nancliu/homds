@@ -76,7 +76,7 @@ description: "Implementation task list for KPI Trend Analysis & Driver Factor At
 ### 测试
 
 - [ ] T013 [US1] 单元测试api/services/kpi_service.py（测试detect_anomalies函数 - 正常值、+2σ边界、-2σ边界、NaN处理）
-- [ ] T014 [US1] 端到端测试（tests/test_api_endpoints.py::test_kpi_trend_with_anomalies - 验证返回JSON包含anomalies字段）
+- [ ] T014 [US1] 端到端测试（tests/test_api_endpoints.py::test_kpi_trend - 验证返回JSON包含trend_data与baseline，异常标注前端基于±2σ规则计算）
 - [ ] T014b [US1] 实现批次列表列排序（web/monitoring/batch_list.html::sortBatchTable(column) - 点击表头按任意列升序/降序排序，默认按偏离度绝对值降序）
 
 **Checkpoint 1**: User Story 1完成 - 用户可查看KPI趋势并识别异常（估计2天）
@@ -106,7 +106,7 @@ description: "Implementation task list for KPI Trend Analysis & Driver Factor At
 ### 前端实现 - 驱动因素面板
 
 - [X] T023 [P] [US2] 创建驱动因素面板组件（web/js/shared/driver-panel.js - Bootstrap Modal，包含雷达图和贡献度表格）
-- [X] T024 [P] [US2] 实现KPI点击事件（web/monitoring/kpi_trend.html - Chart.js onClick回调，调用POST /api/trend/driver）
+- [X] T024 [P] [US2] 实现KPI点击事件（web/monitoring/kpi_trend.html - ECharts click回调，调用POST /api/trend/driver）
 - [X] T025 [US2] 渲染驱动因素雷达图（web/js/shared/driver-panel.js::renderDriverRadarChart() - ECharts radar显示Top 2驱动因素）
 - [X] T026 [US2] 渲染贡献度排名表格（web/js/shared/driver-panel.js::renderContributionTable() - 显示因素名、贡献度≥10%、显著性p<0.05）
 
@@ -189,10 +189,12 @@ description: "Implementation task list for KPI Trend Analysis & Driver Factor At
 - [X] T053 [P] 安全加固（api/services/driver_service.py - 添加SQL注入防护，参数白名单验证）✅ 完成 - Whitelist validation for KPI/dimension/pattern
 - [X] T054 更新API文档 ✅ 完成 - Phase 5 completion report created
 - [X] T055 更新用户手册 ✅ 完成 - Integrated into Phase 5 report
-- [X] T056 运行完整测试套件 ✅ 完成 - 28/32 tests passing (87.5%), 16/16 unit tests, 11/11 core API tests
-- [X] T057 验证quickstart.md ✅ 完成 - Driver analysis working with real data (G000551002000110010)
+ - [ ] T056 运行完整测试套件（门禁） - 所有API测试=100%通过；总体覆盖率≥80%（低于阈值则修复后重跑）
+ - [ ] T056a 修复失败测试与补齐缺失用例（定位失败原因，提交修复）
+ - [ ] T056b 生成覆盖率报告并存档（tests/coverage/ 与 docs/05-执行记录/）
+ - [X] T057 验证quickstart.md ✅ 完成 - Driver analysis working with real data (G000551002000110010)
 
-**Checkpoint 5**: 系统完整集成，所有用户故事验证通过（估计+1.5天，累计8天）
+ **Checkpoint 5（门禁）**: 系统完整集成，所有用户故事验证通过；API测试通过率=100%，总体测试覆盖率≥80%（不满足则不得合并）（估计+1.5天，累计8天）
 
 ---
 

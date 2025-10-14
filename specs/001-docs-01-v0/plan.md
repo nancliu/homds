@@ -62,15 +62,15 @@
 
 | Principle | Compliance Status | Notes |
 |-----------|------------------|-------|
-| **I. Data Integrity First** | ✅ PASS | 只读访问`highway.batch_kpi_summary`和`historical_baseline`表，无数据修改操作 |
-| **II. Multi-Dimensional Analysis** | ✅ PASS | 支持4维度（gantry/od/tollsquare_on/tollsquare_off）×4模式（workday/weekend/holiday_free/holiday_nofree） |
-| **III. SQL-First Development** | ✅ PASS | 趋势数据查询和基线统计均在PostgreSQL执行，前端仅负责展示 |
-| **V. API-Driven Frontend** | ✅ PASS | 前端通过Fetch调用Flask API（`/api/kpi/trend`, `/api/trend/driver`），无直接数据库访问 |
-| **VI. Test Coverage** | ⚠️ PARTIAL | 当前API测试8/9通过（88.9%），需修复为9/9（100%）。前端测试需补充。 |
-| **VII. Documentation as Code** | ✅ PASS | CLAUDE.md已更新，spec.md完整，plan.md（本文件）提供实现指南 |
-| **IX. Code Comprehension** | ⚠️ NEEDS ATTENTION | 现有实现中驱动因素贡献度计算逻辑不清晰，需重构为清晰的Pearson相关系数计算 |
-| **XI. Simplicity (SOLID/SRP)** | ⚠️ NEEDS REFACTOR | 现有`get_kpi_trend()`函数约180行，超过50行限制。需拆分为：数据查询、基线计算、异常检测三个独立函数 |
-| **NFR-011. Observability** | ⚠️ NEW REQUIREMENT | 需添加结构化日志输出（API错误、页面加载时间、数据加载失败事件） |
+| **I. SQL-First Development** | ✅ PASS | 趋势数据与基线统计在PostgreSQL执行 |
+| **II. SOLID Principles** | ⚠️ NEEDS REFACTOR | `get_kpi_trend()`超50行，需拆分服务层 |
+| **III. Test-First (NON-NEGOTIABLE)** | ⚠️ PARTIAL | API测试须100%，覆盖率≥80% |
+| **IV. Version Control & Deprecation** | ✅ PASS | 旧版本归档至deprecated目录 |
+| **V. Dependency Minimization** | ✅ PASS | 无新增依赖，使用现有库 |
+| **VI. Maintainability Contract** | ⚠️ NEEDS ATTENTION | 增补注释与文档说明复杂逻辑 |
+| **VII. Configuration & Secret Management** | ✅ PASS | 配置项通过环境变量 |
+| **VIII. Spatial Index Enforcement** | ⚠️ ADD GATE | 对任何空间/大表查询添加EXPLAIN/索引检查任务 |
+| 性能/质量门（Performance Standards/Quality Gates） | ⚠️ ADD GATE | 将性能与质量门转化为测试门禁 |
 
 ### Gate Evaluation
 

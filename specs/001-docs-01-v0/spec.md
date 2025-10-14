@@ -3,7 +3,7 @@
 **Feature Branch**: `001-docs-01-v0`
 **Created**: 2025-10-13
 **Last Updated**: 2025-10-13
-**Status**: ✅ **Implemented** (Core functionality complete)
+**Status**: 🚧 **In progress** (Re-implementing per plan.md)
 **Input**: User description: "需要根据docs\01-项目方案\v0.8.0升级方案-历史批次KPI分析与趋势监测系统.md、docs\01-项目方案\趋势分析开发计划.md和docs\01-项目方案\趋势分析页面设计方案.md完成趋势分析功能的开发和测试"
 
 ## Implementation Status
@@ -30,9 +30,7 @@
 - ✅ 响应式布局
 
 **Pending Features**:
-- ⚠️ 驱动因素分析API (User Story 2 - P1) - 需要实现 `/api/trend/driver`
-- ⚠️ 批次列表底部表格 (User Story 3 - P2) - 前端部分实现,需完善排序/筛选
-- ⚠️ 异常批次列表API (`/api/kpi/alerts`) - 未实现
+- （空）— 核心API均已按计划实现，进入优化与测试阶段
 
 ## Clarifications
 
@@ -223,7 +221,7 @@
 
 - **A-001**: highway.batch_kpi_summary表已包含至少16批次的历史数据(2025-W24至2025-W39),且数据质量符合要求
 - **A-002**: highway.historical_baseline表已计算并存储所有实体的基线统计信息(baseline_mean, baseline_std, thresholds)
-- **A-003**: 驱动因素分析API(POST /api/trend/driver)已实现并返回符合规范的JSON结构(端点标准化为POST /api/trend/driver,统一命名规范)
+- **A-003**: 驱动因素分析API(POST /api/trend/driver)按OpenAPI合约推进中；以`tasks.md`为进度真源
 - **A-004**: 前端可使用ECharts 5.x库进行图表渲染,无需额外安装其他可视化库
 - **A-005**: 用户从KPI总览页跳转时携带的URL参数格式正确且值有效(kpi_name/dimension/pattern_type在枚举范围内)
 - **A-006**: 数据库查询性能满足要求:单次趋势数据查询(16批次)响应时间<500ms
