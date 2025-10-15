@@ -42,21 +42,39 @@ def fetch_baseline_stats(entity_id, dimension, pattern_type, kpi_name):
         db = get_db()
         
         # First try to get pre-calculated baseline from historical_baseline table
-        baseline_query = """
-            SELECT 
-                AVG(kpi_value) as baseline_mean,
-                STDDEV(kpi_value) as baseline_std,
-                COUNT(*) as batch_count
-            FROM highway.historical_baseline
-            WHERE entity_id = %s 
-              AND dimension = %s
-              AND pattern_type = %s
-              AND kpi_name = %s
-              AND kpi_value IS NOT NULL
-        """
+        # Map KPI names to their corresponding baseline fields
+        kpi_field_mapping = {
+            'speed_mean': 'speed_baseline_mean',
+            'speed_std': 'speed_baseline_std',
+            'mtt_mean': 'mtt_baseline_mean',
+            'mtt_std': 'mtt_baseline_std',
+            'flow_mean': 'flow_baseline_mean',
+            'flow_std': 'flow_baseline_std'
+        }
+        
+        baseline_field = kpi_field_mapping.get(kpi_name)
+        if baseline_field:
+            baseline_query = f"""
+                SELECT 
+                    {baseline_field} as baseline_mean,
+                    {baseline_field.replace('_mean', '_std')} as baseline_std,
+                    baseline_batch_count as batch_count
+                FROM highway.historical_baseline
+                WHERE entity_id = %s 
+                  AND dimension = %s
+                  AND pattern_type = %s
+                  AND {baseline_field} IS NOT NULL
+            """
+        else:
+            # If KPI not found in mapping, skip historical_baseline
+            baseline_query = None
         
         params = (entity_id, dimension, pattern_type, kpi_name)
-        baseline_result = db.execute_query(baseline_query, params)
+        
+        if baseline_query:
+            baseline_result = db.execute_query(baseline_query, params)
+        else:
+            baseline_result = None
         
         if baseline_result and len(baseline_result) > 0:
             baseline_data = baseline_result[0]

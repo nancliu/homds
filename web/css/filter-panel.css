@@ -1,0 +1,345 @@
+/**
+ * Filter Panel Styles for Enhanced Multi-Dimensional Entity Filter
+ * Feature: 004-kpi
+ * Created: 2025-10-15
+ *
+ * Provides styles for:
+ * - Loading indicators
+ * - Entity count badges
+ * - Refresh button
+ * - Filter dropdown states
+ * - Count animation transitions
+ */
+
+/* =============================================================================
+ * Loading Indicator
+ * ============================================================================= */
+
+.filter-select option[value=""]:first-child {
+    color: #6c757d;
+    font-style: italic;
+}
+
+.filter-select:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    background-color: #e9ecef;
+}
+
+/* Loading spinner animation */
+.loading-spinner {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid #f3f3f3;
+    border-top: 2px solid #3498db;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin-left: 0.5rem;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* =============================================================================
+ * Entity Count Badge
+ * ============================================================================= */
+
+.entity-count-badge {
+    display: inline-block;
+    padding: 0.25em 0.6em;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+    vertical-align: baseline;
+    border-radius: 0.25rem;
+    background-color: #0d6efd;
+    color: #fff;
+    margin-left: 0.5rem;
+    transition: all 0.3s ease-in-out;
+}
+
+.entity-count-badge.updating {
+    transform: scale(1.2);
+    background-color: #f0ad4e !important; /* Warning color during update */
+    animation: pulse 0.5s ease-in-out;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+}
+
+/* =============================================================================
+ * Refresh Button
+ * ============================================================================= */
+
+#manual-refresh-btn {
+    transition: all 0.2s ease-in-out;
+}
+
+#manual-refresh-btn:hover:not(:disabled) {
+    transform: rotate(90deg);
+}
+
+#manual-refresh-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#manual-refresh-btn .fa-refresh {
+    transition: transform 0.3s ease-in-out;
+}
+
+#manual-refresh-btn:active:not(:disabled) .fa-refresh {
+    transform: rotate(180deg);
+}
+
+/* =============================================================================
+ * Filter Dropdown States
+ * ============================================================================= */
+
+.filter-select {
+    transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.filter-select.loading {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+}
+
+.filter-select.error {
+    border-color: #dc3545;
+    box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25);
+}
+
+.filter-select option:disabled {
+    color: #adb5bd;
+    font-style: italic;
+}
+
+/* =============================================================================
+ * Count Animation Transitions
+ * ============================================================================= */
+
+.count-transition {
+    animation: fadeIn 0.3s ease-in-out;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(-5px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Count change indicator */
+.count-change-indicator {
+    display: inline-block;
+    font-size: 0.75rem;
+    margin-left: 0.25rem;
+    animation: slideIn 0.3s ease-in-out;
+}
+
+.count-change-indicator.positive {
+    color: #28a745;
+}
+
+.count-change-indicator.negative {
+    color: #dc3545;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateX(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* =============================================================================
+ * Error States
+ * ============================================================================= */
+
+.error-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 2rem;
+    text-align: center;
+}
+
+.error-icon {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+}
+
+.error-message {
+    font-size: 1.125rem;
+    font-weight: 500;
+    color: #dc3545;
+    margin-bottom: 1rem;
+}
+
+.retry-btn {
+    padding: 0.5rem 1.5rem;
+    font-size: 1rem;
+    border: none;
+    border-radius: 0.25rem;
+    background-color: #0d6efd;
+    color: #fff;
+    cursor: pointer;
+    transition: background-color 0.2s ease-in-out;
+}
+
+.retry-btn:hover {
+    background-color: #0b5ed7;
+}
+
+.retry-btn:active {
+    background-color: #0a58ca;
+}
+
+/* =============================================================================
+ * No Data State
+ * ============================================================================= */
+
+.no-data-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 2rem;
+    text-align: center;
+}
+
+.no-data-icon {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+}
+
+.no-data-message {
+    font-size: 1.125rem;
+    font-weight: 500;
+    color: #6c757d;
+    margin-bottom: 0.5rem;
+}
+
+.no-data-hint {
+    font-size: 0.875rem;
+    color: #adb5bd;
+}
+
+/* =============================================================================
+ * Tooltips (Bootstrap enhancement)
+ * ============================================================================= */
+
+.tooltip-inner {
+    max-width: 300px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    text-align: left;
+}
+
+/* =============================================================================
+ * URL Validation Warning Banner
+ * ============================================================================= */
+
+#url-validation-warning {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: 1050;
+    max-width: 400px;
+    animation: slideInRight 0.3s ease-in-out;
+}
+
+@keyframes slideInRight {
+    from {
+        opacity: 0;
+        transform: translateX(100%);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* =============================================================================
+ * Toast Notifications
+ * ============================================================================= */
+
+#toast-container {
+    z-index: 1060;
+}
+
+.toast {
+    min-width: 250px;
+    animation: fadeInUp 0.3s ease-in-out;
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* =============================================================================
+ * Responsive Design (Mobile-First)
+ * ============================================================================= */
+
+@media (max-width: 768px) {
+    .entity-count-badge {
+        font-size: 0.75rem;
+        padding: 0.2em 0.5em;
+    }
+
+    #url-validation-warning {
+        max-width: 90%;
+        left: 5%;
+        right: 5%;
+    }
+
+    .error-state,
+    .no-data-state {
+        padding: 2rem 1rem;
+    }
+
+    .error-icon,
+    .no-data-icon {
+        font-size: 2rem;
+    }
+}
+
+/* =============================================================================
+ * Dark Mode Support (Future Enhancement)
+ * ============================================================================= */
+
+@media (prefers-color-scheme: dark) {
+    .filter-select:disabled {
+        background-color: #212529;
+    }
+
+    .no-data-message,
+    .no-data-hint {
+        color: #adb5bd;
+    }
+}

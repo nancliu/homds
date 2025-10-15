@@ -1,0 +1,330 @@
+openapi: 3.0.3
+info:
+  title: KPI Entity List API
+  description: |-
+    API contract for `/api/kpi/entities` endpoint - returns filtered list of entities
+    with verified KPI data availability for current dimension/pattern/KPI combination.
+
+    **Feature**: Enhanced Multi-Dimensional Entity Filter (004-kpi)
+    **Spec**: FR-001 (Dynamic Entity List Based on Data Availability)
+  version: 1.0.0
+  contact:
+    name: HOMDS API Team
+
+servers:
+  - url: http://localhost:5000/api
+    description: Local development server
+
+paths:
+  /kpi/entities:
+    get:
+      summary: Get filtered entity list with KPI data availability
+      description: |-
+        Returns entities that:
+        1. Match the specified dimension type (gantry/tollsquare/od)
+        2. Have KPI data available for the specified pattern_type
+        3. Have non-null values for the specified kpi_name
+        4. Match optional route/direction filters
+
+        **Performance**: <1 second response time (SC-002)
+        **Caching**: 5-minute server-side cache, bypassable via `_refresh` parameter
+      operationId: getKPIEntities
+      tags:
+        - KPI Filtering
+      parameters:
+        - name: dimension
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [gantry, tollsquare_on, tollsquare_off, od]
+          description: Entity dimension type
+          example: gantry
+
+        - name: pattern_type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [workday, weekend, holiday_free, holiday_nofree]
+            default: workday
+          description: Time pattern for KPI data filtering
+          example: workday
+
+        - name: kpi_name
+          in: query
+          required: false
+          schema:
+            type: string
+          description: KPI metric name (must be applicable to dimension per KPI applicability matrix)
+          example: speed_mean
+
+        - name: route_code
+          in: query
+          required: false
+          schema:
+            type: string
+            nullable: true
+          description: Optional route filter (e.g., "G4202")
+          example: G4202
+
+        - name: direction
+          in: query
+          required: false
+          schema:
+            type: string
+            nullable: true
+          description: Optional direction filter (dimension-specific values)
+          example: 上行
+
+        - name: demonstration_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            nullable: true
+          description: Optional demonstration segment filter
+          example: 1
+
+        - name: od_type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [gantry, tollsquare]
+            nullable: true
+          description: OD pair type filter (OD dimension only)
+          example: gantry
+
+        - name: _refresh
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: Cache-busting timestamp for manual refresh (FR-010.4)
+          example: 1697400000
+
+      responses:
+        '200':
+          description: Successfully retrieved entity list
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                  - message
+                  - data
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                    description: Success code (0 = success)
+                  message:
+                    type: string
+                    example: success
+                  data:
+                    type: object
+                    required:
+                      - entities
+                      - count
+                      - dimension
+                      - pattern_type
+                    properties:
+                      entities:
+                        type: array
+                        description: List of entities with verified KPI data
+                        items:
+                          $ref: '#/components/schemas/Entity'
+                      count:
+                        type: integer
+                        description: Total number of entities in result
+                        example: 246
+                      dimension:
+                        type: string
+                        example: gantry
+                      pattern_type:
+                        type: string
+                        example: workday
+                      kpi_name:
+                        type: string
+                        example: speed_mean
+                      filters_applied:
+                        type: object
+                        description: Active filter values
+                        properties:
+                          route_code:
+                            type: string
+                            nullable: true
+                            example: G4202
+                          direction:
+                            type: string
+                            nullable: true
+                            example: 上行
+                          demonstration_id:
+                            type: integer
+                            nullable: true
+                            example: 1
+              examples:
+                gantry_with_filters:
+                  summary: Gantry dimension with route filter
+                  value:
+                    code: 0
+                    message: success
+                    data:
+                      entities:
+                        - entity_id: G000551001000110010
+                          name: 永宁门架1
+                          dimension: gantry
+                          route_code: G4202
+                          route_name: 成都绕城高速
+                          section_code: SEC001
+                          direction: 上行
+                          has_data: true
+                          batch_count: 16
+                        - entity_id: G000551001000110020
+                          name: 永宁门架2
+                          dimension: gantry
+                          route_code: G4202
+                          route_name: 成都绕城高速
+                          section_code: SEC001
+                          direction: 上行
+                          has_data: true
+                          batch_count: 16
+                      count: 58
+                      dimension: gantry
+                      pattern_type: workday
+                      kpi_name: speed_mean
+                      filters_applied:
+                        route_code: G4202
+                        direction: 上行
+                        demonstration_id: null
+
+                od_no_filters:
+                  summary: OD dimension without filters
+                  value:
+                    code: 0
+                    message: success
+                    data:
+                      entities:
+                        - entity_id: G000551001000110010-G000551005001520010
+                          name: 永宁门架1 → 三圣门架
+                          dimension: od
+                          route_code: null
+                          route_name: null
+                          section_code: null
+                          direction: null
+                          od_type: gantry
+                          has_data: true
+                          batch_count: 16
+                      count: 2847
+                      dimension: od
+                      pattern_type: workday
+                      kpi_name: mtt_mean
+                      filters_applied:
+                        route_code: null
+                        direction: null
+                        demonstration_id: null
+
+        '400':
+          description: Bad request - Invalid parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                invalid_dimension:
+                  summary: Invalid dimension value
+                  value:
+                    code: 400
+                    message: "Invalid dimension: 'invalid_dim'. Must be one of: gantry, tollsquare_on, tollsquare_off, od"
+
+                kpi_dimension_mismatch:
+                  summary: KPI not applicable to dimension
+                  value:
+                    code: 400
+                    message: "KPI 'speed_mean' not applicable to dimension 'od'"
+
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    Entity:
+      type: object
+      required:
+        - entity_id
+        - name
+        - dimension
+        - has_data
+      properties:
+        entity_id:
+          type: string
+          description: Unique entity identifier
+          example: G000551001000110010
+        name:
+          type: string
+          description: Human-readable entity name
+          example: 永宁门架1
+        dimension:
+          type: string
+          enum: [gantry, tollsquare_on, tollsquare_off, od]
+          example: gantry
+        route_code:
+          type: string
+          nullable: true
+          description: Route association (null for OD pairs)
+          example: G4202
+        route_name:
+          type: string
+          nullable: true
+          description: Route display name (null for OD pairs)
+          example: 成都绕城高速
+        section_code:
+          type: string
+          nullable: true
+          description: Section association (gantry only)
+          example: SEC001
+        direction:
+          type: string
+          nullable: true
+          description: Direction label (dimension-specific)
+          example: 上行
+        od_type:
+          type: string
+          enum: [gantry, tollsquare]
+          nullable: true
+          description: OD pair type (OD dimension only)
+          example: gantry
+        has_data:
+          type: boolean
+          description: KPI data availability flag
+          example: true
+        batch_count:
+          type: integer
+          nullable: true
+          description: Number of batches with data (optional metadata)
+          example: 16
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: integer
+          description: Error code (non-zero for errors)
+          example: 400
+        message:
+          type: string
+          description: Error message
+          example: Invalid dimension parameter
+        details:
+          type: object
+          description: Additional error details
+          nullable: true

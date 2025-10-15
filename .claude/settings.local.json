@@ -83,7 +83,11 @@
       "Bash(if [ -d \"specs/001-docs-01-v0/checklists\" ])",
       "Bash(then ls specs/001-docs-01-v0/checklists/*.md)",
       "Bash(else echo \"0\")",
-      "Bash(Select-Object -First 5)"
+      "Bash(Select-Object -First 5)",
+      "Bash(if [ -d \"D:/projects/homds/specs/004-kpi/checklists\" ])",
+      "Bash(then ls \"D:/projects/homds/specs/004-kpi/checklists\")",
+      "Bash(else echo \"No checklists directory\")",
+      "Bash(pytest:*)"
     ],
     "deny": [],
     "ask": []

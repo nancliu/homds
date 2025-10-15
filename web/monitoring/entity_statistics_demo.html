@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实体统计数据演示 - Data-Aware Entity Filtering (User Story 1)</title>
+
+    <!-- Bootstrap 5.3 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Font Awesome 6.4 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            background-color: #f8f9fa;
+            padding: 20px;
+        }
+
+        .demo-container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .entity-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            margin: 2px;
+            background-color: #e9ecef;
+            border-radius: 4px;
+            font-size: 0.875rem;
+        }
+
+        .entity-badge.has-data {
+            background-color: #d1e7dd;
+            color: #0f5132;
+        }
+
+        .entity-badge.no-data {
+            background-color: #f8d7da;
+            color: #842029;
+        }
+
+        .kpi-value {
+            font-weight: 600;
+            color: #0d6efd;
+        }
+
+        .missing-entity {
+            color: #dc3545;
+        }
+
+        .stats-summary {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 1rem;
+            height: 1rem;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #0d6efd;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .entity-card {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            transition: box-shadow 0.3s;
+        }
+
+        .entity-card:hover {
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+
+        .entity-card .entity-id {
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .entity-card .entity-name {
+            color: #6c757d;
+            font-size: 0.875rem;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .kpi-item {
+            background: #f8f9fa;
+            padding: 8px;
+            border-radius: 4px;
+        }
+
+        .kpi-item .kpi-label {
+            font-size: 0.75rem;
+            color: #6c757d;
+        }
+
+        .kpi-item .kpi-value {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="demo-container">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2><i class="fas fa-chart-line me-2"></i>实体统计数据演示</h2>
+                <p class="text-muted mb-0">User Story 1: Data-Aware Entity Filtering (T011-T013)</p>
+            </div>
+            <a href="index.html" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-1"></i>返回主页
+            </a>
+        </div>
+
+        <!-- Filter Controls -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-filter me-2"></i>筛选条件</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3">
+                        <label class="form-label">维度</label>
+                        <select class="form-select" id="dimension-select">
+                            <option value="gantry">门架</option>
+                            <option value="tollsquare_on">收费广场（入口）</option>
+                            <option value="tollsquare_off">收费广场（出口）</option>
+                            <option value="od">OD对</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">模式类型</label>
+                        <select class="form-select" id="pattern-select">
+                            <option value="workday">工作日</option>
+                            <option value="weekend">周末</option>
+                            <option value="holiday_free">节假日（免费）</option>
+                            <option value="holiday_nofree">节假日（收费）</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">KPI筛选（可选）</label>
+                        <select class="form-select" id="kpi-select" multiple size="3">
+                            <!-- Dynamically populated based on dimension -->
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button class="btn btn-primary w-100" id="load-entities-btn">
+                            <i class="fas fa-search me-1"></i>加载实体
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Entity List (Step 1) -->
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-list me-2"></i>Step 1: 实体列表（有数据的实体）</h5>
+                <span class="badge bg-info" id="entity-count">0 实体</span>
+            </div>
+            <div class="card-body">
+                <div id="entity-list-container">
+                    <p class="text-muted text-center my-4">点击"加载实体"查看可用实体列表</p>
+                </div>
+                <div class="mt-3" id="select-controls" style="display: none;">
+                    <button class="btn btn-success" id="get-statistics-btn">
+                        <i class="fas fa-chart-bar me-1"></i>Step 2: 获取选中实体的KPI统计
+                    </button>
+                    <button class="btn btn-outline-secondary ms-2" id="select-all-btn">
+                        <i class="fas fa-check-square me-1"></i>全选
+                    </button>
+                    <button class="btn btn-outline-secondary ms-2" id="deselect-all-btn">
+                        <i class="fas fa-square me-1"></i>取消全选
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Statistics Summary (Step 2) -->
+        <div class="card mb-3" id="statistics-card" style="display: none;">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Step 2: 批量KPI统计结果</h5>
+            </div>
+            <div class="card-body">
+                <!-- Summary Stats -->
+                <div class="stats-summary" id="stats-summary"></div>
+
+                <!-- Entity Statistics Cards -->
+                <div id="statistics-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="../js/api-client.js"></script>
+    <script src="../js/shared/kpi-applicability.js"></script>
+
+    <script>
+        // Global state
+        let selectedEntityIds = new Set();
+        let currentDimension = 'gantry';
+        let currentPattern = 'workday';
+        let currentEntities = [];
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            updateKPISelect();
+
+            // Event listeners
+            document.getElementById('dimension-select').addEventListener('change', function() {
+                currentDimension = this.value;
+                updateKPISelect();
+            });
+
+            document.getElementById('load-entities-btn').addEventListener('click', loadEntities);
+            document.getElementById('get-statistics-btn').addEventListener('click', getStatistics);
+            document.getElementById('select-all-btn').addEventListener('click', selectAll);
+            document.getElementById('deselect-all-btn').addEventListener('click', deselectAll);
+        });
+
+        // Update KPI select options based on dimension
+        function updateKPISelect() {
+            const kpiSelect = document.getElementById('kpi-select');
+            const applicableKPIs = getApplicableKPIs(currentDimension);
+
+            kpiSelect.innerHTML = applicableKPIs.map(kpi =>
+                `<option value="${kpi.value}">${kpi.label} (${kpi.unit})</option>`
+            ).join('');
+        }
+
+        // Step 1: Load entities with optional KPI filtering
+        async function loadEntities() {
+            const dimension = document.getElementById('dimension-select').value;
+            const pattern = document.getElementById('pattern-select').value;
+            const kpiSelect = document.getElementById('kpi-select');
+            const selectedKPI = kpiSelect.selectedOptions.length > 0
+                ? kpiSelect.selectedOptions[0].value
+                : null;
+
+            currentDimension = dimension;
+            currentPattern = pattern;
+
+            const container = document.getElementById('entity-list-container');
+            container.innerHTML = '<div class="text-center"><div class="loading-spinner"></div> 加载实体中...</div>';
+
+            try {
+                const params = {
+                    dimension,
+                    pattern_type: pattern,
+                    limit: 100
+                };
+
+                if (selectedKPI) {
+                    params.kpi_name = selectedKPI;
+                }
+
+                const response = await window.apiClient.getEntities(params);
+
+                if (response.code === 0) {
+                    currentEntities = response.data.entities;
+                    renderEntityList(response.data.entities, selectedKPI);
+                    document.getElementById('entity-count').textContent =
+                        `${response.data.count} 实体${selectedKPI ? ' (有 ' + selectedKPI + ' 数据)' : ''}`;
+                    document.getElementById('select-controls').style.display = 'block';
+                } else {
+                    container.innerHTML = `<div class="alert alert-warning">${response.message}</div>`;
+                }
+            } catch (error) {
+                container.innerHTML = `<div class="alert alert-danger">加载失败: ${error.message}</div>`;
+            }
+        }
+
+        // Render entity list with checkboxes
+        function renderEntityList(entities, kpiFilter) {
+            const container = document.getElementById('entity-list-container');
+
+            if (entities.length === 0) {
+                container.innerHTML = `<div class="alert alert-info">未找到符合条件的实体</div>`;
+                return;
+            }
+
+            const html = entities.map(entity => `
+                <div class="form-check form-check-inline entity-badge has-data">
+                    <input class="form-check-input entity-checkbox" type="checkbox"
+                           value="${entity.entity_id}" id="entity-${entity.entity_id}">
+                    <label class="form-check-label" for="entity-${entity.entity_id}">
+                        ${entity.name || entity.entity_id}
+                        ${entity.batch_count ? `<small class="text-muted">(${entity.batch_count}批次)</small>` : ''}
+                    </label>
+                </div>
+            `).join('');
+
+            container.innerHTML = html;
+
+            // Add change listeners
+            document.querySelectorAll('.entity-checkbox').forEach(cb => {
+                cb.addEventListener('change', function() {
+                    if (this.checked) {
+                        selectedEntityIds.add(this.value);
+                    } else {
+                        selectedEntityIds.delete(this.value);
+                    }
+                    updateSelectionCount();
+                });
+            });
+        }
+
+        // Select/Deselect all
+        function selectAll() {
+            document.querySelectorAll('.entity-checkbox').forEach(cb => {
+                cb.checked = true;
+                selectedEntityIds.add(cb.value);
+            });
+            updateSelectionCount();
+        }
+
+        function deselectAll() {
+            document.querySelectorAll('.entity-checkbox').forEach(cb => {
+                cb.checked = false;
+            });
+            selectedEntityIds.clear();
+            updateSelectionCount();
+        }
+
+        function updateSelectionCount() {
+            const btn = document.getElementById('get-statistics-btn');
+            if (selectedEntityIds.size > 0) {
+                btn.innerHTML = `<i class="fas fa-chart-bar me-1"></i>获取 ${selectedEntityIds.size} 个实体的KPI统计`;
+                btn.disabled = false;
+            } else {
+                btn.innerHTML = `<i class="fas fa-chart-bar me-1"></i>Step 2: 获取选中实体的KPI统计`;
+                btn.disabled = true;
+            }
+        }
+
+        // Step 2: Get batch statistics using postEntityStatistics()
+        async function getStatistics() {
+            if (selectedEntityIds.size === 0) {
+                alert('请先选择至少一个实体');
+                return;
+            }
+
+            const card = document.getElementById('statistics-card');
+            const summaryContainer = document.getElementById('stats-summary');
+            const statsContainer = document.getElementById('statistics-container');
+
+            card.style.display = 'block';
+            summaryContainer.innerHTML = '<div class="text-center"><div class="loading-spinner"></div> 获取统计数据中...</div>';
+            statsContainer.innerHTML = '';
+
+            try {
+                // Get selected KPI names
+                const kpiSelect = document.getElementById('kpi-select');
+                const selectedKPIs = Array.from(kpiSelect.selectedOptions).map(opt => opt.value);
+
+                // Call postEntityStatistics
+                const response = await window.apiClient.postEntityStatistics({
+                    entity_ids: Array.from(selectedEntityIds),
+                    dimension: currentDimension,
+                    pattern_type: currentPattern,
+                    kpi_names: selectedKPIs.length > 0 ? selectedKPIs : undefined
+                });
+
+                if (response.code === 0) {
+                    renderStatistics(response.data);
+                } else {
+                    summaryContainer.innerHTML = `<div class="alert alert-warning">${response.message}</div>`;
+                }
+            } catch (error) {
+                summaryContainer.innerHTML = `<div class="alert alert-danger">获取统计失败: ${error.message}</div>`;
+            }
+        }
+
+        // Render statistics results
+        function renderStatistics(data) {
+            const { statistics, batch_id, total_requested, total_found, missing_entity_ids, kpi_names } = data;
+
+            // Summary
+            const summaryHTML = `
+                <div class="row text-center">
+                    <div class="col-md-3">
+                        <div class="display-6">${total_found}</div>
+                        <div class="text-muted">找到数据</div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="display-6">${missing_entity_ids.length}</div>
+                        <div class="text-muted">缺失数据</div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="display-6">${statistics.filter(s => s.has_all_kpis).length}</div>
+                        <div class="text-muted">完整KPI</div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-muted">批次ID</div>
+                        <div><code>${batch_id}</code></div>
+                    </div>
+                </div>
+                ${missing_entity_ids.length > 0 ? `
+                <div class="alert alert-warning mt-3 mb-0">
+                    <strong>缺失实体:</strong> ${missing_entity_ids.slice(0, 5).join(', ')}
+                    ${missing_entity_ids.length > 5 ? ` (+${missing_entity_ids.length - 5} more)` : ''}
+                </div>
+                ` : ''}
+            `;
+
+            document.getElementById('stats-summary').innerHTML = summaryHTML;
+
+            // Entity cards
+            const cardsHTML = statistics.map(stat => {
+                const kpiItems = Object.entries(stat.kpi_values).map(([kpi, value]) => {
+                    const metadata = getKPIMetadata(kpi, currentDimension);
+                    const label = metadata ? metadata.label : kpi;
+                    const unit = metadata ? metadata.unit : '';
+                    const displayValue = value !== null ? `${value.toFixed(2)} ${unit}` : 'N/A';
+
+                    return `
+                        <div class="kpi-item">
+                            <div class="kpi-label">${label}</div>
+                            <div class="kpi-value ${value === null ? 'text-muted' : ''}">${displayValue}</div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="entity-card">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <div class="entity-id">${stat.entity_id}</div>
+                                <div class="entity-name">${stat.entity_name}</div>
+                            </div>
+                            <span class="badge ${stat.has_all_kpis ? 'bg-success' : 'bg-warning'}">
+                                ${stat.has_all_kpis ? '完整数据' : '部分数据'}
+                            </span>
+                        </div>
+                        <div class="kpi-grid">
+                            ${kpiItems}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('statistics-container').innerHTML = cardsHTML;
+        }
+    </script>
+
+    <!-- Bootstrap 5.3 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
