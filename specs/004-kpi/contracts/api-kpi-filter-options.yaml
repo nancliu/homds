@@ -1,0 +1,223 @@
+openapi: 3.0.3
+info:
+  title: KPI Filter Options API
+  description: |-
+    API contract for `/api/kpi/filter-options` endpoint - returns available filter values
+    (routes, directions, demonstrations) for current dimension.
+
+    **Feature**: Enhanced Multi-Dimensional Entity Filter (004-kpi)
+    **Spec**: FR-008 (Filter Option Availability)
+  version: 1.0.0
+  contact:
+    name: HOMDS API Team
+
+servers:
+  - url: http://localhost:5000/api
+    description: Local development server
+
+paths:
+  /kpi/filter-options:
+    get:
+      summary: Get available filter options for dimension
+      description: |-
+        Returns dimension-specific filter options:
+        - Routes: Available routes with entity counts
+        - Directions: Dimension-specific direction values
+        - Demonstrations: Available demonstration segments
+
+        **Performance**: <500ms response time
+        **Caching**: 5-minute server-side cache
+      operationId: getKPIFilterOptions
+      tags:
+        - KPI Filtering
+      parameters:
+        - name: dimension
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [gantry, tollsquare_on, tollsquare_off, od]
+          description: Entity dimension type
+          example: gantry
+
+      responses:
+        '200':
+          description: Successfully retrieved filter options
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                  - message
+                  - data
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: success
+                  data:
+                    type: object
+                    required:
+                      - filter_options
+                    properties:
+                      filter_options:
+                        type: object
+                        required:
+                          - routes
+                          - directions
+                          - demonstrations
+                        properties:
+                          routes:
+                            type: array
+                            description: Available routes for dimension
+                            items:
+                              $ref: '#/components/schemas/Route'
+                          directions:
+                            type: array
+                            description: Dimension-specific direction options
+                            items:
+                              $ref: '#/components/schemas/Direction'
+                          demonstrations:
+                            type: array
+                            description: Available demonstration segments
+                            items:
+                              $ref: '#/components/schemas/Demonstration'
+              examples:
+                gantry_options:
+                  summary: Filter options for gantry dimension
+                  value:
+                    code: 0
+                    message: success
+                    data:
+                      filter_options:
+                        routes:
+                          - route_code: G4202
+                            route_name: 成都绕城高速
+                            demonstration_id: 1
+                            entity_count: 58
+                          - route_code: G4201
+                            route_name: 成都第二绕城高速
+                            demonstration_id: null
+                            entity_count: 42
+                        directions:
+                          - value: 上行
+                            label: 上行 (Northbound)
+                            entity_count: 123
+                          - value: 下行
+                            label: 下行 (Southbound)
+                            entity_count: 123
+                        demonstrations:
+                          - demonstration_id: 1
+                            demonstration_name: 示范路线1
+                            route_code: G4202
+                          - demonstration_id: 2
+                            demonstration_name: 示范路线2
+                            route_code: G4201
+
+                od_options:
+                  summary: Filter options for OD dimension
+                  value:
+                    code: 0
+                    message: success
+                    data:
+                      filter_options:
+                        routes: []
+                        directions: []
+                        demonstrations: []
+
+        '400':
+          description: Bad request - Invalid dimension
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    Route:
+      type: object
+      required:
+        - route_code
+        - route_name
+        - entity_count
+      properties:
+        route_code:
+          type: string
+          description: Route identifier
+          example: G4202
+        route_name:
+          type: string
+          description: Route display name
+          example: 成都绕城高速
+        demonstration_id:
+          type: integer
+          nullable: true
+          description: Associated demonstration segment ID (if any)
+          example: 1
+        entity_count:
+          type: integer
+          description: Number of entities on this route
+          example: 58
+
+    Direction:
+      type: object
+      required:
+        - value
+        - label
+        - entity_count
+      properties:
+        value:
+          type: string
+          description: Direction value (dimension-specific)
+          example: 上行
+        label:
+          type: string
+          description: Direction display label
+          example: 上行 (Northbound)
+        entity_count:
+          type: integer
+          description: Number of entities with this direction
+          example: 123
+
+    Demonstration:
+      type: object
+      required:
+        - demonstration_id
+        - demonstration_name
+      properties:
+        demonstration_id:
+          type: integer
+          description: Demonstration segment identifier
+          example: 1
+        demonstration_name:
+          type: string
+          description: Demonstration segment name
+          example: 示范路线1
+        route_code:
+          type: string
+          nullable: true
+          description: Associated route code
+          example: G4202
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: integer
+          example: 400
+        message:
+          type: string
+          example: Invalid dimension parameter

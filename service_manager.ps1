@@ -7,6 +7,16 @@ param(
     [string]$Command = "status"
 )
 
+# 设置控制台编码为UTF-8，避免中文字符重复问题
+try {
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    $OutputEncoding = [System.Text.Encoding]::UTF8
+    # 设置PowerShell控制台编码
+    chcp 65001 | Out-Null
+} catch {
+    # 忽略编码设置错误
+}
+
 # 配置
 $API_PORT = 5000
 $WEB_PORT = 8080
@@ -32,9 +42,27 @@ function Test-Port {
 # 获取占用端口的进程
 function Get-ProcessOnPort {
     param([int]$Port)
-    $connection = Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue
-    if ($connection) {
-        return $connection.OwningProcess
+    try {
+        $connection = Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue
+        if ($connection) {
+            # 如果返回数组，取第一个元素的OwningProcess
+            if ($connection -is [array]) {
+                $processId = $connection[0].OwningProcess
+            } else {
+                $processId = $connection.OwningProcess
+            }
+            
+            # 验证进程ID是否有效且进程确实存在
+            if ($processId -and $processId -gt 0) {
+                $process = Get-Process -Id $processId -ErrorAction SilentlyContinue
+                if ($process) {
+                    return $processId
+                }
+            }
+        }
+    }
+    catch {
+        # 忽略错误，返回null
     }
     return $null
 }
@@ -42,15 +70,15 @@ function Get-ProcessOnPort {
 # 终止占用端口的进程
 function Stop-ProcessOnPort {
     param([int]$Port)
-    $pid = Get-ProcessOnPort -Port $Port
-    if ($pid) {
+    $processId = Get-ProcessOnPort -Port $Port
+    if ($processId) {
         try {
-            Stop-Process -Id $pid -Force
-            Write-Log "已终止端口 $Port 上的进程 (PID: $pid)"
+            Stop-Process -Id $processId -Force
+            Write-Log "已终止端口 $Port 上的进程 (PID: $processId)"
             return $true
         }
         catch {
-            Write-Log "无法终止进程 $pid : $($_.Exception.Message)" "WARNING"
+            Write-Log "无法终止进程 $processId : $($_.Exception.Message)" "WARNING"
             return $false
         }
     }
@@ -61,10 +89,34 @@ function Stop-ProcessOnPort {
 function Test-Environment {
     Write-Log "检查运行环境..."
     
+    # 检查并激活homds环境
+    $condaEnv = $env:CONDA_DEFAULT_ENV
+    if ($condaEnv -ne "homds") {
+        Write-Log "当前环境: $condaEnv，尝试激活homds环境..." "WARNING"
+        try {
+            # 尝试激活homds环境
+            conda activate homds
+            Start-Sleep -Seconds 2
+            $newEnv = $env:CONDA_DEFAULT_ENV
+            if ($newEnv -eq "homds") {
+                Write-Log "成功激活homds环境" "INFO"
+            } else {
+                Write-Log "无法激活homds环境，当前环境: $newEnv" "WARNING"
+            }
+        }
+        catch {
+            Write-Log "激活homds环境失败: $($_.Exception.Message)" "WARNING"
+        }
+    } else {
+        Write-Log "当前已在homds环境中" "INFO"
+    }
+    
     # 检查Python环境
     $pythonPath = (Get-Command python).Source
     if ($pythonPath -notlike "*homds*") {
         Write-Log "警告: 当前Python环境可能不是homds环境: $pythonPath" "WARNING"
+    } else {
+        Write-Log "Python环境正确: $pythonPath" "INFO"
     }
     
     # 检查项目文件
@@ -117,8 +169,8 @@ function Start-APIServer {
     }
     
     try {
-        $cmd = "from api.app import app; app.run(host='127.0.0.1', port=5000, debug=True)"
-        $process = Start-Process -FilePath "python" -ArgumentList "-c", $cmd -WorkingDirectory $PROJECT_ROOT -PassThru -WindowStyle Normal
+        # 使用专门的启动脚本解决相对导入问题
+        $process = Start-Process -FilePath "python" -ArgumentList "start_api.py" -WorkingDirectory $PROJECT_ROOT -PassThru -WindowStyle Normal
         
         # 等待服务启动
         Start-Sleep -Seconds 3
@@ -308,24 +360,43 @@ function Restart-AllServices {
 
 # 主逻辑
 try {
+    # 清除之前的错误
+    $Error.Clear()
+    
     switch ($Command.ToLower()) {
         "start" {
-            Start-AllServices
+            $result = Start-AllServices
+            if (-not $result) {
+                Write-Log "服务启动失败" "ERROR"
+                exit 1
+            }
         }
         "stop" {
             Stop-AllServices
         }
         "restart" {
-            Restart-AllServices
+            $result = Restart-AllServices
+            if (-not $result) {
+                Write-Log "服务重启失败" "ERROR"
+                exit 1
+            }
         }
         "status" {
             Show-Status
         }
         "api" {
-            Start-APIServer
+            $result = Start-APIServer
+            if (-not $result) {
+                Write-Log "API服务启动失败" "ERROR"
+                exit 1
+            }
         }
         "web" {
-            Start-WebServer
+            $result = Start-WebServer
+            if (-not $result) {
+                Write-Log "Web服务启动失败" "ERROR"
+                exit 1
+            }
         }
         "stop-api" {
             Stop-APIServer
@@ -350,9 +421,5 @@ try {
 }
 catch {
     Write-Log "执行命令时出错: $($_.Exception.Message)" "ERROR"
-}
-finally {
-    if ($Error.Count -gt 0) {
-        Write-Log "发生错误，请检查日志" "ERROR"
-    }
+    exit 1
 }

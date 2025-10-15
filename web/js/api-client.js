@@ -136,18 +136,111 @@ class APIClient {
     }
 
     /**
-     * 获取实体列表
-     * @param {Object} params - 查询参数 { dimension }
-     * @returns {Promise} 实体列表
+     * 获取实体列表（支持多维筛选）
+     * FR-001: Get filtered entity list with KPI data availability
+     *
+     * @param {Object} params - 查询参数
+     * @param {string} params.dimension - 维度 ('gantry', 'tollsquare_on', 'tollsquare_off', 'od')
+     * @param {string} params.pattern_type - 模式类型 ('workday', 'weekend', 'holiday_free', 'holiday_nofree')
+     * @param {string} params.kpi_name - KPI指标名称（可选）
+     * @param {string} params.route_code - 路线编码（可选）
+     * @param {string} params.direction - 方向（可选）
+     * @param {string} params.od_type - OD类型（可选，仅OD维度）
+     * @param {boolean} params._refresh - 是否绕过缓存（可选，默认false）
+     * @returns {Promise} 实体列表响应 { code, message, data: { entities, count, dimension, ... } }
      */
     async getEntities(params = {}) {
-        return this.get('/kpi/entities', params);
+        // FR-010: Support cache refresh via _refresh parameter
+        const queryParams = { ...params };
+        if (params._refresh) {
+            queryParams._refresh = '1';
+        }
+
+        return this.get('/kpi/entities', queryParams);
     }
 
     /**
-     * 获取筛选选项
-     * @param {Object} params - 查询参数 { dimension }
-     * @returns {Promise} 筛选选项
+     * 批量获取实体KPI统计数据（POST endpoint，支持大量entity_ids）
+     * FR-006: Batch entity statistics retrieval
+     * T011: Frontend integration for /kpi/entity-statistics
+     *
+     * @param {Object} payload - 请求体数据
+     * @param {Array<string>} payload.entity_ids - 实体ID数组（必填，最多1000个）
+     * @param {string} payload.dimension - 维度（必填）
+     * @param {string} payload.pattern_type - 模式类型（必填）
+     * @param {Array<string>} payload.kpi_names - KPI指标名称数组（可选，默认返回所有适用KPI）
+     * @param {string} payload.batch_id - 批次ID（可选，默认使用最新批次）
+     * @returns {Promise} 实体统计响应
+     *
+     * Response structure:
+     * {
+     *   code: 0,
+     *   message: 'success',
+     *   data: {
+     *     statistics: [
+     *       {
+     *         entity_id: 'G000551001000110010',
+     *         entity_name: 'G4202长深高速-YL001',
+     *         kpi_values: { speed_mean: 85.5, flow_p85: 120 },
+     *         batch_id: '20250915_20250921',
+     *         has_all_kpis: true
+     *       }
+     *     ],
+     *     batch_id: '20250915_20250921',
+     *     dimension: 'gantry',
+     *     pattern_type: 'workday',
+     *     kpi_names: ['speed_mean', 'flow_p85'],
+     *     total_requested: 100,
+     *     total_found: 98,
+     *     missing_entity_ids: ['G000551002000210010', 'G000551002000210020']
+     *   }
+     * }
+     *
+     * Example usage:
+     * ```javascript
+     * const response = await apiClient.postEntityStatistics({
+     *   entity_ids: ['G000551001000110010', 'G000551002000210010'],
+     *   dimension: 'gantry',
+     *   pattern_type: 'workday',
+     *   kpi_names: ['speed_mean', 'flow_p85']
+     * });
+     *
+     * if (response.code === 0) {
+     *   const { statistics, missing_entity_ids } = response.data;
+     *   console.log(`Found ${statistics.length} entities`);
+     *   console.log(`Missing ${missing_entity_ids.length} entities`);
+     * }
+     * ```
+     */
+    async postEntityStatistics(payload = {}) {
+        // Validate required parameters
+        if (!payload.entity_ids || !Array.isArray(payload.entity_ids) || payload.entity_ids.length === 0) {
+            throw new Error('entity_ids must be a non-empty array');
+        }
+
+        if (payload.entity_ids.length > 1000) {
+            throw new Error('entity_ids cannot exceed 1000 items');
+        }
+
+        if (!payload.dimension) {
+            throw new Error('dimension is required');
+        }
+
+        if (!payload.pattern_type) {
+            throw new Error('pattern_type is required');
+        }
+
+        return this.post('/kpi/entity-statistics', payload);
+    }
+
+    /**
+     * 获取筛选选项（路线、方向、示范段等）
+     * FR-008: Get available filter options for given dimension
+     *
+     * @param {Object} params - 查询参数
+     * @param {string} params.dimension - 维度 ('gantry', 'tollsquare_on', 'tollsquare_off', 'od')
+     * @param {string} params.pattern_type - 模式类型（可选）
+     * @returns {Promise} 筛选选项响应 { code, message, data: { routes, directions, demonstrations } }
      */
     async getFilterOptions(params = {}) {
         return this.get('/kpi/filter-options', params);
@@ -221,15 +314,6 @@ class APIClient {
      */
     async getTrendDriver(params = {}) {
         return this.post('/trend/driver', params);
-    }
-
-    /**
-     * 获取实体列表
-     * @param {Object} params - 查询参数
-     * @returns {Promise} 实体列表
-     */
-    async getEntities(params = {}) {
-        return this.get('/kpi/entities', params);
     }
 
     /**

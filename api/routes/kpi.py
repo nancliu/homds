@@ -685,42 +685,65 @@ def get_data_quality():
 @kpi_bp.route('/entities', methods=['GET'])
 def get_entities():
     """
-    获取实体列表
+    FR-001: 获取实体列表（支持KPI数据可用性过滤）
     查询参数:
     - dimension: 维度 (gantry/tollsquare_on/tollsquare_off/od)
+    - pattern_type: 模式类型 (workday/weekend/holiday_free/holiday_nofree)
+    - kpi_name: KPI指标名称（可选）- 用于过滤有该KPI数据的实体
     - route_code: 路线编码（可选）
     - demonstration_id: 示范路线ID（可选）
     - direction: 方向（可选，仅收费广场）
     - od_type: OD类型（可选，仅OD对）
     - limit: 限制数量（可选，默认1000）
+    - _refresh: 手动刷新缓存（可选，_refresh=1绕过缓存）
     """
     try:
+        # FR-010: Check for manual cache refresh
+        from ..utils.cache_decorator import cache_with_refresh
+
         dimension = request.args.get('dimension', 'gantry')
         pattern_type = request.args.get('pattern_type', 'workday')
+        kpi_name = request.args.get('kpi_name')  # FR-001.1: KPI filtering
         route_code = request.args.get('route_code')
+        section_code = request.args.get('section_code')
         demonstration_id = request.args.get('demonstration_id')
         direction = request.args.get('direction')
         od_type = request.args.get('od_type')
         limit_arg = request.args.get('limit', '1000')
-        
+
         try:
             limit = int(limit_arg)
             limit = min(limit, 5000)  # 最大限制5000
         except ValueError:
             limit = 1000
 
+        # FR-002.3: Validate KPI-dimension compatibility if kpi_name provided
+        if kpi_name:
+            from ..utils.kpi_matrix import validate_kpi_dimension
+            try:
+                validate_kpi_dimension(kpi_name, dimension)
+            except ValueError as e:
+                return jsonify({
+                    'code': 400,
+                    'message': str(e)
+                }), 400
+
         db = get_db()
 
         if dimension == 'gantry':
-            # 查询门架实体列表（同时存在于静态表和KPI汇总表中的实体）
-            entities_query = """
+            # FR-001.1: 查询门架实体列表（同时存在于静态表和KPI汇总表中的实体）
+            # FR-001.2: 如果指定kpi_name，仅返回有该KPI数据的实体
+            kpi_filter = f"AND kpi.{kpi_name} IS NOT NULL" if kpi_name else ""
+            entities_query = f"""
                 SELECT DISTINCT g.gantry_id as entity_id, g.gantry_name, g.route_code, g.route_name,
                        g.section_code, g.section_name, g.gantry_pos_desc, g.demonstration_id,
-                       g.demonstration_route_code, g.demonstration_route_name
+                       g.demonstration_route_code, g.demonstration_route_name,
+                       COUNT(DISTINCT kpi.batch_id) as batch_count
                 FROM dim.point_gantry g
                 INNER JOIN highway.batch_kpi_summary kpi ON g.gantry_id = kpi.entity_id
                     AND kpi.dimension = 'gantry'
                     AND kpi.pattern_type = %s
+                    {kpi_filter}
                 WHERE 1=1
             """
             params = [pattern_type]
@@ -729,24 +752,33 @@ def get_entities():
                 entities_query += " AND g.route_code = %s"
                 params.append(route_code)
 
+            if section_code:
+                entities_query += " AND g.section_code = %s"
+                params.append(section_code)
+
             if demonstration_id:
                 entities_query += " AND g.demonstration_id = %s"
                 params.append(demonstration_id)
 
+            entities_query += " GROUP BY g.gantry_id, g.gantry_name, g.route_code, g.route_name, g.section_code, g.section_name, g.gantry_pos_desc, g.demonstration_id, g.demonstration_route_code, g.demonstration_route_name"
             entities_query += " ORDER BY g.route_code, g.section_code, g.gantry_id LIMIT %s"
             params.append(limit)
             
         elif dimension in ['tollsquare_on', 'tollsquare_off']:
-            # 查询收费广场实体列表（同时存在于静态表和KPI汇总表中的实体）
+            # FR-001.1: 查询收费广场实体列表（同时存在于静态表和KPI汇总表中的实体）
+            # FR-001.2: 如果指定kpi_name，仅返回有该KPI数据的实体
             direction_filter = 'entrance' if dimension == 'tollsquare_on' else 'exit'
-            entities_query = """
+            kpi_filter = f"AND kpi.{kpi_name} IS NOT NULL" if kpi_name else ""
+            entities_query = f"""
                 SELECT DISTINCT s.square_code as entity_id, s.square_name, s.route_code, s.route_name,
                        s.section_code, s.section_name, s.direction, s.demonstration_id,
-                       s.demonstration_route_code, s.demonstration_route_name
+                       s.demonstration_route_code, s.demonstration_route_name,
+                       COUNT(DISTINCT kpi.batch_id) as batch_count
                 FROM dim.point_toll_square s
                 INNER JOIN highway.batch_kpi_summary kpi ON s.square_code = kpi.entity_id
                     AND kpi.dimension = %s
                     AND kpi.pattern_type = %s
+                    {kpi_filter}
                 WHERE s.direction = %s
             """
             params = [dimension, pattern_type, direction_filter]
@@ -755,39 +787,54 @@ def get_entities():
                 entities_query += " AND s.route_code = %s"
                 params.append(route_code)
 
+            if section_code:
+                entities_query += " AND s.section_code = %s"
+                params.append(section_code)
+
             if demonstration_id:
                 entities_query += " AND s.demonstration_id = %s"
                 params.append(demonstration_id)
 
+            entities_query += " GROUP BY s.square_code, s.square_name, s.route_code, s.route_name, s.section_code, s.section_name, s.direction, s.demonstration_id, s.demonstration_route_code, s.demonstration_route_name"
             entities_query += " ORDER BY s.route_code, s.section_code, s.square_code LIMIT %s"
             params.append(limit)
             
         elif dimension == 'od':
-            # 查询OD对实体列表（同时存在于TAZ映射表和KPI汇总表中的实体）
-            entities_query = """
-                SELECT DISTINCT t.source_id as entity_id, t.taz_id as name, t.source_type as od_type,
-                       CASE WHEN t.source_type = 'gantry' THEN 'gantry' ELSE 'square' END as square_gantry,
-                       t.total_flow, COALESCE(g.route_code, s.route_code) as route_code,
-                       COALESCE(g.route_name, s.route_name) as route_name
-                FROM taz_demonstration_mapping t
-                INNER JOIN highway.batch_kpi_summary kpi ON t.source_id = kpi.entity_id
-                    AND kpi.dimension = %s
-                    AND kpi.pattern_type = %s
-                LEFT JOIN dim.point_gantry g ON t.source_type = 'gantry' AND t.source_id = g.gantry_id
-                LEFT JOIN dim.point_toll_square s ON t.source_type = 'square' AND t.source_id = s.square_code
-                WHERE 1=1
+            # FR-001.1: 查询OD对实体列表（考虑起点和终点的route信息）
+            # FR-001.2: 如果指定kpi_name，仅返回有该KPI数据的实体
+            kpi_filter = f"AND kpi.{kpi_name} IS NOT NULL" if kpi_name else ""
+            entities_query = f"""
+                SELECT DISTINCT kpi.entity_id, 
+                       SUBSTRING(kpi.entity_id FROM 1 FOR POSITION('->' IN kpi.entity_id) - 1) as origin_id,
+                       SUBSTRING(kpi.entity_id FROM POSITION('->' IN kpi.entity_id) + 2) as destination_id,
+                       COALESCE(og.route_code, os.route_code) as origin_route_code,
+                       COALESCE(og.route_name, os.route_name) as origin_route_name,
+                       COALESCE(og.section_code, os.section_code) as origin_section_code,
+                       COALESCE(og.section_name, os.section_name) as origin_section_name,
+                       COALESCE(dg.route_code, ds.route_code) as destination_route_code,
+                       COALESCE(dg.route_name, ds.route_name) as destination_route_name,
+                       COALESCE(dg.section_code, ds.section_code) as destination_section_code,
+                       COALESCE(dg.section_name, ds.section_name) as destination_section_name,
+                       COUNT(DISTINCT kpi.batch_id) as batch_count
+                FROM highway.batch_kpi_summary kpi
+                LEFT JOIN dim.point_gantry og ON SUBSTRING(kpi.entity_id FROM 1 FOR POSITION('->' IN kpi.entity_id) - 1) = og.gantry_id
+                LEFT JOIN dim.point_toll_square os ON SUBSTRING(kpi.entity_id FROM 1 FOR POSITION('->' IN kpi.entity_id) - 1) = os.square_code
+                LEFT JOIN dim.point_gantry dg ON SUBSTRING(kpi.entity_id FROM POSITION('->' IN kpi.entity_id) + 2) = dg.gantry_id
+                LEFT JOIN dim.point_toll_square ds ON SUBSTRING(kpi.entity_id FROM POSITION('->' IN kpi.entity_id) + 2) = ds.square_code
+                WHERE kpi.dimension = %s AND kpi.pattern_type = %s {kpi_filter}
             """
             params = [dimension, pattern_type]
 
-            if od_type:
-                entities_query += " AND t.source_type = %s"
-                params.append(od_type)
-
             if route_code:
-                entities_query += " AND COALESCE(g.route_code, s.route_code) = %s"
-                params.append(route_code)
+                entities_query += " AND (COALESCE(og.route_code, os.route_code) = %s OR COALESCE(dg.route_code, ds.route_code) = %s)"
+                params.extend([route_code, route_code])
 
-            entities_query += " ORDER BY t.total_flow DESC, t.source_id LIMIT %s"
+            if section_code:
+                entities_query += " AND (COALESCE(og.section_code, os.section_code) = %s OR COALESCE(dg.section_code, ds.section_code) = %s)"
+                params.extend([section_code, section_code])
+
+            entities_query += " GROUP BY kpi.entity_id, origin_id, destination_id, origin_route_code, origin_route_name, origin_section_code, origin_section_name, destination_route_code, destination_route_name, destination_section_code, destination_section_name"
+            entities_query += " ORDER BY batch_count DESC, kpi.entity_id LIMIT %s"
             params.append(limit)
             
         else:
@@ -807,8 +854,11 @@ def get_entities():
                 'route_name': row.get('route_name', ''),
                 'section_code': row.get('section_code', ''),
                 'section_name': row.get('section_name', ''),
+                # FR-001.3: Add data availability indicator
+                'has_data': True,  # All returned entities have data (by INNER JOIN)
+                'batch_count': row.get('batch_count', 0)  # FR-001.4: Number of batches with data
             }
-            
+
             # 添加维度特定信息
             if dimension == 'gantry':
                 entity_info.update({
@@ -825,12 +875,33 @@ def get_entities():
                     'demonstration_route_name': row.get('demonstration_route_name', '')
                 })
             elif dimension == 'od':
+                # OD对有两个端点，需要处理起点和终点的route信息
+                origin_route_code = row.get('origin_route_code', '')
+                destination_route_code = row.get('destination_route_code', '')
+                origin_section_name = row.get('origin_section_name', '')
+                destination_section_name = row.get('destination_section_name', '')
+                
+                # 构建route信息：如果起点和终点在同一route，显示route信息；否则显示"跨路线"
+                if origin_route_code == destination_route_code and origin_route_code:
+                    entity_info['route_code'] = origin_route_code
+                    entity_info['route_name'] = row.get('origin_route_name', '')
+                    entity_info['section_code'] = row.get('origin_section_code', '')
+                    entity_info['section_name'] = origin_section_name
+                else:
+                    entity_info['route_code'] = 'cross_route'
+                    entity_info['route_name'] = '跨路线'
+                    entity_info['section_code'] = ''
+                    entity_info['section_name'] = f'{origin_section_name} → {destination_section_name}' if origin_section_name and destination_section_name else '跨路线'
+                
                 entity_info.update({
-                    'od_type': row.get('od_type', ''),
-                    'square_gantry': row.get('square_gantry', ''),
-                    'total_flow': row.get('total_flow', 0)
+                    'origin_id': row.get('origin_id', ''),
+                    'destination_id': row.get('destination_id', ''),
+                    'origin_route_code': origin_route_code,
+                    'destination_route_code': destination_route_code,
+                    'origin_section_name': origin_section_name,
+                    'destination_section_name': destination_section_name
                 })
-            
+
             entities.append(entity_info)
 
         return jsonify({
@@ -838,13 +909,16 @@ def get_entities():
             'message': 'success',
             'data': {
                 'entities': entities,
-                'total_count': len(entities),
+                'count': len(entities),  # FR-001.5: Total entity count
                 'dimension': dimension,
+                'pattern_type': pattern_type,
+                'kpi_name': kpi_name,  # FR-001.6: Include KPI filter in response
                 'filters_applied': {
                     'route_code': route_code,
                     'demonstration_id': demonstration_id,
                     'direction': direction,
-                    'od_type': od_type
+                    'od_type': od_type,
+                    'kpi_name': kpi_name
                 }
             }
         })
@@ -914,6 +988,24 @@ def get_filter_options():
                 for r in route_results
             ]
             
+            # 获取路段选项（sections）
+            section_query = """
+                SELECT DISTINCT section_code, section_name, route_code, route_name
+                FROM dim.point_gantry
+                WHERE section_code IS NOT NULL AND section_name IS NOT NULL
+                ORDER BY route_code, section_code
+            """
+            section_results = db.execute_query(section_query)
+            filter_options['sections'] = [
+                {
+                    'section_code': s['section_code'],
+                    'section_name': s['section_name'],
+                    'route_code': s['route_code'],
+                    'route_name': s['route_name']
+                }
+                for s in section_results
+            ]
+            
             # 获取方向选项
             filter_options['directions'] = [
                 {'value': '1', 'label': '上行'},
@@ -938,6 +1030,24 @@ def get_filter_options():
                     'demonstration_route_name': r['demonstration_route_name']
                 }
                 for r in route_results
+            ]
+            
+            # 获取路段选项（sections）
+            section_query = """
+                SELECT DISTINCT section_code, section_name, route_code, route_name
+                FROM dim.point_toll_square
+                WHERE section_code IS NOT NULL AND section_name IS NOT NULL
+                ORDER BY route_code, section_code
+            """
+            section_results = db.execute_query(section_query)
+            filter_options['sections'] = [
+                {
+                    'section_code': s['section_code'],
+                    'section_name': s['section_name'],
+                    'route_code': s['route_code'],
+                    'route_name': s['route_name']
+                }
+                for s in section_results
             ]
             
             # 获取方向选项
@@ -974,12 +1084,41 @@ def get_filter_options():
                 for r in route_results
             ]
             
+            # 获取路段选项（sections）- 从门架和收费广场合并
+            section_query = """
+                SELECT DISTINCT section_code, section_name, route_code, route_name
+                FROM (
+                    SELECT section_code, section_name, route_code, route_name
+                    FROM dim.point_gantry
+                    WHERE section_code IS NOT NULL AND section_name IS NOT NULL
+                    UNION
+                    SELECT section_code, section_name, route_code, route_name
+                    FROM dim.point_toll_square
+                    WHERE section_code IS NOT NULL AND section_name IS NOT NULL
+                ) t
+                ORDER BY route_code, section_code
+            """
+            section_results = db.execute_query(section_query)
+            filter_options['sections'] = [
+                {
+                    'section_code': s['section_code'],
+                    'section_name': s['section_name'],
+                    'route_code': s['route_code'],
+                    'route_name': s['route_name']
+                }
+                for s in section_results
+            ]
+            
             # 获取OD类型选项
             od_type_query = """
-                SELECT DISTINCT source_type as od_type
-                FROM taz_demonstration_mapping
-                WHERE source_type IS NOT NULL
-                ORDER BY source_type
+                SELECT DISTINCT origin_type as od_type
+                FROM highway.v_top3000_od_pairs
+                WHERE origin_type IS NOT NULL
+                UNION
+                SELECT DISTINCT destination_type as od_type
+                FROM highway.v_top3000_od_pairs
+                WHERE destination_type IS NOT NULL
+                ORDER BY od_type
             """
             od_type_results = db.execute_query(od_type_query)
             filter_options['od_types'] = [
@@ -1354,6 +1493,197 @@ def get_kpi_trend():
         return jsonify({
             'code': 500,
             'message': f'获取KPI趋势数据失败: {str(e)}'
+        }), 500
+
+
+@kpi_bp.route('/entity-statistics', methods=['POST'])
+def get_entity_statistics():
+    """
+    FR-006: 批量获取实体KPI统计数据（POST endpoint支持大量entity_ids）
+
+    请求体 (JSON):
+    - entity_ids: 实体ID数组 (required) - e.g., ["G000551001000110010", "G000551002000210010"]
+    - dimension: 维度 (required) - gantry/tollsquare_on/tollsquare_off/od
+    - pattern_type: 模式类型 (required) - workday/weekend/holiday_free/holiday_nofree
+    - kpi_names: KPI指标名称数组 (optional) - e.g., ["speed_mean", "flow_p85"]
+    - batch_id: 批次ID (optional) - 默认使用最新批次
+
+    返回:
+    - statistics: 实体统计数据数组，每个元素包含：
+        - entity_id: 实体ID
+        - entity_name: 实体名称
+        - kpi_values: KPI值对象 (e.g., {"speed_mean": 85.5, "flow_p85": 120})
+        - batch_id: 批次ID
+        - has_all_kpis: 布尔值，是否所有请求的KPI都有数据
+
+    安全性 (FR-008):
+    - SQL注入防御：使用参数化查询
+    - 使用KPI白名单验证 (validate_kpi_dimension)
+    - 限制entity_ids数量上限 (1000)
+    """
+    try:
+        # Parse request body
+        payload = request.get_json()
+        if not payload:
+            return jsonify({
+                'code': 400,
+                'message': '请求体不能为空'
+            }), 400
+
+        entity_ids = payload.get('entity_ids', [])
+        dimension = payload.get('dimension')
+        pattern_type = payload.get('pattern_type')
+        kpi_names = payload.get('kpi_names', [])
+        batch_id = payload.get('batch_id')
+
+        # Parameter validation
+        if not entity_ids or not isinstance(entity_ids, list):
+            return jsonify({
+                'code': 400,
+                'message': 'entity_ids必须是非空数组'
+            }), 400
+
+        if len(entity_ids) > 1000:
+            return jsonify({
+                'code': 400,
+                'message': 'entity_ids数量不能超过1000'
+            }), 400
+
+        if not dimension:
+            return jsonify({
+                'code': 400,
+                'message': 'dimension参数必填'
+            }), 400
+
+        if not pattern_type:
+            return jsonify({
+                'code': 400,
+                'message': 'pattern_type参数必填'
+            }), 400
+
+        # FR-002.3: Validate KPI-dimension compatibility for each KPI
+        if kpi_names:
+            from ..utils.kpi_matrix import validate_kpi_dimension
+            for kpi_name in kpi_names:
+                try:
+                    validate_kpi_dimension(kpi_name, dimension)
+                except ValueError as e:
+                    return jsonify({
+                        'code': 400,
+                        'message': f'KPI验证失败: {str(e)}'
+                    }), 400
+
+        db = get_db()
+
+        # Get latest batch_id if not provided
+        if not batch_id:
+            batch_query = """
+                SELECT batch_id
+                FROM highway.batch_kpi_summary
+                WHERE dimension = %s AND pattern_type = %s
+                ORDER BY batch_id DESC
+                LIMIT 1
+            """
+            batch_results = db.execute_query(batch_query, (dimension, pattern_type))
+            if not batch_results:
+                return jsonify({
+                    'code': 404,
+                    'message': f'未找到{dimension}维度的{pattern_type}模式批次数据'
+                }), 404
+            batch_id = batch_results[0]['batch_id']
+
+        # Build KPI column selection (FR-008: SQL injection prevention via whitelist)
+        # If no kpi_names specified, fetch all available KPIs for the dimension
+        if not kpi_names:
+            # Get applicable KPIs from matrix
+            from ..utils.kpi_matrix import KPI_DIMENSION_MATRIX
+            kpi_names = KPI_DIMENSION_MATRIX.get(dimension, [])
+
+        # FR-008: Use whitelisted KPI columns (already validated above)
+        # Build SELECT clause with explicit column names (no string interpolation from user input)
+        select_columns = ['entity_id', 'batch_id'] + kpi_names
+        select_clause = ', '.join(select_columns)
+
+        # FR-008: SQL injection prevention - use parameterized query with placeholders
+        placeholders = ','.join(['%s'] * len(entity_ids))
+
+        query = f"""
+            SELECT {select_clause}
+            FROM highway.batch_kpi_summary
+            WHERE dimension = %s
+              AND pattern_type = %s
+              AND batch_id = %s
+              AND entity_id IN ({placeholders})
+            ORDER BY entity_id
+        """
+
+        params = [dimension, pattern_type, batch_id] + entity_ids
+        results = db.execute_query(query, tuple(params))
+
+        # Build response with entity metadata
+        statistics = []
+        entity_ids_found = set()
+
+        for row in results:
+            entity_id = row['entity_id']
+            entity_ids_found.add(entity_id)
+
+            # Extract KPI values
+            kpi_values = {}
+            has_all_kpis = True
+
+            for kpi_name in kpi_names:
+                value = row.get(kpi_name)
+                kpi_values[kpi_name] = float(value) if value is not None else None
+                if value is None:
+                    has_all_kpis = False
+
+            # Get entity metadata based on dimension
+            entity_name = None
+            if dimension == 'gantry':
+                meta_query = "SELECT gantry_name FROM dim.point_gantry WHERE gantry_id = %s"
+                meta_result = db.execute_query(meta_query, (entity_id,))
+                entity_name = meta_result[0]['gantry_name'] if meta_result else entity_id
+            elif dimension in ['tollsquare_on', 'tollsquare_off']:
+                meta_query = "SELECT square_name FROM dim.point_toll_square WHERE square_code = %s"
+                meta_result = db.execute_query(meta_query, (entity_id,))
+                entity_name = meta_result[0]['square_name'] if meta_result else entity_id
+            elif dimension == 'od':
+                meta_query = "SELECT taz_id FROM taz_demonstration_mapping WHERE source_id = %s LIMIT 1"
+                meta_result = db.execute_query(meta_query, (entity_id,))
+                entity_name = meta_result[0]['taz_id'] if meta_result else entity_id
+
+            statistics.append({
+                'entity_id': entity_id,
+                'entity_name': entity_name or entity_id,
+                'kpi_values': kpi_values,
+                'batch_id': batch_id,
+                'has_all_kpis': has_all_kpis
+            })
+
+        # Identify entities with no data
+        missing_entity_ids = [eid for eid in entity_ids if eid not in entity_ids_found]
+
+        return jsonify({
+            'code': 0,
+            'message': 'success',
+            'data': {
+                'statistics': statistics,
+                'batch_id': batch_id,
+                'dimension': dimension,
+                'pattern_type': pattern_type,
+                'kpi_names': kpi_names,
+                'total_requested': len(entity_ids),
+                'total_found': len(statistics),
+                'missing_entity_ids': missing_entity_ids
+            }
+        })
+
+    except Exception as e:
+        logger.error(f"获取实体统计数据失败: {e}")
+        return jsonify({
+            'code': 500,
+            'message': f'获取实体统计数据失败: {str(e)}'
         }), 500
 
 

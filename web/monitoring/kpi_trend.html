@@ -11,7 +11,7 @@
     <script src="../js/chart-utils.js"></script>
     <script src="../js/api-client.js"></script>
     <script src="../js/shared/driver-panel.js"></script>
-    <script src="../js/shared/filter-panel.js"></script><!-- T037: 导入filter-panel.js -->
+    <script src="../js/filter-manager.js"></script><!-- T007: Import FilterManager -->
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         
@@ -537,9 +537,9 @@
             </select>
         </div>
             <div class="info-item">
-                <span class="info-label">路线：</span>
-                <select class="filter-select" id="route-filter">
-                    <option value="">全部路线</option>
+                <span class="info-label">路段：</span>
+                <select class="filter-select" id="section-filter">
+                    <option value="">全部路段</option>
                 </select>
             </div>
             <div class="info-item" id="direction-filter-group">
@@ -678,10 +678,10 @@
         let currentDimension = null;
         let currentPatternType = null;
         let currentKpiName = null;
-        let filterPanelInstance = null;  // T037: FilterPanel实例
+        let filterManager = null;  // T007: FilterManager instance
 
         // KPI指标适配关系表（基于数据库实际数据 - 验证批次: 20250922_20250928）
-        // 参考文档: docs/KPI_APPLICABILITY_MATRIX.md
+        // 参考文档: docs/KPI_APPLICABILITY_MATRIX.md (now synchronized with FilterManager)
         const KPI_APPLICABILITY = {
             'gantry': [
                 // 速度类（4个，覆盖率90%+）
@@ -731,61 +731,124 @@
 
         // 页面加载完成后初始化
         document.addEventListener('DOMContentLoaded', function() {
+            // T007: Initialize FilterManager before page initialization
+            initializeFilterManager();
             initializePage();
-            
-            // T037: 监听filterChange事件，刷新趋势图数据
-            document.addEventListener('filterChange', function(event) {
-                const filters = event.detail;
-                console.log('Filter changed in kpi_trend:', filters);
-                
-                // 更新全局状态
-                if (filters.dimension && filters.dimension !== currentDimension) {
-                    currentDimension = filters.dimension;
-                    
-                    // 更新维度筛选器显示（同步到原有UI）
-                    const dimensionFilter = document.getElementById('dimension-filter');
-                    if (dimensionFilter) {
-                        dimensionFilter.value = filters.dimension;
-                    }
-                    
-                    // 更新KPI下拉列表
-                    populateKpiSelect();
-                }
-                
-                if (filters.pattern_type && filters.pattern_type !== currentPatternType) {
-                    currentPatternType = filters.pattern_type;
-                    
-                    // 更新模式筛选器显示（同步到原有UI）
-                    const patternFilter = document.getElementById('pattern-filter');
-                    if (patternFilter) {
-                        patternFilter.value = filters.pattern_type;
-                    }
-                }
-                
-                // 如果有实体ID且KPI名称已选，刷新趋势图
-                if (currentEntityId && currentKpiName) {
-                    loadTrendData(currentEntityId, currentDimension, currentPatternType, currentKpiName);
-                }
-            });
         });
+
+        // T007: Initialize FilterManager with onChange callback
+        function initializeFilterManager() {
+            // Parse URL parameters for defaults
+            const urlParams = new URLSearchParams(window.location.search);
+
+            filterManager = new FilterManager({
+                defaultDimension: urlParams.get('dimension') || 'gantry',
+                defaultPattern: urlParams.get('pattern_type') || 'workday',
+                defaultKPI: urlParams.get('kpi_name') || null,
+                onChange: handleFilterChange
+            });
+
+            // FR-006: Handle filter change events
+            function handleFilterChange(changeEvent) {
+                console.log('FilterManager change:', changeEvent);
+
+                const newState = changeEvent.state;
+
+                // Update global state variables
+                currentDimension = newState.dimension;
+                currentPatternType = newState.pattern_type;
+                currentKpiName = newState.kpi_name;
+
+                // FR-004.1: Handle cascading updates for dimension changes
+                if (changeEvent.key === 'dimension' && changeEvent.cascaded) {
+                    // Dimension changed - update UI and reload entity list
+                    syncUIControls();
+                    updateKPIDropdown();
+                    loadEntityList();
+                    loadFilterOptions();
+
+                    // Clear entity selection
+                    currentEntityId = null;
+                    document.getElementById('entity-selector').value = '';
+                    return;
+                }
+
+                // FR-004.2: Handle KPI changes
+                if (changeEvent.key === 'kpi_name') {
+                    // KPI changed - reload entity list with KPI filter
+                    loadEntityList();
+                }
+
+                // FR-005: Pattern change - reload data
+                if (changeEvent.key === 'pattern_type') {
+                    if (currentEntityId) {
+                        loadTrendData();
+                    }
+                }
+
+                // FR-003: Entity change - load trend data
+                if (changeEvent.key === 'entity_id' && newState.entity_id) {
+                    currentEntityId = newState.entity_id;
+                    loadTrendData();
+                }
+
+                // Sync UI controls to reflect new state
+                syncUIControls();
+            }
+
+            // FR-007.2: Sync UI controls to FilterManager state
+            function syncUIControls() {
+                const state = filterManager.getState();
+
+                document.getElementById('dimension-filter').value = state.dimension;
+                document.getElementById('pattern-filter').value = state.pattern_type;
+
+                // Update KPI dropdown with applicable KPIs
+                updateKPIDropdown();
+
+                if (state.kpi_name) {
+                    document.getElementById('kpi-filter').value = state.kpi_name;
+                }
+            }
+
+            // FR-002.1: Update KPI dropdown based on current dimension
+            function updateKPIDropdown() {
+                const kpiFilter = document.getElementById('kpi-filter');
+                const applicableKPIs = filterManager.getApplicableKPIs();
+
+                kpiFilter.innerHTML = '';
+                applicableKPIs.forEach(kpi => {
+                    const option = document.createElement('option');
+                    option.value = kpi.value;
+                    option.textContent = kpi.label;
+                    kpiFilter.appendChild(option);
+                });
+
+                // Set current KPI if applicable, otherwise use first option
+                if (currentKpiName && applicableKPIs.some(k => k.value === currentKpiName)) {
+                    kpiFilter.value = currentKpiName;
+                } else if (applicableKPIs.length > 0) {
+                    kpiFilter.value = applicableKPIs[0].value;
+                    filterManager.updateFilter('kpi_name', applicableKPIs[0].value);
+                }
+            }
+        }
 
         // 初始化页面 (T016: 支持无entity_id的聚合趋势)
         async function initializePage() {
             try {
-                // 解析URL参数
+                // T007: Get initial state from FilterManager
+                const state = filterManager.getState();
+                currentDimension = state.dimension;
+                currentPatternType = state.pattern_type;
+                currentKpiName = state.kpi_name || 'speed_mean';
+
+                // Get entity_id from URL if present
                 const urlParams = new URLSearchParams(window.location.search);
-                currentDimension = urlParams.get('dimension') || 'gantry';
-                currentPatternType = urlParams.get('pattern_type') || 'workday';
-                currentKpiName = urlParams.get('kpi_name') || 'speed_mean';
                 currentEntityId = urlParams.get('entity_id');
 
-                // 设置筛选控件值
-                document.getElementById('dimension-filter').value = currentDimension;
-                document.getElementById('pattern-filter').value = currentPatternType;
-
-                // 更新KPI筛选器选项（根据维度适配性）
-                updateKPIFilterOptions();
-                document.getElementById('kpi-filter').value = currentKpiName;
+                // T007: FilterManager already set KPI filter in initializeFilterManager
+                // No need to manually update controls here
 
                 // 加载实体列表
                 await loadEntityList();
@@ -856,33 +919,30 @@
             }
         }
 
-        // 加载实体列表
+        // T007: 加载实体列表（支持KPI过滤）
         async function loadEntityList() {
             try {
-                // 构建筛选参数
-                const filterParams = {
-                    dimension: currentDimension
-                };
-                
-                // 添加路线筛选
-                const routeFilter = document.getElementById('route-filter');
-                if (routeFilter && routeFilter.value) {
-                    filterParams.route_code = routeFilter.value;
+                // FR-001: Get filter parameters from FilterManager
+                const filterParams = filterManager.getAPIParams();
+
+                // FR-001.1: Include KPI filter if selected
+                if (currentKpiName) {
+                    filterParams.kpi_name = currentKpiName;
                 }
-                
-                // 添加方向筛选（所有维度）
+
+                // Add additional UI filter options
+                const sectionFilter = document.getElementById('section-filter');
+                if (sectionFilter && sectionFilter.value) {
+                    filterParams.section_code = sectionFilter.value;
+                }
+
                 const directionFilter = document.getElementById('direction-filter');
                 if (directionFilter && directionFilter.value) {
                     filterParams.direction = directionFilter.value;
                 }
-                
-                // 添加OD类型筛选（仅OD对）
-                if (currentDimension === 'od') {
-                    const odTypeFilter = document.getElementById('od-type-filter');
-                    if (odTypeFilter && odTypeFilter.value) {
-                        filterParams.od_type = odTypeFilter.value;
-                    }
-                }
+
+                // FR-010: Cancel pending requests to prevent race conditions
+                filterManager.cancelPendingRequests();
 
                 const response = await apiClient.getEntities(filterParams);
 
@@ -898,7 +958,16 @@
                     response.data.entities.forEach(entity => {
                         const option = document.createElement('option');
                         option.value = entity.entity_id;
-                        option.textContent = `${entity.entity_id} - ${entity.name}`;
+                        
+                        // 使用section_name显示路线信息，更直观
+                        let displayName = entity.name;
+                        if (entity.section_name && entity.section_name.trim()) {
+                            displayName = `${entity.section_name} - ${entity.name}`;
+                        } else if (entity.route_name && entity.route_name.trim()) {
+                            displayName = `${entity.route_name} - ${entity.name}`;
+                        }
+                        
+                        option.textContent = `${entity.entity_id} - ${displayName}`;
                         if (entity.entity_id === currentEntityId) {
                             option.selected = true;
                         }
@@ -1048,6 +1117,24 @@
 
             const currentValue = latestData.kpi_value;
             const baselineMean = baseline.baseline_mean;
+
+            // Bug Fix: Check for null/undefined values before calling .toFixed()
+            if (currentValue === null || currentValue === undefined || typeof currentValue !== 'number') {
+                document.getElementById('current-value').textContent = '-';
+                document.getElementById('current-unit').textContent = '';
+                document.getElementById('baseline-value').textContent = '-';
+                document.getElementById('deviation-value').textContent = '无数据';
+                return;
+            }
+
+            if (baselineMean === null || baselineMean === undefined || typeof baselineMean !== 'number') {
+                document.getElementById('current-value').textContent = currentValue.toFixed(2);
+                document.getElementById('current-unit').textContent = currentData.kpi_unit || '';
+                document.getElementById('baseline-value').textContent = '-';
+                document.getElementById('deviation-value').textContent = '无基线';
+                return;
+            }
+
             const deviation = currentValue - baselineMean;
             const deviationPct = baselineMean > 0 ? (deviation / baselineMean * 100) : 0;
 
@@ -1152,9 +1239,17 @@
             const chartContainer = document.getElementById('trend-chart');
             if (!chartContainer) return;
 
-            // 销毁现有图表
-            if (trendChart && trendChart.dispose) {
-                trendChart.dispose();
+            // Bug Fix: 安全地销毁现有图表，避免 DOM 相关错误
+            if (trendChart) {
+                try {
+                    // 检查图表实例是否已经被销毁
+                    if (!trendChart.isDisposed()) {
+                        trendChart.dispose();
+                    }
+                } catch (e) {
+                    console.warn('图表销毁时出现警告（已忽略）:', e);
+                }
+                trendChart = null;
             }
 
             trendChart = echarts.init(chartContainer);
@@ -1483,67 +1578,49 @@
             evidenceContainer.innerHTML = evidenceText || '暂无证据文本';
         }
 
-        // 绑定事件
+        // T007: 绑定事件 - 连接UI控件到FilterManager
         function bindEvents() {
-            // 维度筛选变化
+            // FR-004.1: 维度筛选变化 - triggers cascading updates
             document.getElementById('dimension-filter').addEventListener('change', function() {
                 const newDimension = this.value;
                 if (newDimension !== currentDimension) {
-                    currentDimension = newDimension;
-
-                    // 更新KPI筛选器选项（根据新维度）
-                    updateKPIFilterOptions();
-
-                    // 重置KPI为该维度的第一个选项
-                    const kpiFilter = document.getElementById('kpi-filter');
-                    if (kpiFilter.options.length > 0) {
-                        currentKpiName = kpiFilter.options[0].value;
-                        kpiFilter.value = currentKpiName;
-                    }
-
-                    updateURL();
-                    loadEntityList();
-                    loadFilterOptions();
-                    // 清空当前实体选择
-                    currentEntityId = null;
-                    document.getElementById('entity-selector').value = '';
+                    filterManager.updateFilter('dimension', newDimension);
+                    // FilterManager will handle cascading updates automatically
                 }
             });
 
-            // 模式筛选变化
+            // FR-005: 模式筛选变化
             document.getElementById('pattern-filter').addEventListener('change', function() {
                 const newPatternType = this.value;
                 if (newPatternType !== currentPatternType) {
-                    currentPatternType = newPatternType;
-                    updateURL();
-                    // 重新加载数据
-                    if (currentEntityId) {
-                        loadTrendData();
-                    }
+                    filterManager.updateFilter('pattern_type', newPatternType);
                 }
             });
 
-            // KPI筛选变化
+            // FR-002: KPI筛选变化
             document.getElementById('kpi-filter').addEventListener('change', function() {
                 const newKpiName = this.value;
                 if (newKpiName !== currentKpiName) {
+                    filterManager.updateFilter('kpi_name', newKpiName);
                     currentKpiName = newKpiName;
-                    updateURL();
-                    // 重新加载数据
+
+                    // FR-001.1: KPI change triggers entity list reload with new KPI filter
+                    loadEntityList();
+
+                    // Reload trend data if entity selected
                     if (currentEntityId) {
                         loadTrendData();
                     }
                 }
             });
 
-            // 实体选择器变化
+            // FR-003: 实体选择器变化
             document.getElementById('entity-selector').addEventListener('change', function() {
                 const newEntityId = this.value;
                 if (newEntityId && newEntityId !== currentEntityId) {
                     currentEntityId = newEntityId;
-                    updateURL();
-                    // 重新加载数据
-                    loadTrendData();
+                    filterManager.updateFilter('entity_id', newEntityId);
+                    // FilterManager will trigger loadTrendData via onChange callback
                 }
             });
 
@@ -1553,8 +1630,8 @@
                 console.log('筛选预警等级:', this.value);
             });
 
-            // 路线筛选变化
-            document.getElementById('route-filter').addEventListener('change', function() {
+            // 路段筛选变化
+            document.getElementById('section-filter').addEventListener('change', function() {
                 // 清空当前实体选择
                 currentEntityId = null;
                 document.getElementById('entity-selector').value = '';
@@ -1596,15 +1673,15 @@
                 if (response.code === 0 && response.data.filter_options) {
                     const options = response.data.filter_options;
                     
-                    // 加载路线选项
-                    const routeFilter = document.getElementById('route-filter');
-                    routeFilter.innerHTML = '<option value="">全部路线</option>';
-                    if (options.routes) {
-                        options.routes.forEach(route => {
+                    // 加载路段选项
+                    const sectionFilter = document.getElementById('section-filter');
+                    sectionFilter.innerHTML = '<option value="">全部路段</option>';
+                    if (options.sections) {
+                        options.sections.forEach(section => {
                             const option = document.createElement('option');
-                            option.value = route.route_code;
-                            option.textContent = `${route.route_code} - ${route.route_name}`;
-                            routeFilter.appendChild(option);
+                            option.value = section.section_code;
+                            option.textContent = `${section.section_code} - ${section.section_name}`;
+                            sectionFilter.appendChild(option);
                         });
                     }
                     
