@@ -1,0 +1,404 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "HOMDS KPI Baseline API",
+    "version": "0.8.1",
+    "description": "Enhanced baseline statistics API with null handling, multi-strategy baselines, and KPI-dimension validation",
+    "contact": {
+      "name": "HOMDS Development Team"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5000/api",
+      "description": "Development server"
+    }
+  ],
+  "paths": {
+    "/kpi/trend": {
+      "get": {
+        "summary": "Get KPI trend data with baseline statistics",
+        "description": "Returns trend data for a specific KPI across historical batches, including calculated baseline statistics based on the appropriate strategy (historical average, ideal value, or no baseline)",
+        "operationId": "getKPITrend",
+        "tags": ["KPI Analysis"],
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "query",
+            "required": false,
+            "description": "Entity identifier (gantry_id, OD pair, tollsquare code). If omitted, returns aggregated data for the dimension.",
+            "schema": {
+              "type": "string",
+              "example": "G000551001000110010"
+            }
+          },
+          {
+            "name": "dimension",
+            "in": "query",
+            "required": true,
+            "description": "Analysis dimension",
+            "schema": {
+              "type": "string",
+              "enum": ["gantry", "od", "tollsquare_on", "tollsquare_off"]
+            }
+          },
+          {
+            "name": "pattern_type",
+            "in": "query",
+            "required": true,
+            "description": "Time pattern for analysis",
+            "schema": {
+              "type": "string",
+              "enum": ["workday", "weekend", "holiday_free", "holiday_nofree"]
+            }
+          },
+          {
+            "name": "kpi_name",
+            "in": "query",
+            "required": true,
+            "description": "KPI metric name. Must be compatible with the selected dimension (see KPI-Dimension compatibility matrix).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "flow_mean", "flow_p50", "flow_p85", "flow_p95",
+                "speed_mean", "speed_std", "free_flow_speed", "speed_volatility_index",
+                "mtt_mean", "mtt_std", "tt50", "tt85", "tt95",
+                "capacity_utilization", "vc_ratio", "congestion_hours",
+                "distance_km", "estimated_capacity"
+              ],
+              "example": "flow_mean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response with trend data and baseline statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KPITrendResponse"
+                },
+                "examples": {
+                  "validHistoricalBaseline": {
+                    "summary": "Valid historical baseline (normal case)",
+                    "value": {
+                      "kpi_name": "flow_mean",
+                      "entity_id": "G000551001000110010",
+                      "dimension": "gantry",
+                      "pattern_type": "workday",
+                      "trend_data": [
+                        {
+                          "batch_id": "20250915_20250921",
+                          "kpi_value": 355.2,
+                          "batch_date": "2025-09-15"
+                        },
+                        {
+                          "batch_id": "20250922_20250928",
+                          "kpi_value": 348.7,
+                          "batch_date": "2025-09-22"
+                        }
+                      ],
+                      "baseline": {
+                        "baseline_mean": 350.5,
+                        "baseline_std": 45.2,
+                        "upper_threshold": 440.9,
+                        "lower_threshold": 260.1,
+                        "batch_count": 16,
+                        "data_available": true,
+                        "baseline_type": "historical_mean",
+                        "reason": null,
+                        "message": null,
+                        "is_temporary_baseline": false,
+                        "validation_warnings": null
+                      }
+                    }
+                  },
+                  "noHistoricalData": {
+                    "summary": "No historical data (new entity)",
+                    "value": {
+                      "kpi_name": "flow_mean",
+                      "entity_id": "G_NEW_GANTRY",
+                      "dimension": "gantry",
+                      "pattern_type": "workday",
+                      "trend_data": [
+                        {
+                          "batch_id": "20250922_20250928",
+                          "kpi_value": 120.5,
+                          "batch_date": "2025-09-22"
+                        }
+                      ],
+                      "baseline": {
+                        "baseline_mean": null,
+                        "baseline_std": null,
+                        "upper_threshold": null,
+                        "lower_threshold": null,
+                        "batch_count": 0,
+                        "data_available": false,
+                        "baseline_type": "historical_mean",
+                        "reason": "no_historical_data",
+                        "message": "该实体缺少历史基准数据(至少需要3个批次)",
+                        "is_temporary_baseline": false,
+                        "validation_warnings": null
+                      }
+                    }
+                  },
+                  "idealValueBaseline": {
+                    "summary": "Ideal value baseline (capacity_utilization)",
+                    "value": {
+                      "kpi_name": "capacity_utilization",
+                      "entity_id": "G000551001000110010",
+                      "dimension": "gantry",
+                      "pattern_type": "workday",
+                      "trend_data": [
+                        {
+                          "batch_id": "20250915_20250921",
+                          "kpi_value": 78.5,
+                          "batch_date": "2025-09-15"
+                        },
+                        {
+                          "batch_id": "20250922_20250928",
+                          "kpi_value": 92.3,
+                          "batch_date": "2025-09-22"
+                        }
+                      ],
+                      "baseline": {
+                        "baseline_mean": 85.0,
+                        "baseline_std": 0,
+                        "upper_threshold": 93.5,
+                        "lower_threshold": 76.5,
+                        "batch_count": null,
+                        "data_available": true,
+                        "baseline_type": "ideal_value",
+                        "reason": null,
+                        "message": "HCM理论阈值 (Level of Service C)",
+                        "is_temporary_baseline": false,
+                        "validation_warnings": null
+                      }
+                    }
+                  },
+                  "invalidDimensionCombination": {
+                    "summary": "Invalid KPI-dimension combination",
+                    "value": {
+                      "kpi_name": "mtt_mean",
+                      "entity_id": "G000551001000110010",
+                      "dimension": "gantry",
+                      "pattern_type": "workday",
+                      "trend_data": [],
+                      "baseline": {
+                        "baseline_mean": null,
+                        "baseline_std": null,
+                        "upper_threshold": null,
+                        "lower_threshold": null,
+                        "batch_count": 0,
+                        "data_available": false,
+                        "baseline_type": "invalid",
+                        "reason": "incompatible_dimension",
+                        "message": "行程时间KPI仅适用于OD维度",
+                        "is_temporary_baseline": false,
+                        "validation_warnings": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request (missing required parameters)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Missing required parameter: dimension",
+                  "status": 400
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Failed to query database",
+                  "status": 500
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "KPITrendResponse": {
+        "type": "object",
+        "required": ["kpi_name", "dimension", "pattern_type", "trend_data", "baseline"],
+        "properties": {
+          "kpi_name": {
+            "type": "string",
+            "description": "KPI metric name",
+            "example": "flow_mean"
+          },
+          "entity_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Entity identifier (null for aggregated data)",
+            "example": "G000551001000110010"
+          },
+          "dimension": {
+            "type": "string",
+            "enum": ["gantry", "od", "tollsquare_on", "tollsquare_off"],
+            "description": "Analysis dimension"
+          },
+          "pattern_type": {
+            "type": "string",
+            "enum": ["workday", "weekend", "holiday_free", "holiday_nofree"],
+            "description": "Time pattern"
+          },
+          "trend_data": {
+            "type": "array",
+            "description": "Historical trend data points (ordered by batch_date)",
+            "items": {
+              "$ref": "#/components/schemas/TrendDataPoint"
+            }
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/BaselineStatistics"
+          }
+        }
+      },
+      "TrendDataPoint": {
+        "type": "object",
+        "required": ["batch_id", "kpi_value"],
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "description": "Batch identifier (format: YYYYMMDD_YYYYMMDD)",
+            "example": "20250915_20250921"
+          },
+          "kpi_value": {
+            "type": "number",
+            "nullable": true,
+            "description": "KPI value for this batch (null if data unavailable)",
+            "example": 355.2
+          },
+          "batch_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Batch start date (ISO 8601)",
+            "example": "2025-09-15"
+          }
+        }
+      },
+      "BaselineStatistics": {
+        "type": "object",
+        "required": ["data_available", "baseline_type", "batch_count"],
+        "properties": {
+          "baseline_mean": {
+            "type": "number",
+            "nullable": true,
+            "description": "Average baseline value; null if unavailable",
+            "example": 350.5
+          },
+          "baseline_std": {
+            "type": "number",
+            "nullable": true,
+            "description": "Standard deviation; null if unavailable or ideal value",
+            "example": 45.2
+          },
+          "upper_threshold": {
+            "type": "number",
+            "nullable": true,
+            "description": "Anomaly upper bound (mean + 2×std); null if unavailable",
+            "example": 440.9
+          },
+          "lower_threshold": {
+            "type": "number",
+            "nullable": true,
+            "description": "Anomaly lower bound (mean - 2×std); null if unavailable",
+            "example": 260.1
+          },
+          "batch_count": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Number of historical batches used; 0 if no data, null for ideal values",
+            "example": 16
+          },
+          "data_available": {
+            "type": "boolean",
+            "description": "Explicit flag: true if baseline is valid and should be displayed",
+            "example": true
+          },
+          "baseline_type": {
+            "type": "string",
+            "enum": ["historical_mean", "ideal_value", "no_baseline", "invalid"],
+            "description": "Strategy applied: historical_mean (calculated from data), ideal_value (fixed constant), no_baseline (not applicable), invalid (incompatible KPI-dimension)",
+            "example": "historical_mean"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Machine-readable reason code when data_available=false",
+            "enum": [
+              "no_historical_data",
+              "insufficient_data",
+              "incompatible_dimension",
+              "not_applicable",
+              "query_error"
+            ],
+            "example": null
+          },
+          "message": {
+            "type": "string",
+            "nullable": true,
+            "description": "Human-readable explanation (localized Chinese); null if data_available=true",
+            "example": null
+          },
+          "is_temporary_baseline": {
+            "type": "boolean",
+            "description": "True if using current batch as baseline (fallback mode due to insufficient historical data)",
+            "example": false
+          },
+          "validation_warnings": {
+            "type": "array",
+            "nullable": true,
+            "description": "Array of validation errors (FR-010 reasonable range check); null if valid",
+            "items": {
+              "type": "string"
+            },
+            "example": null
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["error", "status"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Error message",
+            "example": "Missing required parameter: dimension"
+          },
+          "status": {
+            "type": "integer",
+            "description": "HTTP status code",
+            "example": 400
+          },
+          "details": {
+            "type": "object",
+            "nullable": true,
+            "description": "Additional error details (optional)",
+            "additionalProperties": true
+          }
+        }
+      }
+    }
+  }
+}

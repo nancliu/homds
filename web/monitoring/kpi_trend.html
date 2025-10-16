@@ -1230,7 +1230,7 @@
             `;
         }
 
-        // 更新趋势图表
+        // 更新趋势图表 (Updated: 2025-10-16 for Feature 005-docs-04-kpi)
         function updateTrendChart() {
             if (!currentData || !currentData.trend_data) {
                 return;
@@ -1242,8 +1242,10 @@
             // Bug Fix: 安全地销毁现有图表，避免 DOM 相关错误
             if (trendChart) {
                 try {
-                    // 检查图表实例是否已经被销毁
-                    if (!trendChart.isDisposed()) {
+                    // 检查图表实例 DOM 是否仍在文档中，避免 removeChild null
+                    const instDom = typeof trendChart.getDom === 'function' ? trendChart.getDom() : null;
+                    const canDispose = trendChart && !trendChart.isDisposed && !trendChart.isDisposed() && instDom && instDom.parentNode;
+                    if (canDispose && typeof trendChart.dispose === 'function') {
                         trendChart.dispose();
                     }
                 } catch (e) {
@@ -1260,9 +1262,30 @@
             // 准备数据
             const batchIds = trendData.map(d => d.batch_id);
             const kpiValues = trendData.map(d => d.kpi_value);
-            const baselineValues = trendData.map(() => baseline.baseline_mean);
-            const upperThresholds = trendData.map(() => baseline.upper_threshold);
-            const lowerThresholds = trendData.map(() => baseline.lower_threshold);
+
+            // FR-001: Check if baseline data is available (null handling)
+            const hasValidBaseline = baseline &&
+                                    baseline.data_available &&
+                                    baseline.baseline_mean !== null &&
+                                    baseline.baseline_mean !== undefined;
+
+            // FR-003: Determine baseline type and color (multi-strategy baselines)
+            let baselineColor = '#999';  // Default gray for historical
+            let baselineLabel = '历史基准';
+            let baselineLineType = 'dashed';
+
+            if (hasValidBaseline && baseline.baseline_type === 'ideal_value') {
+                baselineColor = '#2e7d32';  // Green for ideal
+                baselineLabel = '理想基准';
+                baselineLineType = 'solid';
+            }
+
+            // Only prepare baseline arrays if data is available
+            const baselineValues = hasValidBaseline ? trendData.map(() => baseline.baseline_mean) : [];
+            const upperThresholds = hasValidBaseline && baseline.upper_threshold ?
+                trendData.map(() => baseline.upper_threshold) : [];
+            const lowerThresholds = hasValidBaseline && baseline.lower_threshold ?
+                trendData.map(() => baseline.lower_threshold) : [];
 
             // 计算异常点
             const markPointData = [];
@@ -1712,6 +1735,19 @@
         function showLoadingState() {
             const chartContainer = document.getElementById('trend-chart');
             if (chartContainer) {
+                // 在覆盖 DOM 前安全销毁现有图表
+                if (trendChart) {
+                    try {
+                        const instDom = typeof trendChart.getDom === 'function' ? trendChart.getDom() : null;
+                        const canDispose = trendChart && !trendChart.isDisposed && !trendChart.isDisposed() && instDom && instDom.parentNode;
+                        if (canDispose && typeof trendChart.dispose === 'function') {
+                            trendChart.dispose();
+                        }
+                    } catch (e) {
+                        console.warn('图表销毁时出现警告（已忽略）:', e);
+                    }
+                    trendChart = null;
+                }
                 chartContainer.innerHTML = '<div class="error-state"><div class="loading-spinner"></div><div class="error-message">加载中...</div></div>';
             }
         }
@@ -1720,6 +1756,19 @@
         function showNoDataState(message) {
             const chartContainer = document.getElementById('trend-chart');
             if (chartContainer) {
+                // 在覆盖 DOM 前安全销毁现有图表
+                if (trendChart) {
+                    try {
+                        const instDom = typeof trendChart.getDom === 'function' ? trendChart.getDom() : null;
+                        const canDispose = trendChart && !trendChart.isDisposed && !trendChart.isDisposed() && instDom && instDom.parentNode;
+                        if (canDispose && typeof trendChart.dispose === 'function') {
+                            trendChart.dispose();
+                        }
+                    } catch (e) {
+                        console.warn('图表销毁时出现警告（已忽略）:', e);
+                    }
+                    trendChart = null;
+                }
                 chartContainer.innerHTML = `
                     <div class="no-data-state">
                         <div class="no-data-icon">📊</div>
@@ -1740,6 +1789,19 @@
         function showErrorState(message) {
             const chartContainer = document.getElementById('trend-chart');
             if (chartContainer) {
+                // 在覆盖 DOM 前安全销毁现有图表
+                if (trendChart) {
+                    try {
+                        const instDom = typeof trendChart.getDom === 'function' ? trendChart.getDom() : null;
+                        const canDispose = trendChart && !trendChart.isDisposed && !trendChart.isDisposed() && instDom && instDom.parentNode;
+                        if (canDispose && typeof trendChart.dispose === 'function') {
+                            trendChart.dispose();
+                        }
+                    } catch (e) {
+                        console.warn('图表销毁时出现警告（已忽略）:', e);
+                    }
+                    trendChart = null;
+                }
                 chartContainer.innerHTML = `
                     <div class="error-state">
                         <div class="error-icon">⚠️</div>

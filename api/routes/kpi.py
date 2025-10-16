@@ -1428,6 +1428,11 @@ def get_kpi_trend():
                 'upper_threshold': baseline_mean + (2 * baseline_std),
                 'lower_threshold': baseline_mean - (2 * baseline_std)
             }
+            # 向后兼容：提供 mean/std 别名
+            if 'mean' not in baseline_stats:
+                baseline_stats['mean'] = baseline_stats['baseline_mean']
+            if 'std' not in baseline_stats:
+                baseline_stats['std'] = baseline_stats['baseline_std']
 
             # 格式化返回数据
             trend_data = [
@@ -1465,6 +1470,12 @@ def get_kpi_trend():
 
         # 获取基线统计
         baseline_stats = fetch_baseline_stats(entity_id, dimension, pattern_type, kpi_name)
+        # 向后兼容：提供 mean/std 别名
+        if isinstance(baseline_stats, dict):
+            if 'baseline_mean' in baseline_stats and 'mean' not in baseline_stats:
+                baseline_stats['mean'] = baseline_stats['baseline_mean']
+            if 'baseline_std' in baseline_stats and 'std' not in baseline_stats:
+                baseline_stats['std'] = baseline_stats['baseline_std']
 
         # 异常检测
         enhanced_trend_data = detect_anomalies(trend_data, baseline_stats)

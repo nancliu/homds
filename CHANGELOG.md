@@ -1,5 +1,147 @@
 # Changelog
 
+## v0.8.1 (2025-10-16)
+
+**KPI基准系统修复与分组展示功能**
+
+### ✨ 新增功能
+
+**1. KPI分组展示系统**
+- 新增 6个KPI分组（流量/速度/时间/容量/拥堵/质量），支持多KPI同图对比分析
+- 新增 API端点：`/api/kpi/group/groups`（分组列表）、`/api/kpi/group/trend`（分组趋势）
+- 新增 前端页面：`web/monitoring/kpi_group_view.html`（ECharts交互式图表）
+- 技术实现：
+  - 后端配置模块：`api/utils/kpi_groups.py`
+  - API路由模块：`api/routes/kpi_group.py`
+  - 自动维度兼容验证（门架/OD/收费广场）
+
+**2. KPI基准系统优化**
+- 新增 多策略基准系统（历史均值/理想值/无基准）
+- 新增 KPI-维度兼容性验证器（`api/services/baseline_validator.py`）
+- 新增 KPI范围验证器（`api/utils/validators.py`）
+- 修复 零基线bug（NULL处理：返回 `data_available: false` 而非0）
+- 新增 临时基线支持（批次数<3时标记 `is_temporary_baseline: true`）
+
+### 🔧 核心改进
+
+**基准线策略**：
+- 历史均值策略：9个KPI（flow_mean, speed_mean, mtt_mean等）
+- 理想值策略：3个KPI
+  - capacity_utilization: 85.0% (HCM Level C)
+  - vc_ratio: 1.0 (饱和点)
+  - free_flow_speed: 120.0 km/h (设计速度)
+- 无基线策略：1个KPI（distance_km - 绝对测量值）
+
+**数据质量**：
+- KPI范围验证：14个KPI的合理范围检查
+- 错误消息优化：详细的不可用原因说明
+- 响应结构统一：所有基准API返回标准格式
+
+### 🧪 测试覆盖
+
+**单元测试**（11个，100%通过）：
+- 测试文件：`tests/test_baseline_service.py`
+- 覆盖场景：NULL处理、多策略基准、KPI-维度验证、临时基线
+
+**集成测试**（5个，100%通过）：
+- 测试文件：`tests/test_baseline_integration.py`
+- 真实数据库测试：门架流量、OD行程时间、理想基准、无效组合
+
+**API测试**（3个端点）：
+- flow_mean: ✅ PASS（返回30.07，非零）
+- mtt_mean on gantry: ✅ PASS（正确拒绝无效组合）
+- capacity_utilization: ⚠️ KNOWN ISSUE（Decimal/float类型问题，在kpi.py路由中，非baseline服务）
+
+### 🐛 Bug修复
+
+**修复1：零基线问题**
+- 问题：无历史数据时返回baseline_mean=0，误导用户
+- 修复：返回baseline_mean=null + data_available=false
+- 影响：所有KPI趋势图表基准线渲染
+
+**修复2：数据库连接池问题**
+- 问题：首次请求后连接关闭，导致后续请求失败
+- 修复：添加连接健康检查（SELECT 1 ping）+ 自动重连
+- 文件：`api/database.py:get_cursor()`
+
+**修复3：KPI分组SQL查询错误**
+- 问题：查询不存在的列名`kpi_value`
+- 修复：使用具体KPI列名`{kpi_name} as kpi_value`
+- 文件：`api/routes/kpi_group.py:143-156`
+
+### 📊 KPI分组矩阵
+
+| 分组 | 包含KPI | 适用维度 | 基准策略 |
+|------|---------|----------|----------|
+| 流量组 | flow_mean, flow_p85, flow_p95 | 门架/OD/收费广场 | 历史均值 |
+| 速度组 | speed_mean, free_flow_speed | 门架 | 混合（历史+理想） |
+| 时间组 | mtt_mean, tt50, tt85, tt95 | OD | 历史均值 |
+| 容量组 | capacity_utilization, vc_ratio | 门架/OD/收费广场 | 理想值 |
+| 拥堵组 | congestion_hours, speed_volatility_index | 门架 | 历史均值 |
+| 质量组 | data_completeness, speed_coverage_pct | 门架/OD/收费广场 | 历史均值 |
+
+### 📚 文档更新
+
+**新增文档**：
+- [KPI_Baseline_Correction_Implementation_Report.md](docs/05-执行记录/KPI_Baseline_Correction_Implementation_Report.md)
+- [KPI_Baseline_System_Research_Report.md](docs/05-执行记录/KPI_Baseline_System_Research_Report.md)
+- [KPI_Grouping_Feature_Implementation_Report.md](docs/05-执行记录/KPI_Grouping_Feature_Implementation_Report.md)
+
+**更新文档**：
+- [CLAUDE.md](CLAUDE.md) - 新增KPI分组展示和基准策略章节
+- [VERSION](VERSION) - 更新到v0.8.1
+
+### 🎯 用户影响
+
+**改进体验**：
+- ✅ KPI趋势图表不再显示误导性零基线
+- ✅ 可同时查看多个相关KPI对比（如flow_mean vs flow_p85 vs flow_p95）
+- ✅ 明确区分历史基准（虚线）和理论基准（实线）
+- ✅ 无效KPI-维度组合自动提示错误
+
+**访问入口**：
+- 新功能：http://localhost:8080/monitoring/kpi_group_view.html
+- API文档：http://localhost:5000/api/kpi/group/groups
+
+---
+
+## v0.8.0 (2025-10-07)
+
+**批次历史分析系统与KPI框架完成**
+
+### ✨ 核心功能
+
+**1. 批次历史分析系统**
+- 数据范围：16个周批次（2025-W24至2025-W39）
+- 批次质量评估：4维度×16批次数据完整性分析
+- 批次趋势监测：流量/速度/距离/时间跨批次变化
+- 关键表：`highway.batch_quality_summary`, `highway.batch_trends`, `highway.batch_kpi_summary`
+
+**2. 多维度KPI计算框架**
+- 8类KPI指标：流量类、速度类、时间类、拥堵类
+- 适用矩阵：流量类（门架/OD/收费广场）、速度类（门架）、时间类（OD）、拥堵类（门架）
+
+**3. Flask后端API系统**
+- 9个API端点：KPI总览、趋势分析、批次对比、数据质量、风险评估等
+- 性能优化：内存缓存（5分钟TTL）、数据库连接池、CORS跨域支持
+
+**4. 交互式前端系统**
+- 10个专题页面：系统导航、KPI总览、KPI趋势、批次对比、周模式分析等
+- 交互组件：统一筛选器、批次选择器、Chart.js响应式图表
+
+### ⚠️ 破坏性变更（2025-10-08）
+
+- 删除 `highway.kpi_od_summary` 与 `highway.kpi_tollsquare_summary`，统一由 `highway.batch_kpi_summary` 提供各维度KPI
+- 清理执行入口与批量脚本中对 `calculate_kpi_od`、`calculate_kpi_tollsquare` 的调用
+- 文档同步：`docs/02-数据说明/highway_schema数据说明.md` 表状态矩阵标注两表"已删除"
+
+### 📌 迁移指引
+
+- 原查询两表的SQL请改为查询 `highway.batch_kpi_summary`，维度通过 `dimension` 字段区分（`od`/`tollsquare_on`/`tollsquare_off`）
+- 如需日/周模式拆分，请联接 `highway.weekly_pattern_kpi`；货车影响请使用 `highway.truck_impact_analysis`
+
+---
+
 ## v0.7.0 (开发中)
 
 **多维度评估架构重构** - 从仿真网络拓扑转向真实门架数据驱动

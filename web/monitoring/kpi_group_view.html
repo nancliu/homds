@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KPI分组对比分析 - HOMDS v0.8.1</title>
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+            margin: 0;
+            padding: 0;
+        }
+
+        .navbar {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 1rem 2rem;
+            color: white;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .navbar-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .container-fluid {
+            padding: 2rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .control-panel {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .chart-container {
+            background: white;
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .chart-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .chart-canvas {
+            width: 100%;
+            height: 500px;
+        }
+
+        .form-label {
+            font-weight: 500;
+            color: #555;
+            margin-bottom: 0.5rem;
+        }
+
+        .form-select, .form-control {
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 8px;
+            padding: 0.6rem 2rem;
+            font-weight: 500;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #5568d3 0%, #6a3f8f 100%);
+        }
+
+        .group-card {
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .group-card:hover {
+            border-color: #667eea;
+            box-shadow: 0 4px 12px rgba(102,126,234,0.15);
+        }
+
+        .group-card.active {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+
+        .group-icon {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .group-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 0.25rem;
+        }
+
+        .group-description {
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 3rem;
+            color: #999;
+        }
+
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="navbar">
+        <h1 class="navbar-title">📊 KPI分组对比分析</h1>
+        <div style="font-size: 0.9rem; opacity: 0.9;">多KPI组合展示 - 基于原始需求分析报告</div>
+    </div>
+
+    <div class="container-fluid">
+        <!-- 控制面板 -->
+        <div class="control-panel">
+            <div class="row">
+                <div class="col-md-3">
+                    <label class="form-label">维度</label>
+                    <select id="dimensionSelect" class="form-select">
+                        <option value="gantry">门架 (Gantry)</option>
+                        <option value="od">OD对 (OD Pair)</option>
+                        <option value="tollsquare_on">收费广场入口</option>
+                        <option value="tollsquare_off">收费广场出口</option>
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label">模式</label>
+                    <select id="patternSelect" class="form-select">
+                        <option value="workday">工作日</option>
+                        <option value="weekend">周末</option>
+                        <option value="holiday_free">节假日（免费）</option>
+                        <option value="holiday_nofree">节假日（收费）</option>
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">实体ID</label>
+                    <input type="text" id="entityInput" class="form-control"
+                           placeholder="例如: G000551002000110010"
+                           value="G000551002000110010">
+                </div>
+
+                <div class="col-md-2 d-flex align-items-end">
+                    <button id="loadGroupsBtn" class="btn btn-primary w-100">加载分组</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 分组选择区域 -->
+        <div id="groupSelectionArea" style="display:none;">
+            <div class="control-panel">
+                <h5 style="margin-bottom: 1rem;">选择KPI分组:</h5>
+                <div id="groupCards" class="row">
+                    <!-- 动态生成分组卡片 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 错误信息 -->
+        <div id="errorMessage" class="error-message" style="display:none;"></div>
+
+        <!-- 图表容器 -->
+        <div id="chartContainer" style="display:none;">
+            <div class="chart-container">
+                <div class="chart-title">
+                    <span id="chartTitleIcon"></span>
+                    <span id="chartTitleText"></span>
+                </div>
+                <div id="groupChart" class="chart-canvas"></div>
+            </div>
+        </div>
+
+        <!-- 加载提示 -->
+        <div id="loadingIndicator" class="loading" style="display:none;">
+            <div class="spinner-border text-primary" role="status"></div>
+            <div style="margin-top: 1rem;">正在加载数据...</div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5000/api';
+        let currentDimension = 'gantry';
+        let currentPattern = 'workday';
+        let currentEntityId = 'G000551002000110010';
+        let availableGroups = [];
+        let groupChart = null;
+
+        // 初始化图表
+        function initChart() {
+            const chartDom = document.getElementById('groupChart');
+            if (!groupChart) {
+                groupChart = echarts.init(chartDom);
+            }
+            return groupChart;
+        }
+
+        // 加载可用分组
+        async function loadAvailableGroups() {
+            showLoading(true);
+            hideError();
+
+            try {
+                const response = await fetch(`${API_BASE}/kpi/group/groups?dimension=${currentDimension}`);
+                const result = await response.json();
+
+                if (result.code === 0) {
+                    availableGroups = result.data.groups;
+                    renderGroupCards();
+                    document.getElementById('groupSelectionArea').style.display = 'block';
+                } else {
+                    showError(`加载分组失败: ${result.message}`);
+                }
+            } catch (error) {
+                showError(`网络错误: ${error.message}`);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // 渲染分组卡片
+        function renderGroupCards() {
+            const container = document.getElementById('groupCards');
+            container.innerHTML = '';
+
+            availableGroups.forEach(group => {
+                const col = document.createElement('div');
+                col.className = 'col-md-4';
+                col.innerHTML = `
+                    <div class="group-card" data-group-id="${group.id}">
+                        <div class="group-icon">${group.icon}</div>
+                        <div class="group-name">${group.name}</div>
+                        <div class="group-description">${group.description}</div>
+                        <div style="margin-top: 0.5rem; font-size: 0.85rem; color: #999;">
+                            包含: ${group.kpis.length} 个KPI
+                        </div>
+                    </div>
+                `;
+                container.appendChild(col);
+            });
+
+            // 添加点击事件
+            document.querySelectorAll('.group-card').forEach(card => {
+                card.addEventListener('click', function() {
+                    document.querySelectorAll('.group-card').forEach(c => c.classList.remove('active'));
+                    this.classList.add('active');
+                    const groupId = this.dataset.groupId;
+                    loadGroupData(groupId);
+                });
+            });
+        }
+
+        // 加载分组数据
+        async function loadGroupData(groupId) {
+            showLoading(true);
+            hideError();
+            document.getElementById('chartContainer').style.display = 'none';
+
+            try {
+                const url = `${API_BASE}/kpi/group/trend?` +
+                    `entity_id=${encodeURIComponent(currentEntityId)}` +
+                    `&dimension=${currentDimension}` +
+                    `&pattern_type=${currentPattern}` +
+                    `&group_id=${groupId}`;
+
+                const response = await fetch(url);
+                const result = await response.json();
+
+                if (result.code === 0) {
+                    renderGroupChart(result.data);
+                    document.getElementById('chartContainer').style.display = 'block';
+                } else {
+                    showError(`加载数据失败: ${result.message}`);
+                }
+            } catch (error) {
+                showError(`网络错误: ${error.message}`);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // 渲染分组图表
+        function renderGroupChart(data) {
+            const chart = initChart();
+
+            // 更新图表标题
+            document.getElementById('chartTitleIcon').textContent =
+                availableGroups.find(g => g.id === data.group_id)?.icon || '📊';
+            document.getElementById('chartTitleText').textContent =
+                `${data.group_name} - ${data.entity_id} (${currentPattern})`;
+
+            // 准备数据
+            const batchIds = data.kpis[0]?.trend_data.map(d => d.batch_id) || [];
+            const series = [];
+
+            // 为每个KPI创建一条线
+            data.kpis.forEach(kpi => {
+                // KPI趋势线
+                series.push({
+                    name: kpi.kpi_display_name,
+                    type: 'line',
+                    data: kpi.trend_data.map(d => d.kpi_value),
+                    smooth: true,
+                    lineStyle: { width: 3 },
+                    itemStyle: { color: kpi.color },
+                    emphasis: {
+                        focus: 'series'
+                    }
+                });
+
+                // 基准线（如果有）
+                if (kpi.baseline.data_available && kpi.baseline.baseline_mean !== null) {
+                    const baselineColor = kpi.baseline.baseline_type === 'ideal_value' ? '#2e7d32' : '#999';
+                    const baselineStyle = kpi.baseline.baseline_type === 'ideal_value' ? 'solid' : 'dashed';
+
+                    series.push({
+                        name: `${kpi.kpi_display_name} 基准`,
+                        type: 'line',
+                        data: Array(batchIds.length).fill(kpi.baseline.baseline_mean),
+                        lineStyle: {
+                            type: baselineStyle,
+                            width: 2,
+                            color: baselineColor
+                        },
+                        itemStyle: { color: baselineColor },
+                        symbol: 'none',
+                        emphasis: {
+                            disabled: true
+                        }
+                    });
+                }
+            });
+
+            // ECharts配置
+            const option = {
+                title: {
+                    text: `包含 ${data.kpis.length} 个KPI指标`,
+                    textStyle: {
+                        fontSize: 14,
+                        color: '#999',
+                        fontWeight: 'normal'
+                    }
+                },
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: {
+                        type: 'cross'
+                    }
+                },
+                legend: {
+                    data: series.map(s => s.name),
+                    top: 40,
+                    type: 'scroll'
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    top: 100,
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: batchIds,
+                    axisLabel: {
+                        rotate: 45,
+                        fontSize: 11
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    name: data.group_config.shared_y_axis ?
+                          data.group_config.y_axis_unit : '',
+                    axisLabel: {
+                        formatter: '{value}'
+                    }
+                },
+                series: series,
+                dataZoom: [
+                    {
+                        type: 'inside',
+                        start: 0,
+                        end: 100
+                    },
+                    {
+                        start: 0,
+                        end: 100
+                    }
+                ]
+            };
+
+            chart.setOption(option);
+            window.addEventListener('resize', () => chart.resize());
+        }
+
+        // 显示/隐藏加载提示
+        function showLoading(show) {
+            document.getElementById('loadingIndicator').style.display = show ? 'block' : 'none';
+        }
+
+        // 显示错误信息
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+        }
+
+        // 隐藏错误信息
+        function hideError() {
+            document.getElementById('errorMessage').style.display = 'none';
+        }
+
+        // 事件监听
+        document.getElementById('loadGroupsBtn').addEventListener('click', () => {
+            currentDimension = document.getElementById('dimensionSelect').value;
+            currentPattern = document.getElementById('patternSelect').value;
+            currentEntityId = document.getElementById('entityInput').value;
+
+            if (!currentEntityId.trim()) {
+                showError('请输入实体ID');
+                return;
+            }
+
+            loadAvailableGroups();
+        });
+
+        // 页面加载时的提示
+        window.addEventListener('load', () => {
+            console.log('KPI分组展示页面已加载');
+            console.log('API端点:');
+            console.log('  - GET /api/kpi/group/groups - 获取可用分组');
+            console.log('  - GET /api/kpi/group/trend - 获取分组趋势数据');
+        });
+    </script>
+</body>
+</html>

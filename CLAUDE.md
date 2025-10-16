@@ -643,6 +643,168 @@ ORDER BY hour_of_day;
 - **trend_direction**: 趋势方向（improving/declining/stable）
 - **comparison_status**: 对比状态（better/worse/similar）
 
+### KPI分组展示功能（v0.8.1新增）
+
+**功能说明**：多KPI分组对比展示系统，在同一图表中展示相关KPI，便于对比分析
+
+**访问入口**：`http://localhost:8080/monitoring/kpi_group_view.html`
+
+**API端点**：
+- `GET /api/kpi/group/groups?dimension={dimension}` - 获取可用分组列表
+- `GET /api/kpi/group/trend?entity_id={id}&dimension={dim}&pattern_type={pattern}&group_id={group}&limit={n}` - 获取分组趋势数据
+
+**6个KPI分组**：
+
+| 分组 | 包含KPI | 适用维度 | 图表类型 |
+|------|---------|----------|----------|
+| 流量组 (flow) | flow_mean, flow_p85, flow_p95 | 门架/OD/收费广场 | 折线图 |
+| 速度组 (speed) | speed_mean, free_flow_speed | 门架 | 折线图 |
+| 时间组 (time) | mtt_mean, tt50, tt85, tt95 | OD | 折线图 |
+| 容量组 (capacity) | capacity_utilization, vc_ratio | 门架/OD/收费广场 | 混合图 |
+| 拥堵组 (congestion) | congestion_hours, speed_volatility_index | 门架 | 混合图 |
+| 质量组 (quality) | data_completeness, speed_coverage_pct | 门架/OD/收费广场 | 柱状图 |
+
+**技术实现**：
+- 后端配置：`api/utils/kpi_groups.py` - 分组定义和维度兼容性
+- API路由：`api/routes/kpi_group.py` - 分组查询和趋势数据
+- 前端页面：`web/monitoring/kpi_group_view.html` - ECharts多系列图表
+
+**特性**：
+- ✅ 多KPI同图对比（共享Y轴）
+- ✅ 各KPI独立基准线（历史均值/理想值）
+- ✅ 维度兼容性验证
+- ✅ 交互式图表（缩放、图例切换）
+
+**详细文档**：[docs/05-执行记录/KPI_Grouping_Feature_Implementation_Report.md](docs/05-执行记录/KPI_Grouping_Feature_Implementation_Report.md)
+
+---
+
+### KPI基线策略配置（v0.8.1新增）
+
+**功能说明**：多策略基线系统，修复零基线问题，支持三种计算策略
+
+**配置位置**：`api/services/baseline_service.py`
+
+#### 策略映射（14个KPI）
+
+```python
+BASELINE_STRATEGIES = {
+    # 历史均值策略 (Historical Average) - 9个KPI
+    'flow_mean': 'historical_mean',      # 查询历史批次平均值
+    'flow_p50': 'historical_mean',
+    'flow_p85': 'historical_mean',
+    'flow_p95': 'historical_mean',
+    'speed_mean': 'historical_mean',
+    'speed_std': 'historical_mean',
+    'speed_volatility_index': 'historical_mean',
+    'mtt_mean': 'historical_mean',
+    'mtt_std': 'historical_mean',
+    'tt50': 'historical_mean',
+    'tt85': 'historical_mean',
+    'tt95': 'historical_mean',
+    'congestion_hours': 'historical_mean',
+
+    # 理想值策略 (Ideal Value) - 3个KPI
+    'capacity_utilization': 'ideal_value',  # 85% (HCM Level C)
+    'vc_ratio': 'ideal_value',              # 1.0 (饱和点)
+    'free_flow_speed': 'ideal_value',       # 120 km/h (设计速度)
+
+    # 无基线策略 (No Baseline) - 1个KPI
+    'distance_km': 'no_baseline',           # 绝对测量值
+}
+```
+
+#### 理想基线常量
+
+| KPI | 数值 | 容差 | 来源 |
+|-----|------|------|------|
+| capacity_utilization | 85.0% | ±10% | HCM服务水平C阈值 |
+| vc_ratio | 1.0 | ±0.2 | V/C=1.0饱和点 |
+| free_flow_speed | 120.0 km/h | ±10 km/h | GB 50220-95一级公路设计速度 |
+
+#### API响应结构（v0.8.1）
+
+```json
+{
+  "baseline_mean": 350.5 | null,
+  "baseline_std": 45.2 | null,
+  "upper_threshold": 441.0 | null,
+  "lower_threshold": 260.0 | null,
+  "batch_count": 16,
+  "baseline_type": "historical_mean" | "ideal_value" | "no_baseline" | "invalid",
+  "data_available": true | false,
+  "reason": "no_historical_data" | "incompatible_dimension" | "not_applicable" | null,
+  "message": "该实体缺少历史基准数据(至少需要3个批次)" | null,
+  "is_temporary_baseline": true | false
+}
+```
+
+#### KPI-维度兼容性矩阵
+
+**验证模块**：`api/services/baseline_validator.py`
+
+| 维度 | 支持的KPI类型 |
+|------|--------------|
+| gantry (门架) | 流量、速度、拥堵类KPI |
+| od (OD对) | 流量、行程时间、距离类KPI |
+| tollsquare_on/off (收费广场) | 流量类KPI |
+
+**无效组合示例**：
+- ❌ `mtt_mean` (行程时间) + `gantry` → 返回 `{baseline_type: "invalid", reason: "incompatible_dimension"}`
+- ❌ `speed_mean` (速度) + `od` → 返回错误信息 "速度KPI仅适用于门架维度"
+
+#### NULL处理规则
+
+**问题**：v0.8.0存在零基线bug（所有无数据情况返回0）
+
+**修复**（v0.8.1）：
+- ✅ 无历史数据 → 返回 `{baseline_mean: null, data_available: false, reason: "no_historical_data"}`
+- ✅ 批次不足（<3） → 返回临时基线 `{is_temporary_baseline: true, batch_count: 2}`
+- ✅ 无效组合 → 返回 `{baseline_type: "invalid", reason: "incompatible_dimension"}`
+- ✅ 不适用指标 → 返回 `{baseline_type: "no_baseline", reason: "not_applicable"}`
+
+#### 数据验证
+
+**范围验证器**：`api/utils/validators.py` - `KPIValidator`类
+
+```python
+RULES = {
+    'speed_mean': {'min': 10.0, 'max': 150.0, 'unit': 'km/h'},
+    'flow_mean': {'min': 0.0, 'max': 10000.0, 'unit': 'veh/h'},
+    'mtt_mean': {'min': 0.1, 'max': 1440.0, 'unit': 'minutes'},  # 24小时上限
+    'capacity_utilization': {'min': 0.0, 'max': 200.0, 'unit': '%'},
+    # ... 其他KPI
+}
+```
+
+**使用方式**：
+```python
+from api.utils.validators import KPIValidator
+
+is_valid, error_msg = KPIValidator.validate('speed_mean', 200.0)
+# 返回: (False, 'speed_mean value 200.00 km/h is outside reasonable range [10-150 km/h]')
+```
+
+#### 测试覆盖
+
+**测试文件**：`tests/test_baseline_service.py` （11个单元测试，100%通过率）
+
+```bash
+# 运行基线服务测试
+python -m pytest tests/test_baseline_service.py -v
+
+# 测试覆盖：
+# - NULL处理（3个测试）
+# - 多策略基线（3个测试）
+# - KPI-维度验证（2个测试）
+# - 临时基线（1个测试）
+# - data_available标志（2个测试）
+```
+
+**相关文档**：
+- 实施报告：[docs/05-执行记录/KPI_Baseline_Correction_Implementation_Report.md](docs/05-执行记录/KPI_Baseline_Correction_Implementation_Report.md)
+- 研究分析：[docs/04-分析报告/KPI趋势分析基准线问题深度分析报告.md](docs/04-分析报告/KPI趋势分析基准线问题深度分析报告.md)
+
 ## 版本控制
 
 当前版本在 `VERSION` 文件中追踪。重大变更时更新 `CHANGELOG.md`。

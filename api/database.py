@@ -49,7 +49,22 @@ class Database:
     @contextmanager
     def get_cursor(self):
         """获取数据库游标（上下文管理器）"""
+        # Always check connection status and reconnect if needed
         if not self.connection or self.connection.closed:
+            logger.info("数据库连接已关闭，正在重新连接...")
+            self.connect()
+
+        # Test connection with a ping
+        try:
+            cursor_test = self.connection.cursor()
+            cursor_test.execute("SELECT 1")
+            cursor_test.close()
+        except Exception as e:
+            logger.warning(f"数据库连接测试失败: {e}，正在重新连接...")
+            try:
+                self.connection.close()
+            except:
+                pass
             self.connect()
 
         cursor = self.connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)

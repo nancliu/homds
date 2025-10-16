@@ -53,6 +53,8 @@ KPI_DIMENSION_MATRIX: Dict[str, List[str]] = {
         'flow_p85',             # P85流量
         'flow_p95',             # P95流量
         'capacity_utilization', # 容量利用率
+        # Distance KPI (OD独有，静态值)
+        'distance_km',          # 路径距离（无需基准）
     ]
 }
 

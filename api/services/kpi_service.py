@@ -91,8 +91,19 @@ def detect_anomalies(trend_data, baseline_stats):
     if not trend_data or not baseline_stats:
         return []
 
-    baseline_mean = baseline_stats.get('baseline_mean', 0)
-    baseline_std = baseline_stats.get('baseline_std', 1)
+    # 统一数值类型为 float，避免 Decimal 与 float 混算
+    baseline_mean_raw = baseline_stats.get('baseline_mean', 0)
+    baseline_std_raw = baseline_stats.get('baseline_std', 1)
+
+    try:
+        baseline_mean = float(baseline_mean_raw) if baseline_mean_raw is not None else 0.0
+    except Exception:
+        baseline_mean = 0.0
+
+    try:
+        baseline_std = float(baseline_std_raw) if baseline_std_raw is not None else 1.0
+    except Exception:
+        baseline_std = 1.0
     
     # Avoid division by zero
     if baseline_std == 0:
@@ -101,11 +112,13 @@ def detect_anomalies(trend_data, baseline_stats):
     enhanced_data = []
     
     for data_point in trend_data:
-        kpi_value = data_point.get('kpi_value', 0)
-        
-        # Handle None values
-        if kpi_value is None:
-            kpi_value = 0
+        kpi_value_raw = data_point.get('kpi_value', 0)
+
+        # 统一转换 KPI 值为 float，并处理 None
+        try:
+            kpi_value = float(kpi_value_raw) if kpi_value_raw is not None else 0.0
+        except Exception:
+            kpi_value = 0.0
         
         # Calculate deviation percentage
         deviation_pct = ((kpi_value - baseline_mean) / baseline_mean * 100) if baseline_mean != 0 else 0
