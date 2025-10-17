@@ -21,6 +21,8 @@ DECLARE
     v_batch_col TEXT;      -- 批次列名
     v_speed_agg_mean TEXT; -- 速度聚合（均值）
     v_speed_agg_std  TEXT; -- 速度聚合（标准差）
+    v_speed_agg_p50  TEXT; -- 速度聚合（P50中位数）-- v0.8.1新增
+    v_speed_agg_p85  TEXT; -- 速度聚合（P85 85分位数）-- v0.8.1新增
 BEGIN
     -- 维度适配
     IF p_dimension = 'gantry' THEN
@@ -60,9 +62,13 @@ BEGIN
     IF p_dimension = 'gantry' THEN
         v_speed_agg_mean := 'AVG(speed_val)';
         v_speed_agg_std  := 'STDDEV_POP(speed_val)';
+        v_speed_agg_p50  := 'PERCENTILE_CONT(0.50) WITHIN GROUP (ORDER BY speed_val)'; -- v0.8.1新增
+        v_speed_agg_p85  := 'PERCENTILE_CONT(0.85) WITHIN GROUP (ORDER BY speed_val)'; -- v0.8.1新增
     ELSE
         v_speed_agg_mean := 'NULL::numeric';
         v_speed_agg_std  := 'NULL::numeric';
+        v_speed_agg_p50  := 'NULL::numeric'; -- v0.8.1新增
+        v_speed_agg_p85  := 'NULL::numeric'; -- v0.8.1新增
     END IF;
 
     -- 清理当前批次该维度旧结果
@@ -104,7 +110,7 @@ BEGIN
         INSERT INTO highway.batch_kpi_summary (
             batch_id, dimension, entity_id, pattern_type,
             mtt_mean, mtt_std, tt50, tt85, tt95,
-            speed_mean, speed_std, free_flow_speed,
+            speed_mean, speed_std, speed_p50, speed_p85, free_flow_speed,
             flow_mean, flow_p85, flow_p95,
             throughput_total, estimated_capacity, capacity_utilization, congestion_hours,
             speed_volatility_index, peak_dispersion, capacity_redundancy,
@@ -126,6 +132,8 @@ BEGIN
             -- 速度类（不适用）
             NULL::numeric AS speed_mean,
             NULL::numeric AS speed_std,
+            NULL::numeric AS speed_p50,
+            NULL::numeric AS speed_p85,
             NULL::numeric AS free_flow_speed,
 
             -- 流量类
@@ -173,6 +181,8 @@ BEGIN
                 -- 速度类（门架）
                 %9$s                        AS speed_mean,
                 %10$s                       AS speed_std,
+                %11$s                       AS speed_p50_raw,
+                %12$s                       AS speed_p85_raw,
 
                 -- 流量类
                 AVG(flow_val)              AS flow_mean,
@@ -211,7 +221,7 @@ BEGIN
         INSERT INTO highway.batch_kpi_summary (
             batch_id, dimension, entity_id, pattern_type,
             mtt_mean, mtt_std, tt50, tt85, tt95,
-            speed_mean, speed_std, free_flow_speed,
+            speed_mean, speed_std, speed_p50, speed_p85, free_flow_speed,
             flow_mean, flow_p85, flow_p95,
             throughput_total, estimated_capacity, capacity_utilization, congestion_hours,
             speed_volatility_index, peak_dispersion, capacity_redundancy,
@@ -233,6 +243,8 @@ BEGIN
             -- 速度类（仅门架）
             CASE WHEN %8$L = ''gantry'' THEN a.speed_mean ELSE NULL END,
             CASE WHEN %8$L = ''gantry'' THEN a.speed_std  ELSE NULL END,
+            CASE WHEN %8$L = ''gantry'' AND a.data_completeness >= 50.0 THEN a.speed_p50_raw ELSE NULL END AS speed_p50,
+            CASE WHEN %8$L = ''gantry'' AND a.data_completeness >= 50.0 THEN a.speed_p85_raw ELSE NULL END AS speed_p85,
             CASE WHEN %8$L = ''gantry'' THEN f.free_flow_speed ELSE NULL END,
 
             -- 流量类（全部维度）
@@ -258,8 +270,8 @@ BEGIN
         LEFT JOIN freeflow f USING (entity_id, pattern_type)
         LEFT JOIN congest g USING (entity_id, pattern_type);
     ',
-        -- %1$ = entity col, %2$ = time expr, %3$ = speed expr, %4$ = flow expr, %5$ = base table, %6$ = batch_col, %7$ = batch_id, %8$ = dimension
-        v_entity_col, v_time_expr, v_speed_expr, v_flow_expr, v_base_table, v_batch_col, p_batch_id, p_dimension, v_speed_agg_mean, v_speed_agg_std
+        -- %1$ = entity col, %2$ = time expr, %3$ = speed expr, %4$ = flow expr, %5$ = base table, %6$ = batch_col, %7$ = batch_id, %8$ = dimension, %9$ = speed_agg_mean, %10$ = speed_agg_std, %11$ = speed_agg_p50, %12$ = speed_agg_p85
+        v_entity_col, v_time_expr, v_speed_expr, v_flow_expr, v_base_table, v_batch_col, p_batch_id, p_dimension, v_speed_agg_mean, v_speed_agg_std, v_speed_agg_p50, v_speed_agg_p85
         );
     END IF;
 

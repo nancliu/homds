@@ -1,0 +1,311 @@
+openapi: 3.0.3
+info:
+  title: HOMDS KPI API - Speed Percentile Extension
+  description: |
+    API specification for Speed Percentile KPI Enhancement (v0.8.1).
+    Extends existing KPI dashboard and grouping endpoints to include speed_p50 and speed_p85 metrics.
+  version: 0.8.1
+  contact:
+    name: HOMDS Development Team
+
+servers:
+  - url: http://localhost:5000/api
+    description: Local development server
+
+paths:
+  /kpi/dashboard:
+    get:
+      summary: Get KPI Dashboard Data
+      description: |
+        Returns aggregated KPI metrics for specified dimension and pattern type.
+        **NEW in v0.8.1**: Includes speed_p50 and speed_p85 for gantry dimension.
+      operationId: getKPIDashboard
+      tags:
+        - KPI
+      parameters:
+        - name: dimension
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [gantry, od, tollsquare_on, tollsquare_off]
+          description: Entity dimension type
+        - name: pattern_type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [workday, weekend, holiday_free, holiday_nofree]
+            default: workday
+          description: Traffic pattern type
+        - name: batch_id
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: '^\d{8}_\d{8}$'
+          description: Specific batch ID (defaults to latest batch if not provided)
+      responses:
+        '200':
+          description: Successful response with KPI data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/KPIRecord'
+              example:
+                - batch_id: "20250915_20250921"
+                  dimension: "gantry"
+                  entity_id: "G000551002000110010"
+                  pattern_type: "workday"
+                  speed_mean: 92.5
+                  speed_std: 12.3
+                  speed_p50: 91.8
+                  speed_p85: 105.3
+                  free_flow_speed: 115.2
+                  data_completeness: 98.5
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /kpi/group/trend:
+    get:
+      summary: Get KPI Group Trend Data
+      description: |
+        Returns time-series KPI data for a specific entity and KPI group.
+        **NEW in v0.8.1**: Speed group now includes speed_p50 and speed_p85 metrics.
+      operationId: getKPIGroupTrend
+      tags:
+        - KPI Grouping
+      parameters:
+        - name: entity_id
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Entity identifier (e.g., gantry ID)
+        - name: dimension
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [gantry, od, tollsquare_on, tollsquare_off]
+        - name: pattern_type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [workday, weekend, holiday_free, holiday_nofree]
+            default: workday
+        - name: group_id
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [flow, speed, time, congestion, quality]
+          description: KPI group identifier
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 16
+          description: Number of most recent batches to return
+      responses:
+        '200':
+          description: Successful response with trend data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPIGroupTrendResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  schemas:
+    KPIRecord:
+      type: object
+      required:
+        - batch_id
+        - dimension
+        - entity_id
+        - pattern_type
+      properties:
+        batch_id:
+          type: string
+          pattern: '^\d{8}_\d{8}$'
+          example: "20250915_20250921"
+          description: Week batch identifier (YYYYMMDD_YYYYMMDD)
+        dimension:
+          type: string
+          enum: [gantry, od, tollsquare_on, tollsquare_off]
+          example: "gantry"
+        entity_id:
+          type: string
+          example: "G000551002000110010"
+          description: Entity identifier (gantry ID, OD pair, or tollsquare code)
+        pattern_type:
+          type: string
+          enum: [workday, weekend, holiday_free, holiday_nofree]
+          example: "workday"
+
+        # Speed KPIs (gantry dimension only)
+        speed_mean:
+          type: number
+          format: float
+          nullable: true
+          minimum: 10.0
+          maximum: 150.0
+          example: 92.5
+          description: "Average speed (km/h) - NULL if dimension != 'gantry'"
+        speed_std:
+          type: number
+          format: float
+          nullable: true
+          example: 12.3
+          description: "Speed standard deviation (km/h)"
+        speed_p50:
+          type: number
+          format: float
+          nullable: true
+          minimum: 10.0
+          maximum: 150.0
+          example: 91.8
+          description: "**NEW v0.8.1** Median speed (P50 percentile) in km/h - NULL if dimension != 'gantry' or coverage < 50%"
+        speed_p85:
+          type: number
+          format: float
+          nullable: true
+          minimum: 10.0
+          maximum: 150.0
+          example: 105.3
+          description: "**NEW v0.8.1** 85th percentile speed (P85) in km/h - NULL if dimension != 'gantry' or coverage < 50%"
+        free_flow_speed:
+          type: number
+          format: float
+          nullable: true
+          example: 115.2
+          description: "Free-flow speed (P85 under low-flow conditions) in km/h"
+
+        # Data quality
+        data_completeness:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 100
+          example: 98.5
+          description: "Percentage of hours with valid speed data (0-100)"
+
+        # Other KPIs (flow, time, congestion) omitted for brevity
+
+    KPIGroupTrendResponse:
+      type: object
+      properties:
+        entity_id:
+          type: string
+          example: "G000551002000110010"
+        dimension:
+          type: string
+          example: "gantry"
+        group_id:
+          type: string
+          example: "speed"
+        metrics:
+          type: object
+          description: "KPI metrics included in this group"
+          example:
+            speed_p50: "Median Speed (P50)"
+            speed_p85: "85th Percentile Speed (P85)"
+            free_flow_speed: "Free Flow Speed"
+            speed_std: "Speed Standard Deviation"
+            speed_volatility_index: "Speed Volatility Index"
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              batch_id:
+                type: string
+              pattern_type:
+                type: string
+              speed_p50:
+                type: number
+                nullable: true
+              speed_p85:
+                type: number
+                nullable: true
+              free_flow_speed:
+                type: number
+                nullable: true
+              speed_std:
+                type: number
+                nullable: true
+              speed_volatility_index:
+                type: number
+                nullable: true
+
+    Error:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          example: "BadRequest"
+        message:
+          type: string
+          example: "Invalid dimension parameter"
+        details:
+          type: object
+          nullable: true
+          description: "Additional error context"
+
+  responses:
+    BadRequest:
+      description: Invalid request parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "BadRequest"
+            message: "Speed percentiles are only available for gantry dimension"
+            details:
+              dimension: "od"
+              requested_kpis: ["speed_p50", "speed_p85"]
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "NotFound"
+            message: "Entity not found in specified batch"
+            details:
+              entity_id: "INVALID_GANTRY_ID"
+              batch_id: "20250915_20250921"
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "InternalServerError"
+            message: "Failed to calculate batch KPIs"
+
+tags:
+  - name: KPI
+    description: KPI dashboard and summary endpoints
+  - name: KPI Grouping
+    description: KPI grouping and trend analysis endpoints (v0.8.1)

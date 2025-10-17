@@ -6,7 +6,11 @@
       "Bash(Select-Object -First 1)",
       "Bash(timeout:*)",
       "Bash(cat:*)",
-      "Bash(psql:*)"
+      "Bash(psql:*)",
+      "Bash(powershell:*)",
+      "Bash(mkdir:*)",
+      "Bash(powershell.exe:*)",
+      "Bash(pytest:*)"
     ],
     "deny": [],
     "ask": []
