@@ -29,14 +29,14 @@ KPI_GROUPS = {
     'speed': {
         'name': '速度组',
         'name_en': 'Speed Group',
-        'description': '速度相关KPI（自由流速度、速度标准差、速度波动指数）',
-        'kpis': ['free_flow_speed', 'speed_std', 'speed_volatility_index'],  # ✅ 修正：使用实际列
+        'description': '速度相关KPI（中位速度、85分位速度、自由流速度、速度标准差、速度波动指数）',
+        'kpis': ['speed_p50', 'speed_p85', 'free_flow_speed', 'speed_std', 'speed_volatility_index'],  # v0.8.1新增speed_p50/p85
         'chart_type': 'line',
         'shared_y_axis': False,  # 不同单位
-        'y_axis_unit': ['km/h', 'km/h', '指数'],
-        'baseline_strategy': 'mixed',  # free_flow_speed用理想值，其他用历史均值
+        'y_axis_unit': ['km/h', 'km/h', 'km/h', 'km/h', '指数'],
+        'baseline_strategy': 'mixed',  # free_flow_speed用理想值，p50/p85/std用历史均值
         'applicable_dimensions': ['gantry'],
-        'colors': ['#2e7d32', '#667eea', '#ff9800'],  # 绿色（理想值）+ 蓝色 + 橙色
+        'colors': ['#667eea', '#43e97b', '#2e7d32', '#ff9800', '#f093fb'],  # 蓝色 + 青绿 + 深绿 + 橙色 + 紫色
         'icon': '🚗'
     },
 
@@ -98,7 +98,9 @@ KPI_DISPLAY_NAMES = {
     # 流量类 - ✅ 实际存在
     'flow_p85': 'P85流量',
 
-    # 速度类 - ✅ 实际存在
+    # 速度类 - ✅ 实际存在 (v0.8.1新增speed_p50/p85)
+    'speed_p50': '中位速度(P50)',
+    'speed_p85': '85分位速度(P85)',
     'speed_std': '速度标准差',
     'free_flow_speed': '自由流速度',
     'speed_volatility_index': '速度波动指数',

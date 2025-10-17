@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 HOMDS（高速公路运营管理决策支持系统）是基于 PostgreSQL/PostGIS 构建的多维度高速公路评估系统。系统使用真实收费站流量数据，在四个维度进行分析：门架层、路段层、路线层、示范段层。
 
-**当前版本**: v0.8.0 (已完成)
+**当前版本**: v0.8.1 (已完成 - 速度百分位KPI增强)
 
 ## 核心架构
 
@@ -618,8 +618,11 @@ ORDER BY hour_of_day;
 
 **速度类KPI**（适用：门架）：
 - **Speed_Mean**: 平均速度（km/h）
+- **Speed_P50**: 中位速度（km/h）- v0.8.1新增
+- **Speed_P85**: 85分位速度（km/h）- v0.8.1新增
 - **FreeFlowSpeed**: 自由流速度（km/h）
 - **Speed_CV**: 速度变异系数
+- **注意**: Speed_P50/P85 需要 ≥50% 速度数据覆盖率，否则返回NULL
 
 **时间类KPI**（适用：OD）：
 - **MTT**: 平均行程时间（Mean Travel Time，分钟）
@@ -660,19 +663,21 @@ ORDER BY hour_of_day;
 | 分组 | 包含KPI | KPI数量 | 适用维度 | 图表类型 |
 |------|---------|---------|----------|----------|
 | 流量与容量组 (flow) | flow_p85, capacity_utilization | 2 | 全部维度 | 折线图（双Y轴） |
-| 速度组 (speed) | free_flow_speed, speed_std, speed_volatility_index | 3 | 仅门架 | 折线图（多Y轴） |
+| 速度组 (speed) | speed_p50, speed_p85, free_flow_speed, speed_std, speed_volatility_index | 5 | 仅门架 | 折线图（多Y轴） |
 | 行程时间组 (time) | mtt_mean, mtt_p85 | 2 | 仅OD | 折线图 |
 | 拥堵组 (congestion) | congestion_hours, speed_volatility_index | 2 | 仅门架 | 混合图 |
 | 数据质量组 (quality) | data_completeness | 1 | 全部维度 | 柱状图 |
 
 **batch_kpi_summary表实际可用的KPI列**：
 
-✅ **确认存在的9个KPI列**：
+✅ **确认存在的11个KPI列** (v0.8.1新增speed_p50/p85)：
 - `flow_p85` - P85流量（veh/h）
 - `capacity_utilization` - 容量利用率（%）
 - `congestion_hours` - 拥堵小时数（小时）
 - `data_completeness` - 数据完整性（%）
 - `free_flow_speed` - 自由流速度（km/h，仅门架）
+- `speed_p50` - 中位速度（km/h，仅门架）**✨ v0.8.1新增**
+- `speed_p85` - 85分位速度（km/h，仅门架）**✨ v0.8.1新增**
 - `speed_std` - 速度标准差（km/h，仅门架）
 - `speed_volatility_index` - 速度波动指数（仅门架）
 - `mtt_mean` - 平均行程时间（分钟，仅OD）
@@ -844,6 +849,7 @@ python -m pytest tests/test_baseline_service.py -v
 版本格式：`v{major}.{minor}.{patch}`
 
 **版本历程**：
+- **v0.8.1** (2025-10-17)：速度百分位KPI增强 - 新增speed_p50/p85指标，16批次回填完成
 - **v0.8.0** (2025-10-07)：批次分析系统与KPI框架完成，10个前端页面上线
 - **v0.7.5** (2025-10-05)：速度数据修复，98.23%覆盖率
 - **v0.7.0** (2025-10-05)：多维度架构重构，废弃Edge/Node/Facility

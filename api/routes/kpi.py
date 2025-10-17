@@ -45,7 +45,7 @@ def _validate_kpi_trend_params():
         # 时间类KPI (OD维度)
         'mtt_mean', 'mtt_p85', 'mtt_std', 'tt50', 'tt85', 'tt95',
         # 速度类KPI (门架维度)
-        'speed_mean', 'speed_std', 'speed_p85', 'free_flow_speed',
+        'speed_mean', 'speed_std', 'speed_p50', 'speed_p85', 'free_flow_speed',
         # 流量类KPI (全维度)
         'flow_mean', 'flow_p50', 'flow_p85', 'flow_p95',
         # 容量与拥堵类KPI
@@ -88,7 +88,7 @@ def _get_kpi_unit(kpi_name):
         'mtt_mean': '分钟', 'mtt_p85': '分钟', 'mtt_std': '分钟',
         'tt50': '分钟', 'tt85': '分钟', 'tt95': '分钟',
         # 速度类KPI
-        'speed_mean': 'km/h', 'speed_std': 'km/h', 'speed_p85': 'km/h', 'free_flow_speed': 'km/h',
+        'speed_mean': 'km/h', 'speed_std': 'km/h', 'speed_p50': 'km/h', 'speed_p85': 'km/h', 'free_flow_speed': 'km/h',
         # 流量类KPI
         'flow_mean': 'veh/h', 'flow_p50': 'veh/h', 'flow_p85': 'veh/h', 'flow_p95': 'veh/h',
         # 容量与拥堵类KPI
@@ -153,6 +153,8 @@ def get_kpi_dashboard():
                 mtt_mean,
                 mtt_p85,
                 free_flow_speed,
+                speed_p50,
+                speed_p85,
                 vc_ratio,
                 speed_data_quality,
                 speed_coverage_pct,

@@ -134,6 +134,50 @@ class APITester:
             'pattern_type': 'workday'
         })
 
+    def test_kpi_dashboard_includes_speed_percentiles(self) -> Dict[Any, Any]:
+        """T010: 测试KPI仪表板包含速度百分位数 (US1)"""
+        print("🔍 测试KPI仪表板包含speed_p50和speed_p85...")
+        result = self.test_endpoint('/api/kpi/dashboard', 'GET', {
+            'dimension': 'gantry',
+            'pattern_type': 'workday',
+            'limit': 10
+        })
+
+        if result['success'] and 'data' in result:
+            response_data = result['data']
+            # Check for code 0 (success) and nested data structure
+            if response_data.get('code') == 0 and 'data' in response_data:
+                nested_data = response_data['data']
+                # Check kpi_data array
+                if 'kpi_data' in nested_data and nested_data['kpi_data']:
+                    records = nested_data['kpi_data']
+                    if len(records) > 0:
+                        first_record = records[0]
+                        # Check if speed_p50 and speed_p85 are in the response
+                        has_speed_p50 = 'speed_p50' in first_record
+                        has_speed_p85 = 'speed_p85' in first_record
+
+                        if has_speed_p50 and has_speed_p85:
+                            print(f"   ✅ speed_p50和speed_p85字段存在")
+                            print(f"   示例值: speed_p50={first_record.get('speed_p50')}, speed_p85={first_record.get('speed_p85')}")
+                            result['speed_percentiles_present'] = True
+                        else:
+                            print(f"   ❌ 缺少字段: speed_p50={has_speed_p50}, speed_p85={has_speed_p85}")
+                            result['speed_percentiles_present'] = False
+                            result['success'] = False
+                            result['error'] = "Missing speed_p50 or speed_p85 fields"
+                    else:
+                        print(f"   ⚠️ kpi_data数组为空")
+                        result['speed_percentiles_present'] = False
+                else:
+                    print(f"   ⚠️ 无kpi_data字段")
+                    result['speed_percentiles_present'] = False
+            else:
+                print(f"   ⚠️ API返回格式异常 (code={response_data.get('code')})")
+                result['speed_percentiles_present'] = False
+
+        return result
+
     def run_all_tests(self) -> Dict[str, Dict[Any, Any]]:
         """运行所有测试"""
         print("🚀 开始API端点测试...")
@@ -150,7 +194,8 @@ class APITester:
             'driver_analysis': self.test_driver_analysis,
             'kpi_overview': self.test_kpi_overview,
             'filter_options': self.test_filter_options,  # T038: 筛选器选项测试
-            'batches_with_quality': self.test_batches_with_quality_score  # T048: 批次质量评分测试
+            'batches_with_quality': self.test_batches_with_quality_score,  # T048: 批次质量评分测试
+            'speed_percentiles': self.test_kpi_dashboard_includes_speed_percentiles  # T010: 速度百分位数测试 (US1)
         }
         
         results = {}

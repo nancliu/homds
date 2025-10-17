@@ -271,9 +271,11 @@
         // 参考文档: docs/KPI_APPLICABILITY_MATRIX.md
         const KPI_APPLICABILITY = {
             'gantry': {
-                // 速度类（4个，覆盖率90%+）
+                // 速度类（6个，覆盖率90%+） - v0.8.1新增speed_p50和speed_p85
                 'speed_mean': '平均速度',
                 'speed_std': '速度标准差',
+                'speed_p50': '中位速度(P50)',
+                'speed_p85': '85分位速度(P85)',
                 'free_flow_speed': '自由流速度',
                 'speed_volatility_index': '速度波动指数',
                 // 流量类（3个，覆盖率100%）
@@ -582,8 +584,10 @@
                 'flow_p85': 'flow',
                 'capacity_utilization': 'flow',
 
-                // 速度组 (speed)
+                // 速度组 (speed) - v0.8.1新增speed_p50和speed_p85
                 'speed_std': 'speed',
+                'speed_p50': 'speed',
+                'speed_p85': 'speed',
                 'free_flow_speed': 'speed',
                 'speed_volatility_index': 'speed',
 
@@ -643,6 +647,8 @@
             const applicability = {
                 'gantry': {
                     'speed_mean': { label: '平均速度', unit: 'km/h', format: (v) => v != null ? Number(v).toFixed(1) : null },
+                    'speed_p50': { label: '中位速度(P50)', unit: 'km/h', format: (v) => v != null ? Number(v).toFixed(1) : null },
+                    'speed_p85': { label: '85分位速度(P85)', unit: 'km/h', format: (v) => v != null ? Number(v).toFixed(1) : null },
                     'free_flow_speed': { label: '自由流速度', unit: 'km/h', format: (v) => v != null ? Number(v).toFixed(1) : null },
                     'speed_std': { label: '速度标准差', unit: 'km/h', format: (v) => v != null ? Number(v).toFixed(1) : null },
                     'flow_mean': { label: '平均流量', unit: 'veh/h', format: (v) => v != null ? Number(v).toFixed(0) : null },

@@ -36,6 +36,8 @@ BASELINE_STRATEGIES = {
     'flow_p95': 'historical_mean',
     'speed_mean': 'historical_mean',
     'speed_std': 'historical_mean',
+    'speed_p50': 'historical_mean',  # v0.8.1
+    'speed_p85': 'historical_mean',  # v0.8.1
     'speed_volatility_index': 'historical_mean',
     'mtt_mean': 'historical_mean',
     'mtt_std': 'historical_mean',

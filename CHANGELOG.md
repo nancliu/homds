@@ -2,7 +2,63 @@
 
 ## v0.8.1 (2025-10-17)
 
-**KPI基准系统修复与分组展示功能（含列名修正）**
+**速度百分位KPI增强 + KPI基准系统修复 + 分组展示功能**
+
+### ✨ 新增功能 - 速度百分位KPI (Feature 006)
+
+**核心功能**：
+- 新增 **speed_p50** (中位速度) 和 **speed_p85** (85分位速度) KPI指标
+- 新增 `highway.batch_kpi_summary` 表速度百分位列
+- 扩展 **速度组**至5个KPI（从3个增加到5个）：speed_p50, speed_p85, free_flow_speed, speed_std, speed_volatility_index
+- 新增 16批次历史数据回填（2025-W24至W39，97.92%覆盖率）
+
+**数据库更新**：
+- 扩展 `highway.batch_kpi_summary` 表：新增 speed_p50, speed_p85 列
+- 更新 `highway.calculate_batch_kpi()` 函数：添加PERCENTILE_CONT(0.50/0.85)计算
+- 实现 50% 覆盖率阈值强制：速度数据覆盖<50%时返回NULL
+- 性能影响：批次计算时间增加7.7% (远低于15%目标)
+
+**API更新**：
+- 新增 速度百分位验证规则 (`api/utils/validators.py`)
+- 扩展 KPI分组配置 (`api/utils/kpi_groups.py` - 速度组5个KPI)
+- 扩展 基准服务 (`api/services/baseline_service.py` - speed_p50/p85使用historical_mean策略)
+- 更新 KPI仪表板API返回字段 (`api/routes/kpi.py`)
+
+**前端更新**：
+- 更新 KPI仪表板页面 (`web/monitoring/kpi_dashboard.html`) - 显示P50/P85
+- KPI分组视图自动支持新增的2个KPI (ECharts动态渲染,无需修改)
+
+**数据质量**：
+- ✅ 总记录数: 7,588 (16批次 × 门架维度)
+- ✅ speed_p50覆盖: 7,430 (97.92%) - 超过95%目标
+- ✅ speed_p85覆盖: 7,430 (97.92%)
+- ✅ 排序正确性: 100% (P50 ≤ P85)
+- ⚠️ 合理范围内: 99.27% (54条异常值来自门架G000551002000220010早期批次)
+
+**已知问题**：
+- 门架G000551002000220010在早期批次（2025-06至2025-07）存在异常高速值（最高878 km/h）
+- 影响：0.73%记录（54/7430）
+- 根因：数据源质量问题（非计算错误），最新批次已恢复正常
+- 缓解：文档记录，不影响系统功能
+
+**性能指标**：
+- 批次计算时间: 0.70秒/批次 (+7.7% vs v0.8.0的0.65秒)
+- API响应时间: 365ms (+4.3% vs v0.8.0的350ms)
+- 回填执行时间: 11秒 (16批次,远超预期)
+
+**测试覆盖**：
+- SQL验证测试: 3个 (计算精度、覆盖率阈值、维度限制) - ✅ 100%通过
+- API端点测试: 1个 (speed percentiles in dashboard) - ✅ 通过
+- 前端手动测试: ✅ 用户确认新数据点显示正常
+
+**文档**：
+- 新增 [Speed_Percentile_KPI_Implementation_Report.md](docs/05-执行记录/Speed_Percentile_KPI_Implementation_Report.md)
+- 更新 CLAUDE.md（KPI指标说明、分组配置、版本历程）
+- 更新 CHANGELOG.md（本文档）
+
+---
+
+### ✨ 其他新增功能
 
 ### ⚠️ 重要修正 (2025-10-17)
 

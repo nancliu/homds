@@ -10,7 +10,9 @@
       "Bash(powershell:*)",
       "Bash(mkdir:*)",
       "Bash(powershell.exe:*)",
-      "Bash(pytest:*)"
+      "Bash(pytest:*)",
+      "Bash(python -m pytest:*)",
+      "Bash(python tests/test_api_endpoints.py:*)"
     ],
     "deny": [],
     "ask": []

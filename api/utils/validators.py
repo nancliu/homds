@@ -202,6 +202,8 @@ class KPIValidator:
     RULES = {
         'speed_mean': {'min': 10.0, 'max': 150.0, 'unit': 'km/h'},
         'speed_std': {'min': 0.0, 'max': 50.0, 'unit': 'km/h'},
+        'speed_p50': {'min': 10.0, 'max': 150.0, 'unit': 'km/h', 'applicable_dimensions': ['gantry']},  # v0.8.1
+        'speed_p85': {'min': 10.0, 'max': 150.0, 'unit': 'km/h', 'applicable_dimensions': ['gantry']},  # v0.8.1
         'free_flow_speed': {'min': 60.0, 'max': 150.0, 'unit': 'km/h'},
         'flow_mean': {'min': 0.0, 'max': 10000.0, 'unit': 'veh/h'},
         'flow_p50': {'min': 0.0, 'max': 10000.0, 'unit': 'veh/h'},
