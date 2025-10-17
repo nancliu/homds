@@ -1,19 +1,44 @@
 # Changelog
 
-## v0.8.1 (2025-10-16)
+## v0.8.1 (2025-10-17)
 
-**KPI基准系统修复与分组展示功能**
+**KPI基准系统修复与分组展示功能（含列名修正）**
+
+### ⚠️ 重要修正 (2025-10-17)
+
+**KPI分组列名修正**：
+- **问题**：KPI分组配置使用了不存在于数据库的列名（flow_mean, speed_mean, tt50等）
+- **影响**：分组对比分析页面图表无数据（trend_data返回空数组）
+- **修复**：
+  - 检查batch_kpi_summary表实际列名
+  - 重新配置KPI分组为5个（原6个），使用9个实际存在的KPI（原17个）
+  - 更新前端KPI映射逻辑
+  - 修正默认实体ID（使用有数据的实体）
+- **详细报告**：[docs/05-执行记录/KPI_Grouping_Column_Name_Correction_Report.md](docs/05-执行记录/KPI_Grouping_Column_Name_Correction_Report.md)
+
+**实际可用的KPI列** (9个)：
+- ✅ flow_p85, capacity_utilization, congestion_hours, data_completeness
+- ✅ free_flow_speed, speed_std, speed_volatility_index (仅门架)
+- ✅ mtt_mean, mtt_p85 (仅OD)
+
+**已移除的不存在列** (8个)：
+- ❌ flow_mean, flow_p50, flow_p95
+- ❌ speed_mean, speed_p85
+- ❌ mtt_std, tt50, tt85, tt95
+- ❌ vc_ratio, speed_coverage_pct
 
 ### ✨ 新增功能
 
-**1. KPI分组展示系统**
-- 新增 6个KPI分组（流量/速度/时间/容量/拥堵/质量），支持多KPI同图对比分析
+**1. KPI分组展示系统** (✅ 2025-10-17修正版)
+- 新增 **5个KPI分组**（流量与容量/速度/时间/拥堵/质量），支持多KPI同图对比分析
 - 新增 API端点：`/api/kpi/group/groups`（分组列表）、`/api/kpi/group/trend`（分组趋势）
 - 新增 前端页面：`web/monitoring/kpi_group_view.html`（ECharts交互式图表）
+- 新增 导航入口：首页"KPI分组分析"卡片 + Dashboard点击KPI自动跳转
 - 技术实现：
-  - 后端配置模块：`api/utils/kpi_groups.py`
+  - 后端配置模块：`api/utils/kpi_groups.py` (✅ 已修正列名)
   - API路由模块：`api/routes/kpi_group.py`
   - 自动维度兼容验证（门架/OD/收费广场）
+  - URL参数深链接支持
 
 **2. KPI基准系统优化**
 - 新增 多策略基准系统（历史均值/理想值/无基准）
@@ -69,39 +94,55 @@
 - 修复：使用具体KPI列名`{kpi_name} as kpi_value`
 - 文件：`api/routes/kpi_group.py:143-156`
 
-### 📊 KPI分组矩阵
+### 📊 KPI分组矩阵 (✅ 2025-10-17修正版)
 
-| 分组 | 包含KPI | 适用维度 | 基准策略 |
-|------|---------|----------|----------|
-| 流量组 | flow_mean, flow_p85, flow_p95 | 门架/OD/收费广场 | 历史均值 |
-| 速度组 | speed_mean, free_flow_speed | 门架 | 混合（历史+理想） |
-| 时间组 | mtt_mean, tt50, tt85, tt95 | OD | 历史均值 |
-| 容量组 | capacity_utilization, vc_ratio | 门架/OD/收费广场 | 理想值 |
-| 拥堵组 | congestion_hours, speed_volatility_index | 门架 | 历史均值 |
-| 质量组 | data_completeness, speed_coverage_pct | 门架/OD/收费广场 | 历史均值 |
+| 分组ID | 分组名 | 包含KPI (实际存在) | KPI数量 | 适用维度 | 基准策略 |
+|--------|--------|-------------------|---------|----------|----------|
+| flow | 流量与容量组 | flow_p85, capacity_utilization | 2 | 门架/OD/收费广场 | 历史均值 + 理想值 |
+| speed | 速度组 | free_flow_speed, speed_std, speed_volatility_index | 3 | 仅门架 | 历史均值 + 理想值 |
+| time | 行程时间组 | mtt_mean, mtt_p85 | 2 | 仅OD | 历史均值 |
+| congestion | 拥堵组 | congestion_hours, speed_volatility_index | 2 | 仅门架 | 历史均值 |
+| quality | 数据质量组 | data_completeness | 1 | 门架/OD/收费广场 | 历史均值 |
+
+**总计**：5个分组，9个唯一KPI列 (vs 原6个分组17个KPI)
+
+**推荐测试实体**：
+- 门架: G000551002000110010 (有完整数据)
+- OD: G42015100200801010->G42015100100502010
+- 收费广场: G00055100200104010
 
 ### 📚 文档更新
 
 **新增文档**：
-- [KPI_Baseline_Correction_Implementation_Report.md](docs/05-执行记录/KPI_Baseline_Correction_Implementation_Report.md)
-- [KPI_Baseline_System_Research_Report.md](docs/05-执行记录/KPI_Baseline_System_Research_Report.md)
-- [KPI_Grouping_Feature_Implementation_Report.md](docs/05-执行记录/KPI_Grouping_Feature_Implementation_Report.md)
+- [KPI_Baseline_Correction_Implementation_Report.md](docs/05-执行记录/KPI_Baseline_Correction_Implementation_Report.md) - 基准系统修复报告
+- [KPI_Baseline_System_Research_Report.md](docs/05-执行记录/KPI_Baseline_System_Research_Report.md) - 基准系统研究报告
+- [KPI_Grouping_Feature_Implementation_Report.md](docs/05-执行记录/KPI_Grouping_Feature_Implementation_Report.md) - 分组功能实施报告
+- [KPI_Grouping_Column_Name_Correction_Report.md](docs/05-执行记录/KPI_Grouping_Column_Name_Correction_Report.md) - **列名修正报告** (2025-10-17)
 
 **更新文档**：
-- [CLAUDE.md](CLAUDE.md) - 新增KPI分组展示和基准策略章节
+- [CLAUDE.md](CLAUDE.md) - 新增KPI分组展示和基准策略章节 (✅ 已更新为修正版)
+- [QUICK_START_v0.8.1.md](QUICK_START_v0.8.1.md) - 快速启动指南
 - [VERSION](VERSION) - 更新到v0.8.1
 
 ### 🎯 用户影响
 
 **改进体验**：
 - ✅ KPI趋势图表不再显示误导性零基线
-- ✅ 可同时查看多个相关KPI对比（如flow_mean vs flow_p85 vs flow_p95）
+- ✅ **KPI分组对比现在显示真实数据**（修复前：trend_data为空，所有KPI值为1.0）
+- ✅ 可同时查看多个相关KPI对比（如flow_p85 vs capacity_utilization）
 - ✅ 明确区分历史基准（虚线）和理论基准（实线）
 - ✅ 无效KPI-维度组合自动提示错误
+- ✅ 从KPI总览点击任意KPI，自动跳转到对应分组视图
 
 **访问入口**：
-- 新功能：http://localhost:8080/monitoring/kpi_group_view.html
+- 系统导航：http://localhost:8080/monitoring/index.html → "KPI分组分析"卡片
+- 直接访问：http://localhost:8080/monitoring/kpi_group_view.html
 - API文档：http://localhost:5000/api/kpi/group/groups
+
+**数据验证**（2025-10-17测试通过）：
+- 流量组：flow_p85=37.47 veh/h, capacity_utilization=93.96%
+- 速度组：free_flow_speed=79.76 km/h, speed_std=4.85, speed_volatility_index=0.0572
+- 所有分组返回真实批次数据（5个批次历史记录）
 
 ---
 

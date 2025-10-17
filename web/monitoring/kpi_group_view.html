@@ -151,7 +151,7 @@
                 <div class="col-md-3">
                     <label class="form-label">维度</label>
                     <select id="dimensionSelect" class="form-select">
-                        <option value="gantry">门架 (Gantry)</option>
+                        <option value="gantry" selected>门架 (Gantry)</option>
                         <option value="od">OD对 (OD Pair)</option>
                         <option value="tollsquare_on">收费广场入口</option>
                         <option value="tollsquare_off">收费广场出口</option>
@@ -214,11 +214,19 @@
 
     <script>
         const API_BASE = 'http://localhost:5000/api';
-        let currentDimension = 'gantry';
+        let currentDimension = 'gantry';  // 修改：默认使用gantry维度（有数据）
         let currentPattern = 'workday';
-        let currentEntityId = 'G000551002000110010';
+        let currentEntityId = 'G000551002000110010';  // 修改：使用有数据的门架实体
         let availableGroups = [];
         let groupChart = null;
+
+        // 维度对应的默认实体ID（2025-10-17修正：使用有数据的实体）
+        const DEFAULT_ENTITIES = {
+            'gantry': 'G000551002000110010',  // 修正：使用有数据的门架
+            'od': 'G42015100200801010->G42015100100502010',  // 修正：使用有数据的OD对
+            'tollsquare_on': 'G00055100200104010',
+            'tollsquare_off': 'G00055100200104010'
+        };
 
         // 初始化图表
         function initChart() {
@@ -301,8 +309,9 @@
                 const result = await response.json();
 
                 if (result.code === 0) {
-                    renderGroupChart(result.data);
+                    // 先显示容器，再渲染图表，避免 ECharts 在隐藏容器中初始化导致宽度为0
                     document.getElementById('chartContainer').style.display = 'block';
+                    renderGroupChart(result.data);
                 } else {
                     showError(`加载数据失败: ${result.message}`);
                 }
@@ -365,6 +374,65 @@
                 }
             });
 
+            // 构建Y轴配置：支持单Y轴与多Y轴（单位去重，最多2轴：左/右）
+            let yAxisConfig;
+            if (data.group_config && data.group_config.shared_y_axis) {
+                // 共享单一Y轴
+                yAxisConfig = {
+                    type: 'value',
+                    name: data.group_config.y_axis_unit || '',
+                    axisLabel: { formatter: '{value}' }
+                };
+            } else {
+                // 多Y轴模式：根据单位去重，同单位共享同一轴（最多两轴）
+                const units = Array.isArray(data.group_config?.y_axis_unit)
+                    ? data.group_config.y_axis_unit : [];
+
+                const uniqueUnits = [];
+                const unitToIndex = {};
+                units.forEach(u => {
+                    const key = u || '';
+                    if (uniqueUnits.length < 2) {
+                        if (!(key in unitToIndex)) {
+                            unitToIndex[key] = uniqueUnits.length;
+                            uniqueUnits.push(key);
+                        }
+                    }
+                });
+
+                // 至少保证一个轴
+                if (uniqueUnits.length === 0) {
+                    uniqueUnits.push('');
+                    unitToIndex[''] = 0;
+                }
+
+                yAxisConfig = uniqueUnits.map((u, idx) => ({
+                    type: 'value',
+                    name: u,
+                    position: idx === 0 ? 'left' : 'right',
+                    axisLabel: { formatter: '{value}' }
+                }));
+
+                // 为series分配对应的yAxisIndex（趋势线与其基准线共享同一轴）
+                let sIndex = 0;
+                data.kpis.forEach((kpi, i) => {
+                    const unit = units[i] || '';
+                    const axisIndex = unitToIndex.hasOwnProperty(unit) ? unitToIndex[unit] : 0;
+                    if (series[sIndex]) {
+                        series[sIndex].yAxisIndex = axisIndex;
+                        sIndex += 1;
+                    }
+                    if (series[sIndex] && series[sIndex].name && series[sIndex].name.includes(' 基准')) {
+                        series[sIndex].yAxisIndex = axisIndex;
+                        sIndex += 1;
+                    }
+                });
+            }
+
+            // 根据轴数量调整右侧留白（最多两轴时固定）
+            const numAxes = Array.isArray(yAxisConfig) ? yAxisConfig.length : 1;
+            const rightPadding = numAxes > 1 ? '8%' : '4%';
+
             // ECharts配置
             const option = {
                 title: {
@@ -388,7 +456,7 @@
                 },
                 grid: {
                     left: '3%',
-                    right: '4%',
+                    right: rightPadding,
                     bottom: '3%',
                     top: 100,
                     containLabel: true
@@ -401,14 +469,7 @@
                         fontSize: 11
                     }
                 },
-                yAxis: {
-                    type: 'value',
-                    name: data.group_config.shared_y_axis ?
-                          data.group_config.y_axis_unit : '',
-                    axisLabel: {
-                        formatter: '{value}'
-                    }
-                },
+                yAxis: yAxisConfig,
                 series: series,
                 dataZoom: [
                     {
@@ -423,7 +484,13 @@
                 ]
             };
 
-            chart.setOption(option);
+            // 清空以避免残留系列导致跨分组指标显示
+            chart.clear();
+            chart.setOption(option, true);
+            // 保证首次展示时尺寸正确
+            chart.resize();
+            // 在下一帧再次触发一次，兼容部分浏览器的布局延迟
+            window.requestAnimationFrame(() => chart.resize());
             window.addEventListener('resize', () => chart.resize());
         }
 
@@ -444,6 +511,14 @@
             document.getElementById('errorMessage').style.display = 'none';
         }
 
+        // 维度切换时自动更新实体ID
+        document.getElementById('dimensionSelect').addEventListener('change', function() {
+            const selectedDimension = this.value;
+            const entityInput = document.getElementById('entityInput');
+            entityInput.value = DEFAULT_ENTITIES[selectedDimension] || '';
+            entityInput.placeholder = `例如: ${DEFAULT_ENTITIES[selectedDimension] || ''}`;
+        });
+
         // 事件监听
         document.getElementById('loadGroupsBtn').addEventListener('click', () => {
             currentDimension = document.getElementById('dimensionSelect').value;
@@ -458,12 +533,50 @@
             loadAvailableGroups();
         });
 
-        // 页面加载时的提示
+        // 页面加载时的提示和初始化
         window.addEventListener('load', () => {
             console.log('KPI分组展示页面已加载');
             console.log('API端点:');
             console.log('  - GET /api/kpi/group/groups - 获取可用分组');
             console.log('  - GET /api/kpi/group/trend - 获取分组趋势数据');
+
+            // 从URL参数中读取配置
+            const urlParams = new URLSearchParams(window.location.search);
+            const urlDimension = urlParams.get('dimension');
+            const urlPattern = urlParams.get('pattern_type');
+            const urlEntityId = urlParams.get('entity_id');
+            const urlGroupId = urlParams.get('group_id');
+
+            if (urlDimension) {
+                document.getElementById('dimensionSelect').value = urlDimension;
+                currentDimension = urlDimension;
+            }
+            if (urlPattern) {
+                document.getElementById('patternSelect').value = urlPattern;
+                currentPattern = urlPattern;
+            }
+            if (urlEntityId) {
+                document.getElementById('entityInput').value = urlEntityId;
+                currentEntityId = urlEntityId;
+            } else {
+                // 使用默认实体ID
+                document.getElementById('entityInput').value = DEFAULT_ENTITIES[currentDimension];
+            }
+
+            // 如果URL中有完整参数，自动加载
+            if (urlDimension && urlEntityId) {
+                loadAvailableGroups().then(() => {
+                    if (urlGroupId && availableGroups.find(g => g.id === urlGroupId)) {
+                        // 自动选择并加载指定分组
+                        setTimeout(() => {
+                            const targetCard = document.querySelector(`.group-card[data-group-id="${urlGroupId}"]`);
+                            if (targetCard) {
+                                targetCard.click();
+                            }
+                        }, 500);
+                    }
+                });
+            }
         });
     </script>
 </body>

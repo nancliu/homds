@@ -550,7 +550,7 @@
             });
             */
 
-            // T015: 为每个KPI指标添加点击处理器
+            // T015: 为每个KPI指标添加点击处理器 - 跳转到KPI分组视图
             setTimeout(() => {
                 const kpiMetrics = card.querySelectorAll('.kpi-metric');
                 kpiMetrics.forEach(metric => {
@@ -559,7 +559,12 @@
                         metric.style.cursor = 'pointer';
                         metric.addEventListener('click', function(event) {
                             event.stopPropagation(); // 防止事件冒泡
-                            const url = `kpi_trend.html?dimension=${dimensionData.dimension}&pattern_type=${currentPattern}&kpi_name=${kpiName}`;
+
+                            // 根据KPI名称推断所属分组
+                            const groupId = getGroupForKPI(kpiName);
+
+                            // 跳转到KPI分组视图并自动加载对应分组
+                            const url = `kpi_group_view.html?dimension=${dimensionData.dimension}&pattern_type=${currentPattern}&group_id=${groupId}&entity_id=${encodeURIComponent(dimensionData.sample_entity_id || '')}`;
                             window.open(url, '_blank');
                         });
                     }
@@ -567,6 +572,33 @@
             }, 0);
 
             return card;
+        }
+
+        // 根据KPI名称推断所属分组 (v0.8.1修正 - 使用batch_kpi_summary实际列名)
+        function getGroupForKPI(kpiName) {
+            // KPI到分组的映射 (根据api/utils/kpi_groups.py定义 - 2025-10-17修正版)
+            const kpiToGroupMap = {
+                // 流量与容量组 (flow)
+                'flow_p85': 'flow',
+                'capacity_utilization': 'flow',
+
+                // 速度组 (speed)
+                'speed_std': 'speed',
+                'free_flow_speed': 'speed',
+                'speed_volatility_index': 'speed',
+
+                // 行程时间组 (time)
+                'mtt_mean': 'time',
+                'mtt_p85': 'time',
+
+                // 拥堵组 (congestion)
+                'congestion_hours': 'congestion',
+
+                // 质量组 (quality)
+                'data_completeness': 'quality'
+            };
+
+            return kpiToGroupMap[kpiName] || 'flow'; // 默认返回flow分组
         }
 
         // T010: 获取语义化颜色类 (根据KPI类型判断好坏方向)

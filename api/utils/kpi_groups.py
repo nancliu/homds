@@ -10,68 +10,55 @@ Feature: KPI分组展示功能（基于原始分析报告建议）
 
 # KPI分组配置
 # 每个分组包含多个相关KPI，在同一图表中展示以便对比分析
+# ⚠️ 修正日期: 2025-10-17 - 使用batch_kpi_summary表中实际存在的列名
 KPI_GROUPS = {
     'flow': {
-        'name': '流量组',
-        'name_en': 'Flow Group',
-        'description': '流量相关KPI（平均流量、P85、P95分位数）',
-        'kpis': ['flow_mean', 'flow_p85', 'flow_p95'],
+        'name': '流量与容量组',
+        'name_en': 'Flow & Capacity Group',
+        'description': '流量与容量相关KPI（P85流量、容量利用率）',
+        'kpis': ['flow_p85', 'capacity_utilization'],  # ✅ 修正：使用实际存在的列
         'chart_type': 'line',
-        'shared_y_axis': True,
-        'y_axis_unit': 'veh/h',
+        'shared_y_axis': False,  # 不同单位（veh/h vs %）
+        'y_axis_unit': ['veh/h', '%'],
         'baseline_strategy': 'historical',  # 历史均值 + 阈值
         'applicable_dimensions': ['gantry', 'od', 'tollsquare_on', 'tollsquare_off'],
-        'colors': ['#667eea', '#f093fb', '#4facfe'],  # 蓝紫渐变
+        'colors': ['#667eea', '#43e97b'],  # 蓝色 + 绿色
         'icon': '📊'
     },
 
     'speed': {
         'name': '速度组',
         'name_en': 'Speed Group',
-        'description': '速度相关KPI（平均速度、自由流速度）',
-        'kpis': ['speed_mean', 'free_flow_speed'],
+        'description': '速度相关KPI（自由流速度、速度标准差、速度波动指数）',
+        'kpis': ['free_flow_speed', 'speed_std', 'speed_volatility_index'],  # ✅ 修正：使用实际列
         'chart_type': 'line',
-        'shared_y_axis': True,
-        'y_axis_unit': 'km/h',
-        'baseline_strategy': 'mixed',  # speed_mean用历史均值，free_flow_speed用理想值
+        'shared_y_axis': False,  # 不同单位
+        'y_axis_unit': ['km/h', 'km/h', '指数'],
+        'baseline_strategy': 'mixed',  # free_flow_speed用理想值，其他用历史均值
         'applicable_dimensions': ['gantry'],
-        'colors': ['#667eea', '#2e7d32'],  # 蓝色 + 绿色（理想值）
+        'colors': ['#2e7d32', '#667eea', '#ff9800'],  # 绿色（理想值）+ 蓝色 + 橙色
         'icon': '🚗'
     },
 
     'time': {
-        'name': '时间组',
+        'name': '行程时间组',
         'name_en': 'Travel Time Group',
-        'description': '行程时间相关KPI（平均行程时间、P50、P85、P95分位数）',
-        'kpis': ['mtt_mean', 'tt50', 'tt85', 'tt95'],
+        'description': '行程时间相关KPI（平均行程时间、P85行程时间）',
+        'kpis': ['mtt_mean', 'mtt_p85'],  # ✅ 修正：仅保留实际存在的列
         'chart_type': 'line',
         'shared_y_axis': True,
         'y_axis_unit': '分钟',
         'baseline_strategy': 'historical',  # 历史均值 + 阈值
         'applicable_dimensions': ['od'],
-        'colors': ['#667eea', '#f093fb', '#4facfe', '#43e97b'],  # 渐变色系
+        'colors': ['#667eea', '#f093fb'],  # 蓝紫渐变
         'icon': '⏱️'
-    },
-
-    'capacity': {
-        'name': '容量组',
-        'name_en': 'Capacity Group',
-        'description': '容量利用率相关KPI（容量利用率、流量容量比）',
-        'kpis': ['capacity_utilization', 'vc_ratio'],
-        'chart_type': 'mixed',  # 折线图 + 面积图
-        'shared_y_axis': False,  # 不同单位，使用双Y轴
-        'y_axis_unit': ['%', 'ratio'],
-        'baseline_strategy': 'ideal',  # 理想值（85%、1.0）
-        'applicable_dimensions': ['gantry', 'od', 'tollsquare_on', 'tollsquare_off'],
-        'colors': ['#2e7d32', '#f57c00'],  # 绿色（理想值）+ 橙色
-        'icon': '📈'
     },
 
     'congestion': {
         'name': '拥堵组',
         'name_en': 'Congestion Group',
         'description': '拥堵相关KPI（拥堵小时数、速度波动指数）',
-        'kpis': ['congestion_hours', 'speed_volatility_index'],
+        'kpis': ['congestion_hours', 'speed_volatility_index'],  # ✅ 已存在
         'chart_type': 'mixed',  # 柱状图 + 折线图
         'shared_y_axis': False,  # 不同单位
         'y_axis_unit': ['小时', '指数'],
@@ -82,16 +69,16 @@ KPI_GROUPS = {
     },
 
     'quality': {
-        'name': '质量组',
+        'name': '数据质量组',
         'name_en': 'Data Quality Group',
-        'description': '数据质量相关KPI（数据完整性、速度覆盖率）',
-        'kpis': ['data_completeness', 'speed_coverage_pct'],
+        'description': '数据质量相关KPI（数据完整性）',
+        'kpis': ['data_completeness'],  # ✅ 修正：移除不存在的speed_coverage_pct
         'chart_type': 'bar',
         'shared_y_axis': True,
         'y_axis_unit': '%',
         'baseline_strategy': 'ideal',  # 理想值（100%）
         'applicable_dimensions': ['gantry', 'od', 'tollsquare_on', 'tollsquare_off'],
-        'colors': ['#4caf50', '#8bc34a'],  # 绿色系
+        'colors': ['#4caf50'],  # 绿色
         'icon': '✅'
     }
 }
@@ -106,43 +93,36 @@ for group_id, group_config in KPI_GROUPS.items():
         KPI_TO_GROUP[kpi].append(group_id)
 
 
-# KPI显示名称映射（中文）
+# KPI显示名称映射（中文）- 仅包含batch_kpi_summary表中实际存在的列
 KPI_DISPLAY_NAMES = {
-    # 流量类
-    'flow_mean': '平均流量',
-    'flow_p50': 'P50流量',
+    # 流量类 - ✅ 实际存在
     'flow_p85': 'P85流量',
-    'flow_p95': 'P95流量',
 
-    # 速度类
-    'speed_mean': '平均速度',
+    # 速度类 - ✅ 实际存在
     'speed_std': '速度标准差',
-    'speed_p85': 'P85速度',
     'free_flow_speed': '自由流速度',
     'speed_volatility_index': '速度波动指数',
 
-    # 时间类
+    # 时间类 - ✅ 实际存在
     'mtt_mean': '平均行程时间',
-    'mtt_std': '行程时间标准差',
-    'tt50': 'P50行程时间',
-    'tt85': 'P85行程时间',
-    'tt95': 'P95行程时间',
+    'mtt_p85': 'P85行程时间',
 
-    # 容量类
+    # 容量类 - ✅ 实际存在
     'capacity_utilization': '容量利用率',
-    'vc_ratio': '流量容量比',
-    'estimated_capacity': '估算容量',
 
-    # 拥堵类
+    # 拥堵类 - ✅ 实际存在
     'congestion_hours': '拥堵小时数',
 
-    # 质量类
+    # 质量类 - ✅ 实际存在
     'data_completeness': '数据完整性',
-    'speed_coverage_pct': '速度覆盖率',
-    'speed_data_quality': '速度数据质量',
 
-    # 其他
-    'distance_km': '距离'
+    # ❌ 以下列不存在于batch_kpi_summary表（已移除）:
+    # 'flow_mean', 'flow_p50', 'flow_p95'
+    # 'speed_mean', 'speed_p85'
+    # 'mtt_std', 'tt50', 'tt85', 'tt95'
+    # 'vc_ratio', 'estimated_capacity'
+    # 'speed_coverage_pct', 'speed_data_quality'
+    # 'distance_km'
 }
 
 

@@ -643,7 +643,7 @@ ORDER BY hour_of_day;
 - **trend_direction**: 趋势方向（improving/declining/stable）
 - **comparison_status**: 对比状态（better/worse/similar）
 
-### KPI分组展示功能（v0.8.1新增）
+### KPI分组展示功能（v0.8.1新增，2025-10-17修正）
 
 **功能说明**：多KPI分组对比展示系统，在同一图表中展示相关KPI，便于对比分析
 
@@ -653,29 +653,61 @@ ORDER BY hour_of_day;
 - `GET /api/kpi/group/groups?dimension={dimension}` - 获取可用分组列表
 - `GET /api/kpi/group/trend?entity_id={id}&dimension={dim}&pattern_type={pattern}&group_id={group}&limit={n}` - 获取分组趋势数据
 
-**6个KPI分组**：
+**⚠️ 重要修正（2025-10-17）**：KPI分组配置已更新为使用 `batch_kpi_summary` 表中实际存在的列名
 
-| 分组 | 包含KPI | 适用维度 | 图表类型 |
-|------|---------|----------|----------|
-| 流量组 (flow) | flow_mean, flow_p85, flow_p95 | 门架/OD/收费广场 | 折线图 |
-| 速度组 (speed) | speed_mean, free_flow_speed | 门架 | 折线图 |
-| 时间组 (time) | mtt_mean, tt50, tt85, tt95 | OD | 折线图 |
-| 容量组 (capacity) | capacity_utilization, vc_ratio | 门架/OD/收费广场 | 混合图 |
-| 拥堵组 (congestion) | congestion_hours, speed_volatility_index | 门架 | 混合图 |
-| 质量组 (quality) | data_completeness, speed_coverage_pct | 门架/OD/收费广场 | 柱状图 |
+**5个KPI分组（修正版）**：
+
+| 分组 | 包含KPI | KPI数量 | 适用维度 | 图表类型 |
+|------|---------|---------|----------|----------|
+| 流量与容量组 (flow) | flow_p85, capacity_utilization | 2 | 全部维度 | 折线图（双Y轴） |
+| 速度组 (speed) | free_flow_speed, speed_std, speed_volatility_index | 3 | 仅门架 | 折线图（多Y轴） |
+| 行程时间组 (time) | mtt_mean, mtt_p85 | 2 | 仅OD | 折线图 |
+| 拥堵组 (congestion) | congestion_hours, speed_volatility_index | 2 | 仅门架 | 混合图 |
+| 数据质量组 (quality) | data_completeness | 1 | 全部维度 | 柱状图 |
+
+**batch_kpi_summary表实际可用的KPI列**：
+
+✅ **确认存在的9个KPI列**：
+- `flow_p85` - P85流量（veh/h）
+- `capacity_utilization` - 容量利用率（%）
+- `congestion_hours` - 拥堵小时数（小时）
+- `data_completeness` - 数据完整性（%）
+- `free_flow_speed` - 自由流速度（km/h，仅门架）
+- `speed_std` - 速度标准差（km/h，仅门架）
+- `speed_volatility_index` - 速度波动指数（仅门架）
+- `mtt_mean` - 平均行程时间（分钟，仅OD）
+- `mtt_p85` - P85行程时间（分钟，仅OD）
+
+❌ **不存在的列（已从配置中移除）**：
+- `flow_mean`, `flow_p50`, `flow_p95` - 数据库中不存在
+- `speed_mean`, `speed_p85` - 数据库中不存在
+- `mtt_std`, `tt50`, `tt85`, `tt95` - 数据库中不存在
+- `vc_ratio`, `estimated_capacity` - 数据库中不存在或全为NULL
+- `speed_coverage_pct` - 数据库中不存在
+
+**推荐测试实体**：
+- 门架：`G000551002000110010` （有完整速度和流量数据）
+- OD：`G42015100200801010->G42015100100502010` （有行程时间数据）
+- 收费广场（入口）：`G00055100200104010`
+- 收费广场（出口）：`G00055100200104010`
 
 **技术实现**：
 - 后端配置：`api/utils/kpi_groups.py` - 分组定义和维度兼容性
 - API路由：`api/routes/kpi_group.py` - 分组查询和趋势数据
 - 前端页面：`web/monitoring/kpi_group_view.html` - ECharts多系列图表
+- 前端映射：`web/monitoring/kpi_dashboard.html` - KPI到分组的自动跳转
 
 **特性**：
-- ✅ 多KPI同图对比（共享Y轴）
+- ✅ 多KPI同图对比（支持双Y轴和多Y轴）
 - ✅ 各KPI独立基准线（历史均值/理想值）
 - ✅ 维度兼容性验证
 - ✅ 交互式图表（缩放、图例切换）
+- ✅ 从KPI总览自动跳转到对应分组
+- ✅ URL参数自动加载（支持深链接）
 
-**详细文档**：[docs/05-执行记录/KPI_Grouping_Feature_Implementation_Report.md](docs/05-执行记录/KPI_Grouping_Feature_Implementation_Report.md)
+**详细文档**：
+- 实现报告：[docs/05-执行记录/KPI_Grouping_Feature_Implementation_Report.md](docs/05-执行记录/KPI_Grouping_Feature_Implementation_Report.md)
+- 列名修正报告：[docs/05-执行记录/KPI_Grouping_Column_Name_Correction_Report.md](docs/05-执行记录/KPI_Grouping_Column_Name_Correction_Report.md)
 
 ---
 

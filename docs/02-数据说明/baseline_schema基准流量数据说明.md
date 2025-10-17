@@ -3,6 +3,7 @@
 **Schema**: `baseline`
 **版本**: v0.8.0
 **更新时间**: 2025-10-07
+**v0.8.1说明**: baseline schema结构无变化，仅highway层KPI系统有更新（详见 [highway_schema数据说明.md](highway_schema数据说明.md)）
 
 ## 概述
 

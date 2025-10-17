@@ -535,6 +535,9 @@
                 <option value="capacity_utilization">容量利用率</option>
                     <option value="congestion_hours">拥堵时长</option>
             </select>
+                <a href="kpi_group_view.html" class="group-view-link" style="margin-left: 8px; color: white; text-decoration: underline; font-size: 0.85em; white-space: nowrap;" title="查看多个KPI分组对比">
+                    📊 分组对比
+                </a>
         </div>
             <div class="info-item">
                 <span class="info-label">路段：</span>
@@ -1328,7 +1331,7 @@
                 tooltip: {
                     trigger: 'axis',
                     formatter: function(params) {
-                        let result = `<div style="font-weight: bold; margin-bottom: 5px;">${params[0].axisValue}</div>`;
+                        let result = `<div style="font-weight: bold; margin-bottom: 8px;">${params[0].axisValue}</div>`;
 
                         params.forEach(param => {
                             const color = param.color;
@@ -1338,8 +1341,50 @@
                             if (seriesName === currentData.kpi_name) {
                                 result += `<div style="margin: 5px 0;">
                                     <span style="display: inline-block; width: 10px; height: 10px; background: ${color}; border-radius: 50%; margin-right: 5px;"></span>
+                                    ${seriesName}: <strong>${value}</strong> ${currentData.kpi_unit || ''}
+                                </div>`;
+                            } else if (seriesName === '基线均值') {
+                                // Phase 6 Enhancement: Add baseline metadata to tooltip
+                                result += `<div style="margin: 5px 0; padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.2);">
+                                    <span style="display: inline-block; width: 10px; height: 10px; background: ${color}; margin-right: 5px;"></span>
                                     ${seriesName}: ${value} ${currentData.kpi_unit || ''}
                                 </div>`;
+
+                                // Add baseline type information
+                                if (baseline && baseline.data_available) {
+                                    if (baseline.baseline_type === 'historical_mean') {
+                                        result += `<div style="margin: 2px 0; padding-left: 15px; font-size: 0.9em; color: #ccc;">
+                                            历史基准 (${baseline.batch_count || 0}批次)`;
+                                        if (baseline.baseline_std !== null && baseline.baseline_std !== undefined) {
+                                            result += ` ± ${baseline.baseline_std.toFixed(2)}`;
+                                        }
+                                        result += `</div>`;
+                                    } else if (baseline.baseline_type === 'ideal_value') {
+                                        result += `<div style="margin: 2px 0; padding-left: 15px; font-size: 0.9em; color: #90ee90;">
+                                            理想基准 (HCM理论)`;
+                                        // Display tolerance for ideal values
+                                        if (currentData.kpi_name === 'capacity_utilization') {
+                                            result += ` (目标: 85% ± 10%)`;
+                                        } else if (currentData.kpi_name === 'free_flow_speed') {
+                                            result += ` (设计速度: 120 km/h)`;
+                                        } else if (currentData.kpi_name === 'vc_ratio') {
+                                            result += ` (饱和点: 1.0)`;
+                                        }
+                                        result += `</div>`;
+                                    } else if (baseline.baseline_type === 'no_baseline') {
+                                        result += `<div style="margin: 2px 0; padding-left: 15px; font-size: 0.9em; color: #aaa;">
+                                            此指标无需基准线</div>`;
+                                    }
+
+                                    // Add temporary baseline warning
+                                    if (baseline.is_temporary_baseline) {
+                                        result += `<div style="margin: 2px 0; padding-left: 15px; font-size: 0.85em; color: #ffa500;">
+                                            ⚠️ 临时基准 (数据不足)</div>`;
+                                    }
+                                } else {
+                                    result += `<div style="margin: 2px 0; padding-left: 15px; font-size: 0.9em; color: #aaa;">
+                                        暂无基准数据</div>`;
+                                }
                             } else {
                                 result += `<div style="margin: 2px 0;">
                                     <span style="display: inline-block; width: 10px; height: 10px; background: ${color}; margin-right: 5px;"></span>
@@ -1350,13 +1395,31 @@
 
                         return result;
                     },
-                    backgroundColor: 'rgba(50, 50, 50, 0.9)',
+                    backgroundColor: 'rgba(50, 50, 50, 0.95)',
                     borderColor: '#333',
-                    textStyle: { color: '#fff' }
+                    borderWidth: 2,
+                    padding: [10, 15],
+                    textStyle: { color: '#fff', fontSize: 13 }
                 },
                 legend: {
-                    data: [currentData.kpi_name, '基线均值', '上阈值', '下阈值'],
-                    top: 30
+                    data: [
+                        {
+                            name: currentData.kpi_name,
+                            icon: 'circle',
+                            textStyle: { fontWeight: 'bold' }
+                        },
+                        {
+                            name: '基线均值',
+                            icon: hasValidBaseline && baseline.baseline_type === 'ideal_value' ? 'rect' : 'roundRect',
+                            textStyle: {
+                                color: hasValidBaseline && baseline.baseline_type === 'ideal_value' ? '#2e7d32' : '#999'
+                            }
+                        },
+                        '上阈值',
+                        '下阈值'
+                    ],
+                    top: 30,
+                    textStyle: { fontSize: 12 }
                 },
                 grid: {
                     left: '3%',
@@ -1408,8 +1471,9 @@
                         type: 'line',
                         data: baselineValues,
                         smooth: true,
-                        itemStyle: { color: '#999' },
-                        lineStyle: { width: 2, type: 'dashed' }
+                        itemStyle: { color: baselineColor },
+                        lineStyle: { width: 2, type: baselineLineType, color: baselineColor },
+                        symbol: 'none'  // Hide markers on baseline for cleaner look
                     },
                     {
                         name: '上阈值',

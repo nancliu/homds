@@ -1,5 +1,9 @@
 ### DWD 层四张周分区表表结构说明
 
+**版本**: v0.8.0+（稳定结构，自v0.8.0起无变化）
+**最后更新**: 2025-10-07
+**v0.8.1说明**: DWD层表结构稳定，无结构性变更
+
 本文基于 `sql/ods2dwd/01_create_dwd_partition_tables.sql` 总结四张 DWD 周分区表（`dwd_od_weekly`、`dwd_flow_gantry_weekly`、`dwd_flow_offramp_weekly`、`dwd_flow_onramp_weekly`）的结构、主键、分区策略、索引/唯一约束与触发器。
 
 - **Schema**: `dwd`
